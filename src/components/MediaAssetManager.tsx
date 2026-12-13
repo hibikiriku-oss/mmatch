@@ -12,6 +12,8 @@ export default function MediaAssetManager({
 }: { scopeType: MediaScope; scopeId: string; title?: string }) {
   const [items, setItems] = useState<MediaItem[]>([]);
   const [canUseExtra, setCanUseExtra] = useState(false);
+  const [extraStatus, setExtraStatus] = useState<string | null>(null);
+  const [nextChargeAt, setNextChargeAt] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const fileRef = useRef<HTMLInputElement>(null);
@@ -31,6 +33,15 @@ export default function MediaAssetManager({
     if (!response.ok) throw new Error(data.error || "画像を取得できませんでした");
     setItems(data.media ?? []);
     setCanUseExtra(Boolean(data.canUseExtraImages));
+    if (scopeType !== "performer_profile" && scopeType !== "facility_profile") {
+      const optionsResponse = await fetch("/api/media-options", { headers: { Authorization: `Bearer ${token()}` }, cache: "no-store" });
+      const optionsData = await optionsResponse.json();
+      if (optionsResponse.ok) {
+        const option = (optionsData.subscriptions ?? []).find((entry: { option_key: string }) => entry.option_key === "listing_extra_images");
+        setExtraStatus(option?.status ?? null);
+        setNextChargeAt(option?.next_charge_at ?? null);
+      }
+    }
   }, [scopeId, scopeType, token]);
 
   useEffect(() => { load().catch((e) => setError(e instanceof Error ? e.message : "画像を取得できませんでした")); }, [load]);
@@ -83,6 +94,21 @@ export default function MediaAssetManager({
     finally { setBusy(false); }
   };
 
+  const cancel = async () => {
+    if (!window.confirm("追加画像オプションを次回更新日で終了しますか？")) return;
+    setBusy(true); setError("");
+    try {
+      const response = await fetch("/api/media-options", {
+        method: "POST", headers: { Authorization: `Bearer ${token()}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "cancel", optionKey: "listing_extra_images" }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "解約を受け付けられませんでした");
+      await load();
+    } catch (e) { setError(e instanceof Error ? e.message : "解約を受け付けられませんでした"); }
+    finally { setBusy(false); }
+  };
+
   const slots = isProfile ? [0] : canUseExtra ? [0, 1, 2, 3, 4] : [0];
   return (
     <section className="rounded-2xl border border-gray-200 bg-white p-4 space-y-3">
@@ -106,7 +132,14 @@ export default function MediaAssetManager({
       {!isProfile && !canUseExtra && <div className="rounded-xl bg-gray-50 p-3">
         <p className="text-sm font-bold">追加画像オプション</p>
         <p className="mt-1 text-xs leading-5 text-gray-600">月額50コインで、このアカウントの募集に最大5枚まで掲載できます。開始時に50コインを引き落とします。</p>
+        {extraStatus === "suspended_insufficient_balance" ? <p className="mt-2 text-xs text-amber-700">残高不足で停止中です。再開時に50コインが引き落とされます。</p> : null}
         <button type="button" disabled={busy} onClick={subscribe} className="mt-3 w-full rounded-xl bg-black py-3 text-sm font-bold text-white disabled:opacity-50">月額50コインで利用開始</button>
+      </div>}
+      {!isProfile && canUseExtra && <div className="rounded-xl bg-gray-50 p-3">
+        <p className="text-sm font-bold">追加画像オプション：利用中</p>
+        {extraStatus === "cancel_at_period_end" ? <p className="mt-1 text-xs text-gray-600">次回更新日に終了します。</p> :
+          <><p className="mt-1 text-xs text-gray-600">次回更新：{nextChargeAt ? new Date(nextChargeAt).toLocaleDateString("ja-JP") : "確認中"}</p>
+          <button type="button" disabled={busy} onClick={cancel} className="mt-3 w-full rounded-xl border border-gray-300 py-2 text-sm font-bold text-gray-700 disabled:opacity-50">次回更新日で解約</button></>}
       </div>}
       <input ref={fileRef} type="file" accept="image/*" className="hidden" disabled={busy} onChange={(e) => {
         const file = e.target.files?.[0]; const slot = Number(e.target.dataset.slot ?? "0");
