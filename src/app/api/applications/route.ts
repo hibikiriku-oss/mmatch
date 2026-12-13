@@ -528,7 +528,7 @@ export async function POST(request: NextRequest) {
       )
     ) {
       const levelNames: Record<string, string> = {
-        beginner: "初心者",
+        beginner: "ビギナー",
         amateur: "アマチュア",
         pro: "プロ",
       };
