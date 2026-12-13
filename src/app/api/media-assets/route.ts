@@ -115,7 +115,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "2枚目以降の画像には追加画像オプションが必要です" }, { status: 403 });
     }
 
-    const path = `${user.id}/${scope}/${scopeId}/${slot}.webp`;
+    const path = `${user.id}/${scope}/${scopeId}/${slot}-${crypto.randomUUID()}.webp`;
     const { error: uploadError } = await db.storage.from(BUCKET).upload(path, bytes, { contentType: "image/webp", upsert: true, cacheControl: "3600" });
     if (uploadError) {
       console.error("Media storage upload failed:", uploadError.message);
@@ -148,10 +148,10 @@ export async function DELETE(request: NextRequest) {
     if (typeof assetId !== "string" || !UUID.test(assetId)) return NextResponse.json({ error: "画像指定が正しくありません" }, { status: 400 });
     const { data: asset } = await db.from("media_assets").select("id,storage_path,owner_user_id").eq("id", assetId).eq("owner_user_id", user.id).eq("is_deleted", false).maybeSingle();
     if (!asset) return NextResponse.json({ error: "画像が見つかりません" }, { status: 404 });
-    const { error: removeError } = await db.storage.from(BUCKET).remove([asset.storage_path]);
-    if (removeError) return NextResponse.json({ error: "画像を削除できませんでした" }, { status: 500 });
     const { error } = await db.from("media_assets").update({ is_deleted: true, updated_at: new Date().toISOString() }).eq("id", asset.id).eq("owner_user_id", user.id);
     if (error) return NextResponse.json({ error: "画像情報を更新できませんでした" }, { status: 500 });
+    const { error: removeError } = await db.storage.from(BUCKET).remove([asset.storage_path]);
+    if (removeError) console.error("Media object cleanup deferred:", removeError.message);
     return NextResponse.json({ success: true });
   } catch (error) {
     console.error("Media delete API failed:", error instanceof Error ? error.name : "UNKNOWN");
