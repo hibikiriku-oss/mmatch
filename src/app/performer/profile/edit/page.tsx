@@ -2,6 +2,7 @@
 "use client";
 
 import { instrumentOptions, genreOptions } from "@/lib/music-options";
+import ProfileVideoManager from "@/components/ProfileVideoManager";
 import { requireLineIdToken } from "@/lib/require-line-id-token";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -916,7 +917,7 @@ if (!response.ok || !data.performer) {
         </form>
 
         {!isProxyMode && (
-          {performerId && <div className="mt-6"><MediaAssetManager scopeType="performer_profile" scopeId={performerId} title="プロフィール紹介画像" /></div>}
+          {performerId && <><div className="mt-6"><MediaAssetManager scopeType="performer_profile" scopeId={performerId} title="プロフィール紹介画像" /></div><ProfileVideoManager profileType="performer" profileId={performerId} /></>}
 
         <section className="mt-10 bg-white border border-red-200 rounded-2xl p-5">
             <h2 className="font-bold text-red-700">
