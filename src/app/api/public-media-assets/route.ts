@@ -73,12 +73,17 @@ export async function GET(request: NextRequest) {
       if (subscriptionError) throw subscriptionError;
       if (subscription) visibleAssets = assets;
     }
-    const media = visibleAssets.map((asset) => ({
-      id: asset.id,
-      slotIndex: asset.slot_index,
-      width: asset.width,
-      height: asset.height,
-      url: supabase.storage.from("hakotohito-media").getPublicUrl(asset.storage_path).data.publicUrl,
+    const media = await Promise.all(visibleAssets.map(async (asset) => {
+      const { data: signed, error: signedError } = await supabase.storage
+        .from("hakotohito-media").createSignedUrl(asset.storage_path, 3600);
+      if (signedError || !signed?.signedUrl) throw signedError ?? new Error("Signed URL unavailable");
+      return {
+        id: asset.id,
+        slotIndex: asset.slot_index,
+        width: asset.width,
+        height: asset.height,
+        url: signed.signedUrl,
+      };
     }));
     return NextResponse.json({ media }, { headers: { "Cache-Control": "public, max-age=60" } });
   } catch (error) {
