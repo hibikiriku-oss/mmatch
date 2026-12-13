@@ -187,6 +187,9 @@ DECLARE
   v_next timestamptz;
   v_key text;
   v_now timestamptz := now();
+  v_min_date date;
+  v_month_start timestamp;
+  v_next_local timestamp;
   v_processed integer := 0;
   v_charged integer := 0;
   v_suspended integer := 0;
@@ -233,8 +236,18 @@ BEGIN
     VALUES(v_sub.user_id,-50,'media_option_fee','メディアオプション月額料金（更新）',v_balance,v_sub.user_id,v_key);
     -- Charge only once after a delayed cron run; never catch up missed months
     -- with repeated daily debits. Keep the original Japan-time billing anchor.
-    v_next := (date_trunc('month',v_now AT TIME ZONE 'Asia/Tokyo') + interval '1 month'
-      + (LEAST(v_sub.billing_anchor_day, EXTRACT(DAY FROM (date_trunc('month',v_now AT TIME ZONE 'Asia/Tokyo') + interval '2 month - 1 day'))::integer)-1) * interval '1 day') AT TIME ZONE 'Asia/Tokyo';
+    -- After a delayed run, do not schedule a second debit only days later.
+    -- The next anchored renewal must be at least one calendar month after processing.
+    v_min_date := ((v_now AT TIME ZONE 'Asia/Tokyo')::date + interval '1 month')::date;
+    v_month_start := date_trunc('month', v_min_date::timestamp);
+    v_next_local := v_month_start +
+      (LEAST(v_sub.billing_anchor_day, EXTRACT(DAY FROM (v_month_start + interval '1 month - 1 day'))::integer)-1) * interval '1 day';
+    IF v_next_local::date < v_min_date THEN
+      v_month_start := v_month_start + interval '1 month';
+      v_next_local := v_month_start +
+        (LEAST(v_sub.billing_anchor_day, EXTRACT(DAY FROM (v_month_start + interval '1 month - 1 day'))::integer)-1) * interval '1 day';
+    END IF;
+    v_next := v_next_local AT TIME ZONE 'Asia/Tokyo';
     UPDATE public.media_option_subscriptions SET
       current_period_start=v_now,current_period_end=v_next,
       next_charge_at=v_next,updated_at=v_now
