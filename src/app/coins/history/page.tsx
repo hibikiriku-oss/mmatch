@@ -101,7 +101,7 @@ export default function CoinHistoryPage() {
             🪙 コイン履歴
           </h1>
           <p className="mt-2 text-sm text-gray-600">
-            コインの獲得・消費・返金の履歴を確認できます。
+            コインの獲得・消費・返金の履歴を確認できます
           </p>
           <p className="mt-2 text-sm text-gray-600">
             1コイン = 10円相当
@@ -138,7 +138,7 @@ export default function CoinHistoryPage() {
                 まだ取引履歴がありません
               </p>
               <p className="mt-2 text-sm text-gray-500">
-                コインの増減があると、ここに表示されます。
+                コインの増減があると、ここに表示されます
               </p>
             </div>
           ) : (
