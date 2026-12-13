@@ -115,6 +115,10 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "2枚目以降の画像には追加画像オプションが必要です" }, { status: 403 });
     }
 
+    const { data: previousAsset } = await db.from("media_assets").select("storage_path")
+      .eq("scope_type", scope).eq("scope_id", scopeId).eq("slot_index", slot)
+      .eq("owner_user_id", user.id).eq("is_deleted", false).maybeSingle();
+
     const path = `${user.id}/${scope}/${scopeId}/${slot}-${crypto.randomUUID()}.webp`;
     const { error: uploadError } = await db.storage.from(BUCKET).upload(path, bytes, { contentType: "image/webp", upsert: true, cacheControl: "3600" });
     if (uploadError) {
@@ -130,6 +134,10 @@ export async function POST(request: NextRequest) {
       await db.storage.from(BUCKET).remove([path]);
       console.error("Media metadata save failed:", assetError.code ?? "UNKNOWN");
       return NextResponse.json({ error: "画像情報を保存できませんでした" }, { status: 500 });
+    }
+    if (previousAsset?.storage_path && previousAsset.storage_path !== path) {
+      const { error: cleanupError } = await db.storage.from(BUCKET).remove([previousAsset.storage_path]);
+      if (cleanupError) console.error("Previous media object cleanup deferred:", cleanupError.message);
     }
     const { data: publicUrl } = db.storage.from(BUCKET).getPublicUrl(path);
     return NextResponse.json({ success: true, slotIndex: slot, url: publicUrl.publicUrl }, { headers: { "Cache-Control": "no-store" } });
@@ -155,6 +163,50 @@ export async function DELETE(request: NextRequest) {
     return NextResponse.json({ success: true });
   } catch (error) {
     console.error("Media delete API failed:", error instanceof Error ? error.name : "UNKNOWN");
+    return NextResponse.json({ error: "サーバーエラーが発生しました" }, { status: 500 });
+  }
+}
+
+export async function GET(request: NextRequest) {
+  try {
+    const db = serviceClient();
+    const user = await authenticate(request, db);
+    if (!user) return NextResponse.json({ error: "ログイン状態を確認できません" }, { status: 401 });
+    const scope = request.nextUrl.searchParams.get("scopeType") as Scope | null;
+    const scopeId = request.nextUrl.searchParams.get("scopeId") ?? "";
+    if (!scope || !["performer_profile", "facility_profile", "performance_request", "lesson_offer"].includes(scope) || !UUID.test(scopeId)) {
+      return NextResponse.json({ error: "対象指定が正しくありません" }, { status: 400 });
+    }
+    const isPerformerScope = scope === "performer_profile" || scope === "lesson_offer";
+    if ((isPerformerScope && user.user_type !== "performer") || (!isPerformerScope && user.user_type !== "facility")) {
+      return NextResponse.json({ error: "アカウント種別が一致しません" }, { status: 403 });
+    }
+    if (!await ownsScope(db, user.id, scope, scopeId)) {
+      return NextResponse.json({ error: "対象データを閲覧する権限がありません" }, { status: 403 });
+    }
+    const isProfile = scope === "performer_profile" || scope === "facility_profile";
+    let canViewExtra = false;
+    if (!isProfile) {
+      const { data: subscription } = await db.from("media_option_subscriptions").select("id")
+        .eq("user_id", user.id).eq("option_key", "listing_extra_images").eq("status", "active").maybeSingle();
+      canViewExtra = Boolean(subscription);
+    }
+    const { data: assets, error } = await db.from("media_assets")
+      .select("id,slot_index,storage_path,byte_size,width,height,created_at")
+      .eq("owner_user_id", user.id).eq("scope_type", scope).eq("scope_id", scopeId)
+      .eq("is_deleted", false).order("slot_index", { ascending: true });
+    if (error) return NextResponse.json({ error: "画像を取得できませんでした" }, { status: 500 });
+    const visibleAssets = (assets ?? []).filter((asset) => asset.slot_index === 0 || (!isProfile && canViewExtra));
+    const media = visibleAssets.map((asset) => ({
+      id: asset.id, slotIndex: asset.slot_index,
+      url: db.storage.from(BUCKET).getPublicUrl(asset.storage_path).data.publicUrl,
+      width: asset.width, height: asset.height, createdAt: asset.created_at,
+    }));
+    return NextResponse.json({ success: true, media, canUseExtraImages: isProfile ? false : canViewExtra }, {
+      headers: { "Cache-Control": "no-store, no-cache, must-revalidate" },
+    });
+  } catch (error) {
+    console.error("Media list API failed:", error instanceof Error ? error.name : "UNKNOWN");
     return NextResponse.json({ error: "サーバーエラーが発生しました" }, { status: 500 });
   }
 }
