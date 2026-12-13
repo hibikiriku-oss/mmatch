@@ -235,7 +235,7 @@ export default function PerformerInvitationsPage() {
             </h1>
 
             <p className="text-sm text-gray-500 mt-2">
-              施設から届いた直接依頼を確認できます。
+              施設から届いた直接依頼を確認できます
             </p>
           </div>
         </header>
