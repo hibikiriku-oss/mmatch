@@ -48,6 +48,7 @@ export async function POST(request: NextRequest) {
   catch { return json({ error: "ロール選択用の署名設定がありません" }, 500); }
   const response = json({ success: true, activeRole: role, redirectTo: !profile ? (role === "performer" ? "/performer" : "/facility") : (role === "performer" ? "/performer/home" : "/facility/home"), profileRequired: !profile });
   response.cookies.set(ADMIN_ACTIVE_ROLE_COOKIE, cookieValue, { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", path: "/", maxAge: 60 * 60 * 12 });
+  response.cookies.set("hakotohito_proxy_session", "", { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", path: "/", maxAge: 0 });
   return response;
 }
 
