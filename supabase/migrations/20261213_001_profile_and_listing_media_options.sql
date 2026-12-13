@@ -123,7 +123,9 @@ BEGIN
     RETURN jsonb_build_object('success',false,'errorCode','INSUFFICIENT_COINS','errorMessage','オプション開始には50コイン必要です');
   END IF;
   UPDATE public.users SET coin_balance=coin_balance-50 WHERE id=p_user_id RETURNING coin_balance INTO v_balance;
-  v_key := 'media_option_start:' || p_user_id::text || ':' || p_option_key || ':' || v_now::date::text;
+  -- A suspended/cancelled option may be restarted more than once on the same day.
+  -- Use the transaction timestamp so each legitimate restart has a distinct ledger key.
+  v_key := 'media_option_start:' || p_user_id::text || ':' || p_option_key || ':' || v_now::text;
   INSERT INTO public.coin_transactions(user_id,amount,transaction_type,description,balance_after,created_by_user_id,idempotency_key)
   VALUES (p_user_id,-50,'media_option_fee','メディアオプション月額料金（初回）',v_balance,p_user_id,v_key);
   v_anchor := EXTRACT(DAY FROM (v_now AT TIME ZONE 'Asia/Tokyo'))::smallint;
