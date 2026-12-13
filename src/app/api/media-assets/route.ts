@@ -109,7 +109,7 @@ export async function POST(request: NextRequest) {
     }
 
     const { data: subscription } = await db.from("media_option_subscriptions").select("id")
-      .eq("user_id", user.id).eq("option_key", "listing_extra_images").eq("status", "active").maybeSingle();
+      .eq("user_id", user.id).eq("option_key", "listing_extra_images").in("status", ["active", "cancel_at_period_end"]).maybeSingle();
     const isProfile = scope === "performer_profile" || scope === "facility_profile";
     if (slot > 0 && (isProfile || !subscription)) {
       return NextResponse.json({ error: "2枚目以降の画像には追加画像オプションが必要です" }, { status: 403 });
