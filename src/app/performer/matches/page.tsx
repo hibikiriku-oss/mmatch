@@ -535,7 +535,7 @@ facility.avatar_type !== undefined ? (
           </h1>
 
           <p className="mt-2 text-sm text-gray-500">
-            演奏予定や、これまでの出演履歴を確認できます。
+            演奏予定やこれまでの出演履歴を確認できます
           </p>
         </header>
 
@@ -665,7 +665,7 @@ facility.avatar_type !== undefined ? (
               </h2>
 
               <p className="mt-2 text-sm leading-6 text-gray-500">
-                案件に応募して、施設とのマッチングを目指しましょう。
+                案件に応募して、施設とのマッチングを目指せます
               </p>
 
               <button
@@ -683,7 +683,7 @@ facility.avatar_type !== undefined ? (
               </p>
 
               <p className="mt-2 text-sm text-gray-500">
-                施設名や案件名を変えて検索してください。
+                施設名や案件名を変更して検索してください
               </p>
 
               <button
