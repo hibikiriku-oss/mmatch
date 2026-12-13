@@ -351,10 +351,10 @@ export default function FacilityPerformerInvitePage() {
             🎹 演奏者に依頼する
           </h1>
           <p className="text-sm text-gray-500 mt-2 leading-relaxed">
-            募集中の案件を選択して、この演奏者へ依頼を送れます。
+            募集中の案件を選択して、この演奏者へ依頼を送信できます
           </p>
           <p className="text-xs text-gray-500 mt-2 leading-relaxed">
-            直接依頼手数料はマッチング成立時に徴収されます。依頼送信時は残高確認のみ行い、コインは消費しません。
+            直接依頼手数料はマッチング成立時に徴収されます。依頼送信時は残高を確認するだけで、コインは消費しません
           </p>
         </header>
 
@@ -553,7 +553,7 @@ export default function FacilityPerformerInvitePage() {
                 現在、募集中の案件がありません
               </p>
               <p className="text-sm text-gray-500 mt-2 leading-relaxed">
-                新しい案件を登録すると、演奏者へ依頼できるようになります。
+                新しい案件を登録すると、演奏者へ依頼できるようになります
               </p>
               <button
                 type="button"
