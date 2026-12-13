@@ -42,30 +42,30 @@ const menuConfig: Record<
   offers: {
     icon: "🔎",
     title: "各種オファー",
-    description: "演奏やイベントなど各種依頼内容を確認できます",
+    description: "演奏やイベントなどの依頼内容を確認できます",
     items: [
       {
         icon: "🗺️",
         title: "地図から探す",
-        description: "演奏依頼・イベント・レッスン・ライブなどを地図から探します。",
+        description: "演奏依頼・イベント・レッスン・ライブなどを地図から探せます",
         path: "/performer/map",
       },
       {
         icon: "🎤",
         title: "ライブ観覧",
-        description: "バンドや演奏者が主催するライブを探して観覧できます。",
+        description: "バンドや演奏者が主催するライブを探して観覧できます",
         path: "/performer/live-events?mode=discover",
       },
       {
         icon: "🎹",
         title: "レッスン受講",
-        description: "開催中のレッスンを探して参加できます。",
+        description: "開催中のレッスンを探して参加できます",
         path: "/performer/lesson?mode=others",
       },
       {
         icon: "🏠",
         title: "レンタル",
-        description: "借りることのできる施設や場所、またレンタルできる楽器などを探します",
+        description: "レンタルできる施設・場所・楽器などを探せます",
         path: "/performer/requests?type=rental",
       },
     ],
@@ -73,12 +73,12 @@ const menuConfig: Record<
   matches: {
     icon: "🎉",
     title: "マッチング",
-    description: "成立した出演の予定と進行状況を確認できます。",
+    description: "成立した出演の予定と進行状況を確認できます",
     items: [
       {
         icon: "📅",
         title: "マッチングを確認する",
-        description: "演奏予定や演奏完了、キャンセル済みの案件を確認できます。",
+        description: "演奏予定・完了した演奏・キャンセル済みの案件を確認できます",
         path: "/performer/matches",
       },
     ],
@@ -86,24 +86,24 @@ const menuConfig: Record<
   recruit: {
     icon: "📣",
     title: "募集する",
-    description: "ライブの集客やレッスンの生徒を募集します。",
+    description: "ライブの集客やレッスンの生徒を募集できます",
     items: [
       {
         icon: "🎤",
         title: "ライブ集客",
-        description: "ライブを主催して観客を募集します",
+        description: "ライブを主催して観客を募集できます",
         path: "/performer/live-events?mode=host",
       },
       {
         icon: "👨‍🏫",
         title: "レッスン生徒募集",
-        description: "自分でレッスンを開催して生徒を募集します",
+        description: "レッスンを開催して生徒を募集できます",
         path: "/performer/lesson?mode=mine",
       },
       {
         icon: "📚",
         title: "マイイベント",
-        description: "主催・参加したイベントや活動履歴を確認できます。",
+        description: "主催・参加したイベントや活動履歴を確認できます",
         path: "/performer/my-events",
       },
     ],
@@ -111,18 +111,18 @@ const menuConfig: Record<
   other: {
     icon: "⚙️",
     title: "その他の機能",
-    description: "プロフィールの編集やお問い合わせはこちら。",
+    description: "プロフィールの編集やお問い合わせはこちらから利用できます",
     items: [
       {
         icon: "👤",
         title: "演奏者情報を編集",
-        description: "プロフィールを編集できます。",
+        description: "プロフィールを編集できます",
         path: "/performer/profile/edit",
       },
       {
         icon: "💬",
         title: "お問い合わせ",
-        description: "質問や不具合を報告できます。",
+        description: "質問や不具合を報告できます",
         path: "/inquiry",
       },
     ],
@@ -140,7 +140,7 @@ const mainMenus: Array<{
     key: "offers",
     icon: "🔎",
     title: "各種オファー",
-    description: "演奏やイベントなど各種依頼内容を確認できます",
+    description: "演奏やイベントなどの依頼内容を確認できます",
     style: "border-blue-200 bg-blue-50 active:bg-blue-100",
   },
   {
@@ -697,7 +697,7 @@ export default function PerformerHomePage() {
                 <button type="button" onClick={() => router.push("/performer/requests?type=performance")}
                   className="w-full rounded-2xl border border-blue-200 bg-blue-50 px-5 py-5 text-left shadow-sm active:bg-blue-100">
                   <p className="font-bold text-gray-900">オファーを探す</p>
-                  <p className="mt-1 text-sm text-gray-600">演奏やイベントなど各種依頼内容を確認できます</p>
+                  <p className="mt-1 text-sm text-gray-600">演奏やイベントなどの依頼内容を確認できます</p>
                 </button>
                 {menuConfig["offers"].items.map((item) => (
                   <button key={`${item.title}-${item.path}`} type="button" onClick={() => router.push(item.path)}
