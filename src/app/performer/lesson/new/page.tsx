@@ -350,7 +350,7 @@ export default function NewLessonOfferPage() {
                 type="text"
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
-                placeholder="例：初心者向けピアノレッスン"
+                placeholder="例：ビギナー向けピアノレッスン"
                 maxLength={120}
                 className={inputClass}
                 required
