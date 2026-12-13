@@ -443,7 +443,7 @@ export default function LessonDetailPage() {
           onClick={() => handleBack()}
           className="mb-4 rounded-lg border px-4 py-2"
         >
-          {returnToMyEvents ? "← マイイベントに戻る" : "{returnToMyEvents ? "← マイイベントに戻る" : "← レッスン一覧に戻る"}"}
+          {returnToMyEvents ? "← マイイベントに戻る" : "← レッスン一覧に戻る"}
         </button>
         <p className="rounded-lg bg-red-50 p-4 text-red-700">
           {error || "レッスン募集が見つかりません"}
