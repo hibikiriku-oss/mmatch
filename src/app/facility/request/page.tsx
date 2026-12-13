@@ -19,7 +19,7 @@ const prefectures = [
 
 
 const statusLevelOptions = [
-  { value: "beginner", label: "初心者", description: "演奏を始めたばかりの方" },
+  { value: "beginner", label: "ビギナー", description: "やったことが無い、または経験の少ない方" },
   { value: "amateur", label: "アマチュア", description: "趣味や経験を活かして演奏する方" },
   { value: "pro", label: "プロ", description: "演奏を仕事として活動している方" },
 ];
@@ -223,7 +223,7 @@ export default function FacilityRequestPage() {
       return;
     }
     if (!isRentalRequest && !isSessionRequest && reward.trim() !== "" && Number(reward) > 0 && targetLevels.includes("beginner")) {
-      alert("謝礼ありの案件では初心者を募集対象にできません。アマチュア・プロから選択してください。");
+      alert("謝礼ありの案件ではビギナーを募集対象にできません。アマチュア・プロから選択してください。");
       return;
     }
 
