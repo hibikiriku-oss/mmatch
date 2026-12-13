@@ -2,6 +2,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import PublicProfileVideo from "@/components/PublicProfileVideo";
 import PublicMediaGallery from "@/components/PublicMediaGallery";
 import { useParams, useRouter } from "next/navigation";
 import { LESSON_FEATURE_ENABLED } from "@/lib/feature-flags";
@@ -546,6 +547,7 @@ export default function LessonDetailPage() {
                 {performer.bio}
               </p>
             )}
+            {performer?.id && <PublicProfileVideo profileType="performer" profileId={performer.id} />}
           </div>
 
           <div>
