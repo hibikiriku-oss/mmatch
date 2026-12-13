@@ -85,10 +85,9 @@ export async function getAdminActiveRoleContext(request: NextRequest, requirePro
 
 /**
  * Enforce the selected business role only for the configured admin identity.
- * Ordinary users and proxy sessions retain their existing authentication paths.
+ * Ordinary users retain their existing authentication path; retired proxy cookies never bypass role enforcement.
  */
 export async function enforceAdminRoleForRequest(request: NextRequest, expectedRole: BusinessRole): Promise<NextResponse | null> {
-  if (request.cookies.has("hakotohito_proxy_session")) return null;
   const authorization = request.headers.get("authorization") || "";
   const match = authorization.match(/^Bearer\s+(.+)$/i);
   const token = match?.[1]?.trim() || "";
