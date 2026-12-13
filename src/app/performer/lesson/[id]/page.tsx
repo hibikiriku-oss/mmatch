@@ -2,6 +2,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import PublicMediaGallery from "@/components/PublicMediaGallery";
 import { useParams, useRouter } from "next/navigation";
 import { LESSON_FEATURE_ENABLED } from "@/lib/feature-flags";
 import liff from "@line/liff";
@@ -596,6 +597,8 @@ export default function LessonDetailPage() {
           </div>
         </div>
       </section>
+
+      <PublicMediaGallery scopeType="lesson_offer" scopeId={offer.id} title="募集画像" />
 
       {offer.is_mine ? (
         <>
