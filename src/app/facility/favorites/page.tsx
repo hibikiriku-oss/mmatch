@@ -366,7 +366,7 @@ export default function FacilityFavoritesPage() {
 
             <p className="mt-2 text-sm leading-6 text-gray-500">
               気になる演奏者を保存して、
-              次のオファーにつなげましょう。
+              お気に入りに登録して、次のオファーにつなげられます
             </p>
           </div>
         </header>
@@ -385,7 +385,7 @@ export default function FacilityFavoritesPage() {
             <p className="mt-2 text-sm leading-6 text-gray-500">
               気になる演奏者を見つけたら、
               お気に入りに登録しておくと
-              すぐに確認できます。
+              お気に入りに登録した演奏者をすぐに確認できます
             </p>
 
             <button
@@ -482,7 +482,7 @@ export default function FacilityFavoritesPage() {
         )}
 
         <p className="mt-10 text-center text-xs text-gray-400">
-          気になる演奏者をお気に入りに保存できます
+          気になる演奏者をお気に入りに登録できます
         </p>
       </div>
 
