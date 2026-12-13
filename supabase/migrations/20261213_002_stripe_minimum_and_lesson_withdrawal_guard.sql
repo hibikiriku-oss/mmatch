@@ -6,14 +6,51 @@
 BEGIN;
 SELECT pg_advisory_xact_lock(2147483000, 20261116);
 
+-- Remove only the historical one-purchase ceiling from payment_orders.
+-- Keep positive values valid for untouched legacy rows; the new-order RPC
+-- below enforces the Stripe minimum of JPY 50 for every new purchase.
+DO $drop_per_order_amount_cap$
+DECLARE
+  v_constraint record;
+BEGIN
+  IF to_regclass('public.payment_orders') IS NULL THEN
+    RAISE EXCEPTION 'public.payment_orders is missing; inspect the target DB before applying.';
+  END IF;
+
+  FOR v_constraint IN
+    SELECT conname
+    FROM pg_constraint
+    WHERE conrelid = 'public.payment_orders'::regclass
+      AND contype = 'c'
+      AND pg_get_constraintdef(oid) ILIKE '%amount_jpy%'
+      AND pg_get_constraintdef(oid) ILIKE '%315000%'
+  LOOP
+    EXECUTE format(
+      'ALTER TABLE public.payment_orders DROP CONSTRAINT %I',
+      v_constraint.conname
+    );
+  END LOOP;
+
+  IF NOT EXISTS (
+    SELECT 1
+    FROM pg_constraint
+    WHERE conrelid = 'public.payment_orders'::regclass
+      AND conname = 'payment_orders_amount_jpy_positive_check'
+  ) THEN
+    ALTER TABLE public.payment_orders
+      ADD CONSTRAINT payment_orders_amount_jpy_positive_check
+      CHECK (amount_jpy >= 1);
+  END IF;
+END;
+$drop_per_order_amount_cap$;
+
 DO $patch_coin_purchase_minimum$
 DECLARE
   v_oid oid := to_regprocedure(
     'public.create_coin_purchase_order_with_monthly_cap(uuid,integer,integer,integer,bigint,text,text,jsonb)'
   );
   v_def text;
-  v_old text := 'p_amount_jpy < 1 OR p_amount_jpy > 315000';
-  v_new text := 'p_amount_jpy < 50';
+  v_new_def text;
 BEGIN
   IF v_oid IS NULL THEN
     RAISE EXCEPTION 'Monthly coin purchase RPC is missing; inspect the target DB before applying.';
@@ -21,14 +58,19 @@ BEGIN
 
   v_def := pg_get_functiondef(v_oid);
 
-  IF position(v_new IN v_def) > 0 AND position('p_amount_jpy > 315000' IN v_def) = 0 THEN
+  IF position('p_amount_jpy < 50' IN v_def) > 0
+     AND position('p_amount_jpy > 315000' IN v_def) = 0 THEN
     NULL; -- Already patched.
   ELSE
-    IF position(v_old IN v_def) = 0 THEN
+    v_new_def := regexp_replace(
+      v_def,
+      'p_amount_jpy[[:space:]]*<[[:space:]]*1[[:space:]]+OR[[:space:]]+p_amount_jpy[[:space:]]*>[[:space:]]*315000',
+      'p_amount_jpy < 50'
+    );
+    IF v_new_def = v_def THEN
       RAISE EXCEPTION 'Coin purchase RPC differs from the reviewed monthly-cap definition; inspect pg_get_functiondef before applying.';
     END IF;
-    v_def := replace(v_def, v_old, v_new);
-    EXECUTE v_def;
+    EXECUTE v_new_def;
   END IF;
 END;
 $patch_coin_purchase_minimum$;
