@@ -474,7 +474,7 @@ export default function LessonListPage() {
               該当するレッスン募集はありません
             </p>
             <p className="text-sm text-gray-500 mt-2">
-              検索条件を変えるか、新しいレッスン募集を登録してください。
+              検索条件を変更するか、新しいレッスン募集を登録してください
             </p>
             {modeInitialized && LESSON_FEATURE_ENABLED && viewMode !== "others" && (
               <button
