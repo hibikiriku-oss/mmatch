@@ -3,6 +3,8 @@
 import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import liff from "@line/liff";
+import PublicMediaGallery from "@/components/PublicMediaGallery";
+import PublicProfileVideo from "@/components/PublicProfileVideo";
 
 const PAGE_SIZE = 10;
 
@@ -454,6 +456,9 @@ export default function FacilityPerformerInvitePage() {
             )}
           </section>
         )}
+
+        {performer && <PublicMediaGallery scopeType="performer_profile" scopeId={performer.id} title="プロフィール紹介画像" />}
+        {performer && <PublicProfileVideo profileType="performer" profileId={performer.id} />}
 
         {/* 折りたたみ式レビュー */}
         {performer && (
