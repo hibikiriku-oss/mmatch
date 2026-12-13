@@ -222,7 +222,7 @@ export default function InquiryPage() {
 
         <h1 className="text-2xl font-bold mb-2">お問い合わせ</h1>
         <p className="text-sm text-gray-600 mb-6">
-          不具合やご要望など、お気軽にお送りください。
+          不具合やご要望などをお気軽にお送りください
         </p>
 
         {success && (
@@ -325,8 +325,8 @@ export default function InquiryPage() {
         </form>
 
         <p className="mt-4 text-xs leading-5 text-gray-500">
-          送信された内容は、問い合わせへの対応のために利用します。
-          パスワードなどの重要な情報は入力しないでください。
+          送信された内容は、お問い合わせへの対応に利用します
+          パスワードなどの重要な情報は入力しないでください
         </p>
 
         <section className="mt-8">
