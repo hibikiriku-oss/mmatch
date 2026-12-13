@@ -140,7 +140,7 @@ export async function POST(request: NextRequest) {
       const { error: cleanupError } = await db.storage.from(BUCKET).remove([previousAsset.storage_path]);
       if (cleanupError) console.error("Previous media object cleanup deferred:", cleanupError.message);
     }
-    const { data: signed, error: signedError } = await db.storage.from(BUCKET).createSignedUrl(path, 3600);
+    const { data: signed, error: signedError } = await db.storage.from(BUCKET).createSignedUrl(path, 300);
     if (signedError || !signed?.signedUrl) {
       console.error("Media preview URL signing failed:", signedError?.message ?? "UNKNOWN");
       return NextResponse.json({ error: "画像URLを発行できませんでした" }, { status: 500 });
