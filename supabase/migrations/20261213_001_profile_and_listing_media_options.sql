@@ -109,6 +109,8 @@ BEGIN
   IF p_user_id IS NULL OR p_option_key NOT IN ('profile_video','listing_extra_images') THEN
     RETURN jsonb_build_object('success',false,'errorMessage','オプション指定が正しくありません');
   END IF;
+  -- Follow the application's global writer lock order before any row/advisory locks.
+  PERFORM pg_advisory_xact_lock(2147483000, 20261116);
   PERFORM pg_advisory_xact_lock(hashtextextended(p_user_id::text || ':' || p_option_key, 20261213));
   SELECT coin_balance INTO v_balance FROM public.users
     WHERE id=p_user_id AND account_status='active' FOR UPDATE;
@@ -160,7 +162,11 @@ BEGIN
   IF p_user_id IS NULL OR p_option_key NOT IN ('profile_video','listing_extra_images') THEN
     RETURN jsonb_build_object('success',false,'errorMessage','オプション指定が正しくありません');
   END IF;
+  -- Keep the same global -> user -> subscription lock order as other writers.
+  PERFORM pg_advisory_xact_lock(2147483000, 20261116);
   PERFORM pg_advisory_xact_lock(hashtextextended(p_user_id::text || ':' || p_option_key, 20261213));
+  PERFORM 1 FROM public.users WHERE id=p_user_id FOR UPDATE;
+  IF NOT FOUND THEN RETURN jsonb_build_object('success',false,'errorMessage','有効なユーザーが見つかりません'); END IF;
   SELECT * INTO v_subscription FROM public.media_option_subscriptions
     WHERE user_id=p_user_id AND option_key=p_option_key AND status='active' FOR UPDATE;
   IF NOT FOUND THEN RETURN jsonb_build_object('success',false,'errorMessage','有効な契約が見つかりません'); END IF;
@@ -188,12 +194,24 @@ DECLARE
   v_suspended integer := 0;
   v_cancelled integer := 0;
 BEGIN
+  -- Serialize with all application writers before acquiring user/subscription locks.
+  PERFORM pg_advisory_xact_lock(2147483000, 20261116);
   FOR v_sub IN
     SELECT * FROM public.media_option_subscriptions
     WHERE next_charge_at <= now() AND status IN ('active','cancel_at_period_end')
     ORDER BY next_charge_at
-    FOR UPDATE SKIP LOCKED LIMIT GREATEST(1,LEAST(COALESCE(p_limit,100),500))
+    LIMIT GREATEST(1,LEAST(COALESCE(p_limit,100),500))
   LOOP
+    -- Lock in the same order as subscribe/cancel: per-option advisory, user row,
+    -- then subscription row. Recheck due status after obtaining the locks.
+    PERFORM pg_advisory_xact_lock(hashtextextended(v_sub.user_id::text || ':' || v_sub.option_key, 20261213));
+    PERFORM 1 FROM public.users WHERE id=v_sub.user_id FOR UPDATE;
+    SELECT * INTO v_sub FROM public.media_option_subscriptions
+      WHERE id=v_sub.id FOR UPDATE;
+    IF NOT FOUND OR v_sub.next_charge_at IS NULL OR v_sub.next_charge_at > now()
+       OR v_sub.status NOT IN ('active','cancel_at_period_end') THEN
+      CONTINUE;
+    END IF;
     v_processed := v_processed + 1;
     IF v_sub.status='cancel_at_period_end' THEN
       UPDATE public.media_option_subscriptions SET status='cancelled',next_charge_at=NULL,cancelled_at=now(),updated_at=now()
