@@ -6,6 +6,7 @@ import { requireLineIdToken } from "@/lib/require-line-id-token";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import liff from "@line/liff";
+import MediaAssetManager from "@/components/MediaAssetManager";
 
 type StatusLevel = "beginner" | "amateur" | "pro" | "";
 
@@ -125,6 +126,7 @@ export default function PerformerProfileEditPage() {
 
   const [isProxyMode, setIsProxyMode] = useState(false);
 
+  const [performerId, setPerformerId] = useState("");
   const [name, setName] = useState("");
   const [areas, setAreas] = useState<AreaInput[]>([
     { prefecture: "愛知県", municipality: "" },
@@ -195,6 +197,7 @@ export default function PerformerProfileEditPage() {
     }
 
     const performer = data.performer;
+    setPerformerId(performer.id);
 
     setName(performer.name || "");
 
@@ -913,7 +916,9 @@ if (!response.ok || !data.performer) {
         </form>
 
         {!isProxyMode && (
-          <section className="mt-10 bg-white border border-red-200 rounded-2xl p-5">
+          {performerId && <div className="mt-6"><MediaAssetManager scopeType="performer_profile" scopeId={performerId} title="プロフィール紹介画像" /></div>}
+
+        <section className="mt-10 bg-white border border-red-200 rounded-2xl p-5">
             <h2 className="font-bold text-red-700">
               退会手続き
             </h2>
