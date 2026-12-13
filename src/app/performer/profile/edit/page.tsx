@@ -916,11 +916,11 @@ if (!response.ok || !data.performer) {
           </button>
         </form>
 
-        {!isProxyMode && performerId && (
-          <><div className="mt-6"><MediaAssetManager scopeType="performer_profile" scopeId={performerId} title="プロフィール紹介画像" /></div><ProfileVideoManager profileType="performer" profileId={performerId} /></>
-        )}
+        {!isProxyMode && (
+          <>
+            {performerId && <><div className="mt-6"><MediaAssetManager scopeType="performer_profile" scopeId={performerId} title="プロフィール紹介画像" /></div><ProfileVideoManager profileType="performer" profileId={performerId} /></>}
 
-        <section className="mt-10 bg-white border border-red-200 rounded-2xl p-5">
+            <section className="mt-10 bg-white border border-red-200 rounded-2xl p-5">
             <h2 className="font-bold text-red-700">
               退会手続き
             </h2>
@@ -951,7 +951,8 @@ if (!response.ok || !data.performer) {
             >
               {withdrawing ? "退会処理中..." : "退会する"}
             </button>
-          </section>
+            </section>
+          </>
         )}
       </div>
     </main>
