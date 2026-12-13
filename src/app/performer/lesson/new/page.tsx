@@ -395,7 +395,7 @@ export default function NewLessonOfferPage() {
                         toggleChoice(item, targetLevels, setTargetLevels)
                       }
                     />
-                    <span>{item}</span>
+                    <span>{item === "初心者" ? "ビギナー" : item}</span>
                   </label>
                 ))}
               </div>
