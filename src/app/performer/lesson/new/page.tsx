@@ -335,7 +335,7 @@ export default function NewLessonOfferPage() {
           </h1>
 
           <p className="text-sm text-gray-500 mt-2 leading-relaxed">
-            得意な楽器や音楽の知識を活かして、レッスンの受講者を募集しましょう。
+            得意な楽器や音楽の知識を活かして、レッスンの受講者を募集できます
           </p>
         </header>
 
@@ -375,7 +375,7 @@ export default function NewLessonOfferPage() {
                 対象ランク <span className="text-red-500">＊必須</span>
               </h3>
               <p className="text-xs text-gray-500 mb-3">
-                このレッスンを受講できる演奏者のランクを選択してください。複数選択できます。
+                このレッスンを受講できる演奏者のランクを選択してください。複数選択できます
               </p>
 
               <div className="grid grid-cols-3 gap-2">
@@ -428,7 +428,7 @@ export default function NewLessonOfferPage() {
                 詳しい開催住所（任意）
               </label>
               <p className="text-xs text-amber-700 leading-relaxed mb-2">
-                入力した住所は、アプリ内のログイン済み利用者に公開されます。公開してよい住所だけを入力してください。
+                入力した住所は、アプリ内のログイン済み利用者に公開されます。公開してよい住所だけを入力してください
               </p>
               <input
                 type="text"
@@ -439,7 +439,7 @@ export default function NewLessonOfferPage() {
                 className={inputClass}
               />
               <p className="text-xs text-gray-400 mt-2">
-                オンラインレッスンの場合は、エリアを空欄にしても登録できます。
+                オンラインレッスンの場合は、エリアを空欄にしても登録できます
               </p>
             </div>
           </section>
@@ -447,7 +447,7 @@ export default function NewLessonOfferPage() {
           <section className="bg-white border border-gray-200 rounded-2xl p-5">
             <h2 className="font-bold text-gray-900 mb-2">レッスン日時</h2>
             <p className="text-xs text-gray-500 mb-4">
-              日時が決まっている場合は入力してください。未定の場合は空欄で登録できます。
+              日時が決まっている場合は入力してください。未定の場合は空欄で登録できます
             </p>
 
             <label className="font-bold text-sm text-gray-800 mb-2 block">
@@ -517,7 +517,7 @@ export default function NewLessonOfferPage() {
               className={inputClass}
             />
             <p className="text-xs text-gray-400 mt-2">
-              複数ある場合は「,」または「、」で区切れます。
+              複数ある場合は「,」または「、」で区切ってください
             </p>
           </section>
 
@@ -563,7 +563,7 @@ export default function NewLessonOfferPage() {
           <section className="bg-white border border-gray-200 rounded-2xl p-5">
             <h2 className="font-bold text-gray-900 mb-2">レッスン料金</h2>
             <p className="text-xs text-gray-500 mb-4">
-              1回のレッスン料金です。無料の場合は0円にしてください。
+              1回分のレッスン料金です。無料の場合は0円にしてください
             </p>
             <div className="flex items-center gap-2">
               <input
