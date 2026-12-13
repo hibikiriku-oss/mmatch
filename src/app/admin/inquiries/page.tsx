@@ -273,7 +273,7 @@ export default function AdminInquiriesPage() {
         </h1>
 
         <p className="mb-6 text-sm text-gray-600">
-          問い合わせへの返信と対応状況の更新ができます。
+          問い合わせへの返信と対応状況を更新できます
         </p>
 
         <div className="mb-5 rounded-2xl bg-white p-4 shadow-sm">
