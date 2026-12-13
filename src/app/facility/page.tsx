@@ -188,9 +188,9 @@ export default function FacilityPage() {
           </h1>
 
           <p className="text-sm text-gray-500 mt-2 leading-6">
-            演奏者に表示される施設情報を登録しましょう。
+            演奏者に表示する施設情報を登録してください
             施設の雰囲気や特徴が伝わる情報を入力すると、
-            あなたの施設に合う演奏者を見つけやすくなります。
+            施設に合う演奏者を見つけやすくなります
           </p>
         </header>
 
@@ -430,7 +430,7 @@ export default function FacilityPage() {
               />
 
               <p className="text-xs text-gray-400 mt-2 leading-5">
-                演奏者が施設の雰囲気をイメージできる内容がおすすめです。
+                演奏者が施設の雰囲気をイメージできる写真や説明がおすすめです
               </p>
             </section>
           </div>
@@ -449,8 +449,8 @@ export default function FacilityPage() {
                   </p>
 
                   <p className="text-xs text-gray-500 leading-5">
-                    施設名・施設種類・住所は必須項目です。
-                    登録後は施設ホーム画面からオファーを登録できます。
+                    施設名・施設の種類・住所は必須項目です
+                    登録後は施設ホーム画面からオファーを登録できます
                   </p>
                 </div>
               </div>
