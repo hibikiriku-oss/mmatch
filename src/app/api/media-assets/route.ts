@@ -188,7 +188,7 @@ export async function GET(request: NextRequest) {
     let canViewExtra = false;
     if (!isProfile) {
       const { data: subscription } = await db.from("media_option_subscriptions").select("id")
-        .eq("user_id", user.id).eq("option_key", "listing_extra_images").eq("status", "active").maybeSingle();
+        .eq("user_id", user.id).eq("option_key", "listing_extra_images").in("status", ["active", "cancel_at_period_end"]).maybeSingle();
       canViewExtra = Boolean(subscription);
     }
     const { data: assets, error } = await db.from("media_assets")
