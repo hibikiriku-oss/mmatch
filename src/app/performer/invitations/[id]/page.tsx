@@ -660,7 +660,7 @@ export default function PerformerInvitationDetailPage() {
                   </p>
 
                   <p className="text-xs text-green-600 mt-1">
-                    マッチング詳細から施設との連絡を確認できます。
+                    マッチング詳細から施設との連絡を確認できます
                   </p>
                 </div>
 
@@ -681,11 +681,11 @@ export default function PerformerInvitationDetailPage() {
               <div className="pt-1">
                 <div className="bg-gray-100 text-gray-600 rounded-2xl p-4 text-center mb-3">
                   <p className="font-bold">
-                    この依頼は辞退しました。
+                    この依頼は辞退しました
                   </p>
 
                   <p className="text-xs mt-1 text-gray-500">
-                    オファー一覧からほかのオファーを確認できます。
+                    オファー一覧からほかのオファーを確認できます
                   </p>
                 </div>
 
