@@ -417,6 +417,7 @@ export default function PerformerRequestsPage() {
           >
             ← オファーに戻る
           </button>
+          <PerformerOfferTabs activeTab={requestType === "event" ? "events" : "requests"} />
           <h1 className="mt-4 text-2xl font-bold text-gray-900">
             {pageTitle}
           </h1>
@@ -475,6 +476,7 @@ export default function PerformerRequestsPage() {
           >
             ← オファーに戻る
           </button>
+          <PerformerOfferTabs activeTab={requestType === "event" ? "events" : "requests"} />
 
           <div className="mt-4 flex items-start justify-between gap-3">
             <div>
