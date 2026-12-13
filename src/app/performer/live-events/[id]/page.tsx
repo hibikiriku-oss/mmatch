@@ -33,6 +33,7 @@ export default function PerformerLiveEventDetailPage() {
   const params = useParams<{ id: string }>();
   const router = useRouter();
   const [event, setEvent] = useState<LiveEventDetail | null>(null);
+  const [returnToMyEvents, setReturnToMyEvents] = useState(false);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
 
@@ -40,6 +41,10 @@ export default function PerformerLiveEventDetailPage() {
     const returnTo = new URLSearchParams(window.location.search).get("returnTo");
     router.push(returnTo === "/performer/my-events" ? "/performer/my-events" : "/performer/live-events?mode=discover");
   };
+
+  useEffect(() => {
+    setReturnToMyEvents(new URLSearchParams(window.location.search).get("returnTo") === "/performer/my-events");
+  }, []);
 
   useEffect(() => {
     let alive = true;
@@ -70,7 +75,7 @@ export default function PerformerLiveEventDetailPage() {
   return (
     <main className="mx-auto min-h-screen max-w-2xl px-4 py-6 text-gray-900">
       <button type="button" onClick={goBack} className="mb-4 text-sm text-blue-700">
-        ← {new URLSearchParams(typeof window === "undefined" ? "" : window.location.search).get("returnTo") === "/performer/my-events" ? "マイイベントに戻る" : "ライブ一覧に戻る"}
+        ← {returnToMyEvents ? "マイイベントに戻る" : "ライブ一覧に戻る"}
       </button>
       {loading ? (
         <p className="py-12 text-center text-gray-500">読み込み中…</p>
