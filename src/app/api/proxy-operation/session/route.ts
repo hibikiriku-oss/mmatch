@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { PROXY_SESSION_COOKIE, clearProxySessionCookie } from "@/lib/proxy-operation";
+import { clearProxySessionCookie } from "@/lib/proxy-operation";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
