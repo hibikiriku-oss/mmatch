@@ -2,6 +2,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import ProfileVideoManager from "@/components/ProfileVideoManager";
 import { useRouter } from "next/navigation";
 import liff from "@line/liff";
 import MediaAssetManager from "@/components/MediaAssetManager";
@@ -518,7 +519,7 @@ export default function FacilityProfileEditPage() {
           </div>
         </form>
 
-        {facilityId && <div className="mt-6"><MediaAssetManager scopeType="facility_profile" scopeId={facilityId} title="プロフィール紹介画像" /></div>}
+        {facilityId && <><div className="mt-6"><MediaAssetManager scopeType="facility_profile" scopeId={facilityId} title="プロフィール紹介画像" /></div><ProfileVideoManager profileType="facility" profileId={facilityId} /></>}
 
         <section className="mt-10 bg-white border border-red-200 rounded-2xl p-5">
           <h2 className="font-bold text-red-700">
