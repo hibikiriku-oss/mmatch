@@ -391,7 +391,7 @@ export default function PerformerRequestsPage() {
           >
             ← オファーに戻る
           </button>
-          {requestType !== "rental" && {requestType !== "rental" && <PerformerOfferTabs activeTab={requestType === "event" ? "events" : "requests"} />}}
+          {requestType !== "rental" && <PerformerOfferTabs activeTab={requestType === "event" ? "events" : "requests"} />}
           <h1 className="mt-4 text-2xl font-bold text-gray-900">
             {pageTitle}
           </h1>
