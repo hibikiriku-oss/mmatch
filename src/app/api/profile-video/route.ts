@@ -64,7 +64,8 @@ export async function GET(request: NextRequest) {
       auth.supabase.from("profile_video_links").select("video_url").eq("owner_user_id", auth.userId).eq("profile_type", profileType).eq("profile_id", profileId).maybeSingle(),
     ]);
     if (subError || linkError) throw subError || linkError;
-    const enabled = subscription?.status === "active" || subscription?.status === "cancel_at_period_end";
+    const periodIsCurrent = Boolean(subscription?.current_period_end && new Date(subscription.current_period_end).getTime() > Date.now());
+    const enabled = periodIsCurrent && (subscription?.status === "active" || subscription?.status === "cancel_at_period_end");
     const parsed = enabled && link?.video_url ? parseVideoUrl(link.video_url) : null;
     return NextResponse.json({ enabled, status: subscription?.status ?? null, nextChargeAt: subscription?.next_charge_at ?? null, videoUrl: parsed?.url ?? null, embedUrl: parsed?.embedUrl ?? null });
   } catch (error) {
@@ -82,7 +83,8 @@ export async function POST(request: NextRequest) {
     const parsed = parseVideoUrl(body?.videoUrl);
     if (!["performer", "facility"].includes(profileType) || !/^[0-9a-f-]{36}$/i.test(profileId) || !parsed) return NextResponse.json({ error: "YouTubeまたはVimeoの有効なURLを入力してください" }, { status: 400 });
     if (!await ownedProfile(auth.supabase, auth.userId, profileType, profileId)) return NextResponse.json({ error: "プロフィールが見つかりません" }, { status: 404 });
-    const { data: subscription, error: subError } = await auth.supabase.from("media_option_subscriptions").select("status").eq("user_id", auth.userId).eq("option_key", "profile_video").in("status", ["active","cancel_at_period_end"]).maybeSingle();
+    const { data: subscription, error: subError } = await auth.supabase.from("media_option_subscriptions").select("status").eq("user_id", auth.userId).eq("option_key", "profile_video").in("status", ["active","cancel_at_period_end"])
+      .gt("current_period_end", new Date().toISOString()).maybeSingle();
     if (subError) throw subError;
     if (!subscription) return NextResponse.json({ error: "プロフィール動画オプションの契約が必要です" }, { status: 403 });
     const { error } = await auth.supabase.from("profile_video_links").upsert({ owner_user_id: auth.userId, profile_type: profileType, profile_id: profileId, video_url: parsed.url, updated_at: new Date().toISOString() }, { onConflict: "profile_type,profile_id" });

@@ -30,7 +30,7 @@ export async function GET(request: NextRequest) {
         .from(table).select("id,users!inner(account_status)")
         .eq("id", scopeId).eq("users.account_status", "active").maybeSingle();
       if (profileError) throw profileError;
-      if (!profile) return NextResponse.json({ media: [] }, { headers: { "Cache-Control": "public, max-age=60" } });
+      if (!profile) return NextResponse.json({ media: [] }, { headers: { "Cache-Control": "no-store" } });
     } else if (scopeType === "performance_request") {
       const { data: listing, error: listingError } = await supabase
         .from("performance_requests")
@@ -38,7 +38,7 @@ export async function GET(request: NextRequest) {
         .eq("id", scopeId).eq("status", "open").is("deleted_at", null)
         .gte("application_deadline", today).eq("facilities.users.account_status", "active").maybeSingle();
       if (listingError) throw listingError;
-      if (!listing) return NextResponse.json({ media: [] }, { headers: { "Cache-Control": "public, max-age=60" } });
+      if (!listing) return NextResponse.json({ media: [] }, { headers: { "Cache-Control": "no-store" } });
     } else {
       const { data: listing, error: listingError } = await supabase
         .from("lesson_offers")
@@ -46,7 +46,7 @@ export async function GET(request: NextRequest) {
         .eq("id", scopeId).eq("status", "open")
         .eq("performers.users.account_status", "active").maybeSingle();
       if (listingError) throw listingError;
-      if (!listing) return NextResponse.json({ media: [] }, { headers: { "Cache-Control": "public, max-age=60" } });
+      if (!listing) return NextResponse.json({ media: [] }, { headers: { "Cache-Control": "no-store" } });
     }
 
     const { data: assets, error } = await supabase
@@ -57,7 +57,7 @@ export async function GET(request: NextRequest) {
       .eq("is_deleted", false)
       .order("slot_index", { ascending: true });
     if (error) throw error;
-    if (!assets?.length) return NextResponse.json({ media: [] }, { headers: { "Cache-Control": "public, max-age=60" } });
+    if (!assets?.length) return NextResponse.json({ media: [] }, { headers: { "Cache-Control": "no-store" } });
 
     const isProfile = scopeType === "performer_profile" || scopeType === "facility_profile";
     let visibleAssets = assets.filter((asset) => asset.slot_index === 0);
@@ -69,13 +69,14 @@ export async function GET(request: NextRequest) {
         .eq("user_id", ownerId)
         .eq("option_key", "listing_extra_images")
         .in("status", ["active", "cancel_at_period_end"])
+        .gt("current_period_end", new Date().toISOString())
         .maybeSingle();
       if (subscriptionError) throw subscriptionError;
       if (subscription) visibleAssets = assets;
     }
     const media = await Promise.all(visibleAssets.map(async (asset) => {
       const { data: signed, error: signedError } = await supabase.storage
-        .from("hakotohito-media").createSignedUrl(asset.storage_path, 3600);
+        .from("hakotohito-media").createSignedUrl(asset.storage_path, 300);
       if (signedError || !signed?.signedUrl) throw signedError ?? new Error("Signed URL unavailable");
       return {
         id: asset.id,
@@ -85,7 +86,7 @@ export async function GET(request: NextRequest) {
         url: signed.signedUrl,
       };
     }));
-    return NextResponse.json({ media }, { headers: { "Cache-Control": "public, max-age=60" } });
+    return NextResponse.json({ media }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     console.error("公開画像取得エラー:", error instanceof Error ? error.name : "UNKNOWN");
     return NextResponse.json({ error: "画像を取得できませんでした" }, { status: 500, headers: { "Cache-Control": "no-store" } });

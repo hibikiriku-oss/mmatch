@@ -109,6 +109,7 @@ export default function MediaAssetManager({
     finally { setBusy(false); }
   };
 
+  const renewalPending = !canUseExtra && (extraStatus === "active" || extraStatus === "cancel_at_period_end") && Boolean(nextChargeAt && Date.parse(nextChargeAt) <= Date.now());
   const slots = isProfile ? [0] : canUseExtra ? [0, 1, 2, 3, 4] : [0];
   return (
     <section className="rounded-2xl border border-gray-200 bg-white p-4 space-y-3">
@@ -133,7 +134,8 @@ export default function MediaAssetManager({
         <p className="text-sm font-bold">追加画像オプション</p>
         <p className="mt-1 text-xs leading-5 text-gray-600">月額50コインで、このアカウントの募集に最大5枚まで掲載できます。開始時に50コインを引き落とします。</p>
         {extraStatus === "suspended_insufficient_balance" ? <p className="mt-2 text-xs text-amber-700">残高不足で停止中です。再開時に50コインが引き落とされます。</p> : null}
-        <button type="button" disabled={busy} onClick={subscribe} className="mt-3 w-full rounded-xl bg-black py-3 text-sm font-bold text-white disabled:opacity-50">月額50コインで利用開始</button>
+        {renewalPending ? <p className="mt-2 text-xs text-amber-700">契約期間が終了し、更新処理を確認中です。処理完了まで追加画像は非表示になります。</p> :
+          <button type="button" disabled={busy} onClick={subscribe} className="mt-3 w-full rounded-xl bg-black py-3 text-sm font-bold text-white disabled:opacity-50">月額50コインで利用開始</button>}
       </div>}
       {!isProfile && canUseExtra && <div className="rounded-xl bg-gray-50 p-3">
         <p className="text-sm font-bold">追加画像オプション：利用中</p>

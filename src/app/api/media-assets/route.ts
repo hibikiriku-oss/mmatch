@@ -109,7 +109,8 @@ export async function POST(request: NextRequest) {
     }
 
     const { data: subscription } = await db.from("media_option_subscriptions").select("id")
-      .eq("user_id", user.id).eq("option_key", "listing_extra_images").in("status", ["active", "cancel_at_period_end"]).maybeSingle();
+      .eq("user_id", user.id).eq("option_key", "listing_extra_images").in("status", ["active", "cancel_at_period_end"])
+      .gt("current_period_end", new Date().toISOString()).maybeSingle();
     const isProfile = scope === "performer_profile" || scope === "facility_profile";
     if (slot > 0 && (isProfile || !subscription)) {
       return NextResponse.json({ error: "2枚目以降の画像には追加画像オプションが必要です" }, { status: 403 });
@@ -192,7 +193,8 @@ export async function GET(request: NextRequest) {
     let canViewExtra = false;
     if (!isProfile) {
       const { data: subscription } = await db.from("media_option_subscriptions").select("id")
-        .eq("user_id", user.id).eq("option_key", "listing_extra_images").in("status", ["active", "cancel_at_period_end"]).maybeSingle();
+        .eq("user_id", user.id).eq("option_key", "listing_extra_images").in("status", ["active", "cancel_at_period_end"])
+      .gt("current_period_end", new Date().toISOString()).maybeSingle();
       canViewExtra = Boolean(subscription);
     }
     const { data: assets, error } = await db.from("media_assets")
@@ -202,7 +204,7 @@ export async function GET(request: NextRequest) {
     if (error) return NextResponse.json({ error: "画像を取得できませんでした" }, { status: 500 });
     const visibleAssets = (assets ?? []).filter((asset) => asset.slot_index === 0 || (!isProfile && canViewExtra));
     const media = await Promise.all(visibleAssets.map(async (asset) => {
-      const { data: signed, error: signedError } = await db.storage.from(BUCKET).createSignedUrl(asset.storage_path, 3600);
+      const { data: signed, error: signedError } = await db.storage.from(BUCKET).createSignedUrl(asset.storage_path, 300);
       if (signedError || !signed?.signedUrl) throw signedError ?? new Error("Signed URL unavailable");
       return {
         id: asset.id, slotIndex: asset.slot_index,

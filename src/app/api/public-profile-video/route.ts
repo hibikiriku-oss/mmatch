@@ -26,7 +26,8 @@ export async function GET(request: NextRequest) {
     if (profileError) throw profileError;
     if (!profile?.user_id) return NextResponse.json({ embedUrl: null }, { headers: { "Cache-Control": "public, max-age=60" } });
     const [{ data: subscription, error: subError }, { data: link, error: linkError }] = await Promise.all([
-      supabase.from("media_option_subscriptions").select("id").eq("user_id", profile.user_id).eq("option_key", "profile_video").in("status", ["active", "cancel_at_period_end"]).maybeSingle(),
+      supabase.from("media_option_subscriptions").select("id").eq("user_id", profile.user_id).eq("option_key", "profile_video").in("status", ["active", "cancel_at_period_end"])
+        .gt("current_period_end", new Date().toISOString()).maybeSingle(),
       supabase.from("profile_video_links").select("video_url").eq("owner_user_id", profile.user_id).eq("profile_type", profileType).eq("profile_id", profileId).maybeSingle(),
     ]);
     if (subError || linkError) throw subError || linkError;
