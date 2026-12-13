@@ -4,6 +4,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import liff from "@line/liff";
+import MediaAssetManager from "@/components/MediaAssetManager";
 
 const avatarEmojis = [
   "🎸", "🎹", "🎤", "🥁", "🎷",
@@ -16,6 +17,7 @@ type AvatarType = "line" | "emoji";
 export default function FacilityProfileEditPage() {
   const router = useRouter();
 
+  const [facilityId, setFacilityId] = useState("");
   const [name, setName] = useState("");
   const [facilityType, setFacilityType] = useState("");
   const [address, setAddress] = useState("");
@@ -76,6 +78,7 @@ export default function FacilityProfileEditPage() {
         }
 
         const facility = data.facility;
+        setFacilityId(facility.id);
 
         setName(facility.name ?? "");
         setFacilityType(facility.facility_type ?? "");
@@ -514,6 +517,8 @@ export default function FacilityProfileEditPage() {
             </button>
           </div>
         </form>
+
+        {facilityId && <div className="mt-6"><MediaAssetManager scopeType="facility_profile" scopeId={facilityId} title="プロフィール紹介画像" /></div>}
 
         <section className="mt-10 bg-white border border-red-200 rounded-2xl p-5">
           <h2 className="font-bold text-red-700">
