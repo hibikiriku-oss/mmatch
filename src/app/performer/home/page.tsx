@@ -140,7 +140,7 @@ const mainMenus: Array<{
     key: "offers",
     icon: "🔎",
     title: "各種オファー",
-    description: "演奏依頼・招待案件・イベントやセッションを切り替えて確認できます。",
+    description: "演奏やイベントなど各種依頼内容を確認できます",
     style: "border-blue-200 bg-blue-50 active:bg-blue-100",
   },
   {
