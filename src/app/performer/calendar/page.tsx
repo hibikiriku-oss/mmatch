@@ -101,13 +101,21 @@ export default function PerformerCalendarPage() {
     lines.push("END:VCALENDAR");
     const blob = new Blob(["\uFEFF" + lines.join("\r\n")], { type: "text/calendar;charset=utf-8" });
     const url = URL.createObjectURL(blob); const anchor = document.createElement("a");
-    anchor.href = url; anchor.download = `mmatch-calendar-${monthKey(month)}.ics`; anchor.click(); URL.revokeObjectURL(url);
+    anchor.href = url; anchor.download = `mmatch-calendar-${monthKey(month)}.ics`;
+    document.body.appendChild(anchor); anchor.click(); anchor.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
 
   return <main className="mx-auto min-h-screen max-w-3xl px-4 py-6 text-gray-900">
     <button onClick={() => router.push("/performer/home")} className="mb-3 text-sm text-blue-700">← ホームに戻る</button>
-    <div className="flex items-start justify-between gap-3"><div><h1 className="text-2xl font-bold">📅 予定カレンダー</h1><p className="mt-1 text-sm text-gray-600">参加ライブと成立した演奏予定を月ごとに確認できます</p></div>
-      <button onClick={exportIcs} disabled={loading || events.length === 0} className="shrink-0 rounded-xl border border-blue-200 bg-blue-50 px-3 py-2 text-sm font-semibold text-blue-800 disabled:opacity-40">外部カレンダー用に書き出す</button></div>
+    <header className="mb-5">
+      <h1 className="text-2xl font-bold whitespace-nowrap">📅 予定カレンダー</h1>
+      <p className="mt-2 text-sm leading-6 text-gray-600">参加ライブと成立した演奏予定を月ごとに確認できます</p>
+    </header>
+    <section className="mb-5">
+      <h2 className="text-lg font-bold">{formatDate(selectedDate)}の予定</h2>
+      {loading ? <p className="py-6 text-center text-gray-500">読み込み中…</p> : selectedEvents.length === 0 ? <p className="mt-3 rounded-xl bg-gray-50 p-4 text-sm text-gray-500">この日の予定はありません。</p> : <div className="mt-3 space-y-3">{selectedEvents.map(event => <article key={event.id} className="rounded-2xl border border-gray-200 p-4"><div className="flex items-center gap-2"><span className={`rounded-full px-2 py-1 text-xs font-semibold ${event.kind === "live" ? "bg-purple-50 text-purple-700" : "bg-emerald-50 text-emerald-700"}`}>{event.kind === "live" ? "ライブ" : "演奏予定"}</span><span className="text-sm text-gray-600">{timeText(event.start)}{event.end ? `〜${timeText(event.end)}` : "〜"}</span></div><h3 className="mt-2 font-bold">{event.title}</h3>{event.place && <p className="mt-1 text-sm text-gray-600">📍 {event.place}</p>}<button onClick={() => router.push(event.detailPath)} className="mt-3 text-sm font-semibold text-blue-700">詳細を確認 →</button></article>)}</div>}
+    </section>
     <div className="mt-5 rounded-2xl border border-gray-200 bg-white p-3 shadow-sm">
       <div className="mb-3 flex items-center justify-between"><button aria-label="前の月" onClick={() => moveMonth(-1)} className="rounded-lg px-3 py-2 text-lg">‹</button><h2 className="font-bold">{month.getFullYear()}年{month.getMonth() + 1}月</h2><button aria-label="次の月" onClick={() => moveMonth(1)} className="rounded-lg px-3 py-2 text-lg">›</button></div>
       <div className="grid grid-cols-7 text-center text-xs font-semibold text-gray-500">{["日", "月", "火", "水", "木", "金", "土"].map(d => <div key={d} className="py-2">{d}</div>)}</div>
@@ -115,7 +123,7 @@ export default function PerformerCalendarPage() {
       <div className="mt-3 flex flex-wrap gap-4 border-t border-gray-100 pt-3 text-xs text-gray-600"><span><i className="mr-1 inline-block h-2 w-2 rounded-full bg-purple-500"/>ライブ</span><span><i className="mr-1 inline-block h-2 w-2 rounded-full bg-emerald-500"/>演奏予定</span></div>
     </div>
     {error && <p role="alert" className="mt-4 rounded-xl bg-red-50 p-3 text-sm text-red-700">{error}</p>}
-    <section className="mt-6"><h2 className="text-lg font-bold">{formatDate(selectedDate)}の予定</h2>{loading ? <p className="py-8 text-center text-gray-500">読み込み中…</p> : selectedEvents.length === 0 ? <p className="mt-3 rounded-xl bg-gray-50 p-4 text-sm text-gray-500">この日の予定はありません。</p> : <div className="mt-3 space-y-3">{selectedEvents.map(event => <article key={event.id} className="rounded-2xl border border-gray-200 p-4"><div className="flex items-center gap-2"><span className={`rounded-full px-2 py-1 text-xs font-semibold ${event.kind === "live" ? "bg-purple-50 text-purple-700" : "bg-emerald-50 text-emerald-700"}`}>{event.kind === "live" ? "ライブ" : "演奏予定"}</span><span className="text-sm text-gray-600">{timeText(event.start)}{event.end ? `〜${timeText(event.end)}` : "〜"}</span></div><h3 className="mt-2 font-bold">{event.title}</h3>{event.place && <p className="mt-1 text-sm text-gray-600">📍 {event.place}</p>}<button onClick={() => router.push(event.detailPath)} className="mt-3 text-sm font-semibold text-blue-700">詳細を確認 →</button></article>)}</div>}</section>
     <p className="mt-6 text-xs leading-5 text-gray-500">今後の予定をiCalendar（.ics）形式で書き出せます。Googleカレンダーなどへの自動同期・双方向同期には対応していません。</p>
+    <button onClick={exportIcs} disabled={loading} className="mt-4 w-full rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-sm font-semibold text-blue-800 disabled:opacity-40">外部カレンダー用に書き出す</button>
   </main>;
 }
