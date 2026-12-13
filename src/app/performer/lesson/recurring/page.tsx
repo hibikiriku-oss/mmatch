@@ -624,7 +624,7 @@ export default function RecurringLessonPage() {
                   checked={levels.includes(level)}
                   onChange={() => toggleLevel(level)}
                 />
-                {level}
+                {level === "初心者" ? "ビギナー" : level}
               </label>
             ))}
           </div>
