@@ -365,7 +365,7 @@ export default function FacilityRequestPage() {
           </h1>
 
           <p className="text-sm text-gray-500 mt-2 leading-relaxed">
-            演奏案件・イベント出演者の募集・施設レンタルを登録できます。
+            演奏案件・イベント出演者の募集・施設レンタルを登録できます
           </p>
         </header>
 
@@ -405,7 +405,7 @@ export default function FacilityRequestPage() {
                   required
                 />
                 <p className="text-xs text-gray-500 mt-2">
-                  この募集で受け入れる演奏者の最大人数です。
+                  この募集で受け入れる演奏者の最大人数です
                 </p>
               </div>
             )}
@@ -413,7 +413,7 @@ export default function FacilityRequestPage() {
             <div className="mb-5">
               <h2 className="font-bold text-gray-900">基本情報</h2>
               <p className="text-xs text-gray-400 mt-1">
-                演奏案件の基本的な情報を入力してください。
+                演奏案件の基本情報を入力してください
               </p>
             </div>
 
@@ -462,8 +462,8 @@ export default function FacilityRequestPage() {
                 required
               />
               <p className="text-xs text-gray-500 mt-2 leading-relaxed">
-                応募期限当日までは応募できます。期限の翌日になると募集一覧から非表示になります。
-                応募期限はセッションのみ開催日当日まで、それ以外は開催日の前日まで設定できます。
+                応募期限当日までは応募できます。期限の翌日になると、募集一覧に表示されなくなります
+                応募期限は、セッションの場合は開催日当日まで、それ以外の場合は開催日の前日まで設定できます
               </p>
             </div>
 
@@ -496,7 +496,7 @@ export default function FacilityRequestPage() {
                 開催エリア（市区町村）
               </label>
               <p className="text-xs text-gray-500 mb-3">
-                演奏者の活動地域と合わせるため、市区町村まで入力してください。
+                演奏者の活動地域と照合するため、市区町村まで入力してください
               </p>
 
               <select
