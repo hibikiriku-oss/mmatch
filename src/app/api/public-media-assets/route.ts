@@ -20,6 +20,35 @@ export async function GET(request: NextRequest) {
     if (!url || !key) throw new Error("データベース設定がありません");
     const supabase = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
 
+    // Do not expose media for unpublished, withdrawn, deleted, or inactive-owner records.
+    const today = new Intl.DateTimeFormat("en-CA", {
+      timeZone: "Asia/Tokyo", year: "numeric", month: "2-digit", day: "2-digit",
+    }).format(new Date());
+    if (scopeType === "performer_profile" || scopeType === "facility_profile") {
+      const table = scopeType === "performer_profile" ? "performers" : "facilities";
+      const { data: profile, error: profileError } = await supabase
+        .from(table).select("id,users!inner(account_status)")
+        .eq("id", scopeId).eq("users.account_status", "active").maybeSingle();
+      if (profileError) throw profileError;
+      if (!profile) return NextResponse.json({ media: [] }, { headers: { "Cache-Control": "public, max-age=60" } });
+    } else if (scopeType === "performance_request") {
+      const { data: listing, error: listingError } = await supabase
+        .from("performance_requests")
+        .select("id,application_deadline,status,deleted_at,facilities!inner(users!inner(account_status))")
+        .eq("id", scopeId).eq("status", "open").is("deleted_at", null)
+        .gte("application_deadline", today).eq("facilities.users.account_status", "active").maybeSingle();
+      if (listingError) throw listingError;
+      if (!listing) return NextResponse.json({ media: [] }, { headers: { "Cache-Control": "public, max-age=60" } });
+    } else {
+      const { data: listing, error: listingError } = await supabase
+        .from("lesson_offers")
+        .select("id,status,performers!inner(users!inner(account_status))")
+        .eq("id", scopeId).eq("status", "open")
+        .eq("performers.users.account_status", "active").maybeSingle();
+      if (listingError) throw listingError;
+      if (!listing) return NextResponse.json({ media: [] }, { headers: { "Cache-Control": "public, max-age=60" } });
+    }
+
     const { data: assets, error } = await supabase
       .from("media_assets")
       .select("id,owner_user_id,slot_index,storage_path,width,height")
@@ -31,7 +60,7 @@ export async function GET(request: NextRequest) {
     if (!assets?.length) return NextResponse.json({ media: [] }, { headers: { "Cache-Control": "public, max-age=60" } });
 
     const isProfile = scopeType === "performer_profile" || scopeType === "facility_profile";
-    let visibleAssets = assets.filter((asset) => isProfile ? asset.slot_index === 0 : asset.slot_index === 0);
+    let visibleAssets = assets.filter((asset) => asset.slot_index === 0);
     if (!isProfile && assets.some((asset) => asset.slot_index > 0)) {
       const ownerId = assets[0].owner_user_id;
       const { data: subscription, error: subscriptionError } = await supabase
