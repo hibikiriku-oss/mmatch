@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import liff from "@line/liff";
+import PerformerOfferTabs from "@/components/PerformerOfferTabs";
 
 type Invitation = {
   id: string;
@@ -222,6 +223,7 @@ export default function PerformerInvitationsPage() {
           >
             ← オファーに戻る
           </button>
+          <PerformerOfferTabs activeTab="invitations" />
 
           <div className="mt-5">
             <p className="text-xs font-bold tracking-widest text-gray-400">
@@ -229,7 +231,7 @@ export default function PerformerInvitationsPage() {
             </p>
 
             <h1 className="text-2xl font-bold text-gray-900 mt-1">
-              オファー
+              オファーを探す
             </h1>
 
             <p className="text-sm text-gray-500 mt-2">

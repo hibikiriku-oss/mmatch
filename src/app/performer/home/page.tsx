@@ -42,7 +42,7 @@ const menuConfig: Record<
   offers: {
     icon: "🔎",
     title: "各種オファー",
-    description: "演奏依頼・招待案件・イベントやセッションを切り替えて確認できます。",
+    description: "演奏やイベントなど各種依頼内容を確認できます",
     items: [
       {
         icon: "🗺️",
@@ -163,7 +163,6 @@ export default function PerformerHomePage() {
   const router = useRouter();
 
   const [menu, setMenu] = useState<MenuKey>("home");
-  const [offerTab, setOfferTab] = useState<"performance" | "invitations" | "events">("performance");
 
   useEffect(() => {
     const requestedMenu = new URLSearchParams(window.location.search).get("menu");
@@ -693,27 +692,12 @@ export default function PerformerHomePage() {
           </>
         ) : (
           <section className="mt-7 space-y-3">
-            {menu === "offers" && (
-              <div className="grid grid-cols-3 gap-2" role="tablist" aria-label="オファーの種類">
-                {([
-                  ["performance", "演奏依頼"],
-                  ["invitations", "招待案件"],
-                  ["events", "イベント・セッション"],
-                ] as const).map(([key, label]) => (
-                  <button key={key} type="button" role="tab" aria-selected={offerTab === key}
-                    onClick={() => setOfferTab(key)}
-                    className={`rounded-xl border px-2 py-3 text-sm font-bold ${offerTab === key ? "border-blue-600 bg-blue-600 text-white" : "border-gray-200 bg-white text-gray-700"}`}>
-                    {label}
-                  </button>
-                ))}
-              </div>
-            )}
             {menu === "offers" ? (
               <div className="space-y-3">
-                <button type="button" onClick={() => router.push(offerTab === "performance" ? "/performer/requests?type=performance" : offerTab === "invitations" ? "/performer/invitations" : "/performer/requests?type=event")}
-                  className="w-full rounded-2xl border border-gray-200 bg-white px-5 py-5 text-left shadow-sm active:bg-gray-50">
-                  <p className="font-bold text-gray-900">{offerTab === "performance" ? "演奏依頼を探す" : offerTab === "invitations" ? "招待案件を確認する" : "イベント・セッションを探す"}</p>
-                  <p className="mt-1 text-sm text-gray-500">{offerTab === "performance" ? "施設が募集する演奏依頼を確認できます。" : offerTab === "invitations" ? "施設から届いた直接依頼を確認できます。" : "イベントやセッションの募集を確認できます。"}</p>
+                <button type="button" onClick={() => router.push("/performer/requests?type=performance")}
+                  className="w-full rounded-2xl border border-blue-200 bg-blue-50 px-5 py-5 text-left shadow-sm active:bg-blue-100">
+                  <p className="font-bold text-gray-900">オファーを探す</p>
+                  <p className="mt-1 text-sm text-gray-600">演奏やイベントなど各種依頼内容を確認できます</p>
                 </button>
                 {menuConfig["offers"].items.map((item) => (
                   <button key={`${item.title}-${item.path}`} type="button" onClick={() => router.push(item.path)}

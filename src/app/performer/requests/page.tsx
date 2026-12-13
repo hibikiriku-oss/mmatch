@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import liff from "@line/liff";
+import PerformerOfferTabs from "@/components/PerformerOfferTabs";
 
 type Facility = {
   name: string;
@@ -372,9 +373,9 @@ export default function PerformerRequestsPage() {
 
   const pageTitle =
     requestType === "performance"
-      ? "🎵 演奏案件を探す"
+      ? "🔎 オファーを探す"
       : requestType === "event"
-        ? "🎪 イベント・セッションを探す"
+        ? "🔎 オファーを探す"
         : requestType === "rental"
           ? "🏠 レンタル募集を探す"
           : "🎪 イベント・レンタル募集";
@@ -390,6 +391,7 @@ export default function PerformerRequestsPage() {
           >
             ← オファーに戻る
           </button>
+          <PerformerOfferTabs activeTab={requestType === "event" ? "events" : "requests"} />
           <h1 className="mt-4 text-2xl font-bold text-gray-900">
             {pageTitle}
           </h1>
