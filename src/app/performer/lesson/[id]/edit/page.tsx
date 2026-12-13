@@ -508,7 +508,7 @@ const response = await fetch(`/api/lesson-offers/${offerId}`, {
                     toggleValue(item, instruments, setInstruments)
                   }
                 />{" "}
-                {item}
+                {item === "初心者" ? "ビギナー" : item}
               </label>
             ))}
           </div>
