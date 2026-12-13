@@ -37,6 +37,7 @@ type PurchaseOrder = {
   coin_purchase_generation: number;
   stripe_checkout_session_id: string | null;
   stripe_checkout_url: string | null;
+  stripe_checkout_attempt_state?: string | null;
   created_at: string;
 };
 
@@ -255,6 +256,7 @@ export async function GET(request: NextRequest) {
         .eq("payer_user_id", user.id)
         .eq("payment_type", "coin_purchase")
         .eq("status", "pending")
+        .or("stripe_checkout_attempt_state.is.null,stripe_checkout_attempt_state.neq.legacy_unknown")
         .limit(1)
         .maybeSingle(),
     ]);
@@ -426,7 +428,7 @@ export async function POST(request: NextRequest) {
     }
 
     const orderColumns =
-      "id,status,coin_amount,coin_rate_yen,amount_jpy,coin_purchase_generation,stripe_checkout_session_id,stripe_checkout_url,created_at";
+      "id,status,coin_amount,coin_rate_yen,amount_jpy,coin_purchase_generation,stripe_checkout_session_id,stripe_checkout_url,stripe_checkout_attempt_state,created_at";
 
     let order: PurchaseOrder | null = null;
     let reusedPendingOrder = false;
@@ -439,6 +441,7 @@ export async function POST(request: NextRequest) {
       .eq("payer_user_id", user.id)
       .eq("payment_type", "coin_purchase")
       .eq("status", "pending")
+      .or("stripe_checkout_attempt_state.is.null,stripe_checkout_attempt_state.neq.legacy_unknown")
       .order("created_at", { ascending: false })
       .limit(1)
       .maybeSingle();
@@ -651,6 +654,15 @@ export async function POST(request: NextRequest) {
         return NextResponse.json(
           {
             error: "この購入リクエストは既に終了しています。もう一度画面を開いてください。",
+          },
+          { status: 409, headers: noStore },
+        );
+      }
+
+      if (sameRequest?.stripe_checkout_attempt_state === "legacy_unknown") {
+        return NextResponse.json(
+          {
+            error: "以前の購入注文がStripe照合待ちです。安全確認が完了するまで、この注文から決済を再開できません。",
           },
           { status: 409, headers: noStore },
         );
