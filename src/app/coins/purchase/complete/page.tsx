@@ -36,8 +36,14 @@ export default function CoinPurchaseCompletePage() {
         });
 
         if (!liff.isLoggedIn()) {
-          liff.login({ redirectUri: window.location.href });
-          return;
+          if (!liff.isInClient()) {
+            liff.login({ redirectUri: window.location.href });
+            return;
+          }
+
+          throw new Error(
+            "LINEログインを確認できません。LINEアプリから購入完了画面を開き直してください。"
+          );
         }
 
         const accessToken = liff.getAccessToken();
