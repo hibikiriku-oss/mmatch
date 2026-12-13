@@ -53,7 +53,7 @@ const menuConfig: Record<
       {
         icon: "🎤",
         title: "ライブ観覧",
-        description: "他の演奏者やバンドが主催するライブを探して参加できます。",
+        description: "バンドや演奏者が主催するライブを探して観覧できます。",
         path: "/performer/live-events?mode=discover",
       },
       {
@@ -295,7 +295,7 @@ export default function PerformerHomePage() {
         const adminRoles = adminRolesResponse?.ok ? await adminRolesResponse.json().catch(() => ({})) : null;
         if (adminRoles && !cancelled) setIsAdminAccount(true);
         const isAdminPerformer = adminRoles?.activeRole === "performer";
-        if (adminRoles && !isAdminPerformer) { window.location.replace("/admin/role-select"); return; }
+        if (adminRoles?.activeRole === "facility") { window.location.replace("/facility/home"); return; }
 
         const cached = getHomeSession<UserProfile>(
           "performer",
@@ -682,7 +682,7 @@ export default function PerformerHomePage() {
                     マイページ
                   </span>
                   <span className="mt-1 block text-sm text-gray-600">
-                    自分の情報やバンドを管理する
+                    自分の情報やバンドを管理します
                   </span>
                 </span>
                 <span className="text-xl text-gray-400" aria-hidden="true">

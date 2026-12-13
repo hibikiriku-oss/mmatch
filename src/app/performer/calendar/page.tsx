@@ -105,7 +105,7 @@ export default function PerformerCalendarPage() {
   };
 
   return <main className="mx-auto min-h-screen max-w-3xl px-4 py-6 text-gray-900">
-    <button onClick={() => router.push("/performer/home?menu=other")} className="mb-3 text-sm text-blue-700">← マイページに戻る</button>
+    <button onClick={() => router.push("/performer/home")} className="mb-3 text-sm text-blue-700">← ホームに戻る</button>
     <div className="flex items-start justify-between gap-3"><div><h1 className="text-2xl font-bold">📅 予定カレンダー</h1><p className="mt-1 text-sm text-gray-600">参加ライブと成立した演奏予定を月ごとに確認できます。</p></div>
       <button onClick={exportIcs} disabled={loading || events.length === 0} className="shrink-0 rounded-xl border border-blue-200 bg-blue-50 px-3 py-2 text-sm font-semibold text-blue-800 disabled:opacity-40">外部カレンダー用に書き出す</button></div>
     <div className="mt-5 rounded-2xl border border-gray-200 bg-white p-3 shadow-sm">

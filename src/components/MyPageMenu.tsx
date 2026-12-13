@@ -75,7 +75,6 @@ const menuLinks: Record<AccountRole, MenuLink[]> = {
 
 export default function MyPageMenu({ role }: Props) {
   const router = useRouter();
-  const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
   useEffect(() => {
@@ -97,6 +96,14 @@ export default function MyPageMenu({ role }: Props) {
           throw new Error("LINEの本人確認情報を取得できません。再ログインしてください。");
         }
 
+        const adminRolesResponse = await fetch("/api/admin/account/roles", {
+          headers: { Authorization: `Bearer ${idToken}` },
+          cache: "no-store",
+        });
+        const adminRoles = adminRolesResponse.ok
+          ? await adminRolesResponse.json().catch(() => null)
+          : null;
+
         const response = await fetch("/api/users", {
           headers: { Authorization: `Bearer ${idToken}` },
           cache: "no-store",
@@ -114,7 +121,15 @@ export default function MyPageMenu({ role }: Props) {
           window.location.replace("/lobby");
           return;
         }
-        if (data.user.user_type !== role) {
+        if (adminRoles?.activeRole && adminRoles.activeRole !== role) {
+          window.location.replace(
+            adminRoles.activeRole === "facility"
+              ? "/facility/home"
+              : "/performer/home"
+          );
+          return;
+        }
+        if (!adminRoles && data.user.user_type !== role) {
           window.location.replace(
             data.user.user_type === "facility"
               ? "/facility/home"
@@ -131,7 +146,6 @@ export default function MyPageMenu({ role }: Props) {
           );
         }
       } finally {
-        if (!cancelled) setLoading(false);
       }
     }
 
@@ -144,16 +158,6 @@ export default function MyPageMenu({ role }: Props) {
   const homePath =
     role === "performer" ? "/performer/home" : "/facility/home";
   const heading = role === "performer" ? "マイページ" : "施設マイページ";
-
-  if (loading) {
-    return (
-      <main className="min-h-screen bg-gray-50 px-4 py-8">
-        <div className="mx-auto max-w-md text-center text-sm text-gray-500" role="status" aria-live="polite">
-          アカウントを確認しています...
-        </div>
-      </main>
-    );
-  }
 
   if (error) {
     return (

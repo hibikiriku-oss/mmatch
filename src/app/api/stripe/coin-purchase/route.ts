@@ -15,7 +15,6 @@ import {
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-const MAX_PURCHASE_JPY = 315000;
 const MAX_SESSION_RECOVERY_AGE_MS = 20 * 60 * 60 * 1000;
 const TERMS_VERSION = "coin-purchase-2026-11-23-v1";
 const noStore = { "Cache-Control": "no-store, no-cache, must-revalidate" };
@@ -281,7 +280,6 @@ export async function GET(request: NextRequest) {
               ? "stripe_not_configured"
               : null,
         yenPerCoin: settings.yenPerCoin,
-        maxPurchaseYen: MAX_PURCHASE_JPY,
         monthlyPurchaseLimitYen: settings.monthlyLimitYen,
         monthlyPurchasedYen,
         monthlyRemainingYen: Math.max(
@@ -392,12 +390,11 @@ export async function POST(request: NextRequest) {
       (coins as number) * settings.yenPerCoin;
 
     if (
-      requestedAmountJpy < 1 ||
-      requestedAmountJpy > MAX_PURCHASE_JPY
+      requestedAmountJpy < 50
     ) {
       return NextResponse.json(
         {
-          error: `1回の購入金額は${MAX_PURCHASE_JPY.toLocaleString("ja-JP")}円以内にしてください。`,
+          error: "Stripe決済の最低購入金額は50円です。",
         },
         { status: 400, headers: noStore },
       );

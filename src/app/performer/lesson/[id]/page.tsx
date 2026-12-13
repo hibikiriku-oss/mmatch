@@ -371,7 +371,7 @@ export default function LessonDetailPage() {
     const confirmed = window.confirm(
       "このレッスン募集を取り下げますか？\n\n" +
       "未成立の応募は見送りになります。\n" +
-      "マッチング成立済みのレッスンには影響しません。\n\n" +
+      "マッチング成立済みのレッスンがある場合、募集を取り下げることはできません。\n\n" +
       "取り下げ後、この募集への新しい応募はできなくなります。"
     );
 
@@ -618,10 +618,23 @@ export default function LessonDetailPage() {
               <button
                 type="button"
                 onClick={handleWithdraw}
-                disabled={withdrawing}
+                disabled={
+                  withdrawing ||
+                  applicationsLoading ||
+                  Boolean(applicationsError) ||
+                  applications.some((application) => application.status === "matched")
+                }
                 className="w-full rounded-xl border border-red-300 bg-white px-4 py-3 font-bold text-red-700 disabled:cursor-not-allowed disabled:opacity-50"
               >
-                {withdrawing ? "取り下げ中…" : "募集を取り下げる"}
+                {withdrawing
+                  ? "取り下げ中…"
+                  : applicationsLoading
+                    ? "応募状況を確認中…"
+                    : applicationsError
+                      ? "応募状況を確認できないため取り下げできません"
+                      : applications.some((application) => application.status === "matched")
+                        ? "マッチング済みのため取り下げできません"
+                        : "募集を取り下げる"}
               </button>
             )}
           </section>
