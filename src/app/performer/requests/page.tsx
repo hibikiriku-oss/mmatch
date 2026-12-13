@@ -485,12 +485,12 @@ export default function PerformerRequestsPage() {
               </h1>
               <p className="mt-2 text-sm leading-6 text-gray-500">
                 {requestType === "performance"
-                  ? "自分に合ったオファーを探しましょう。"
+                  ? "自分に合ったオファーを探せます"
                   : requestType === "event"
-                    ? "他の演奏者と一緒に参加できるイベント・セッションを探しましょう。"
+                    ? "他の演奏者と一緒に参加できるイベント・セッションを探せます"
                     : requestType === "rental"
-                      ? "施設や場所のレンタル募集を探しましょう。"
-                      : "イベント・セッション・施設レンタルの募集を探しましょう。"}
+                      ? "施設や場所のレンタル募集を探せます"
+                      : "イベント・セッション・施設レンタルの募集を探せます"}
               </p>
             </div>
             <div className="shrink-0 rounded-full border border-gray-200 bg-white px-3 py-1.5">
@@ -746,7 +746,7 @@ export default function PerformerRequestsPage() {
                 </div>
               )}
               <p className="mt-2 text-xs leading-5 text-gray-500">
-                指定した時間帯と募集の開催時間が重なるものを表示します。
+                指定した時間帯と募集の開催時間が重なる案件を表示します
               </p>
             </div>
 
@@ -819,7 +819,7 @@ export default function PerformerRequestsPage() {
                 条件に一致する募集がありません。
               </p>
               <p className="mt-1 text-xs leading-5 text-gray-400">
-                別の募集タイプを選ぶか、検索条件を変更してみてください。
+                別の募集タイプを選ぶか、検索条件を変更してください
               </p>
               <button
                 type="button"
