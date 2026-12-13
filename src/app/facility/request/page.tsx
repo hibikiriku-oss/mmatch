@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import liff from "@line/liff";
+import MediaAssetManager from "@/components/MediaAssetManager";
 import { instrumentOptions, genreOptions } from "@/lib/music-options";
 
 const prefectures = [
@@ -66,6 +67,7 @@ function parseCustomValues(value: string) {
 }
 
 export default function FacilityRequestPage() {
+  const [createdRequestId, setCreatedRequestId] = useState("");
 
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
@@ -335,6 +337,8 @@ export default function FacilityRequestPage() {
         return;
       }
 
+      if (data.request?.id) { setCreatedRequestId(data.request.id); return; }
+
       alert("オファーを登録しました！");
       const returnTo = new URLSearchParams(window.location.search).get("returnTo");
       window.location.href = returnTo === "/facility/requests" ? "/facility/requests" : "/facility/home";
@@ -345,6 +349,15 @@ export default function FacilityRequestPage() {
       setLoading(false);
     }
   };
+
+  if (createdRequestId) {
+    return <main className="min-h-screen bg-gray-50"><div className="mx-auto max-w-md space-y-4 px-4 py-8">
+      <h1 className="text-xl font-bold">募集を登録しました</h1>
+      <p className="text-sm text-gray-600">掲載する画像があれば追加してください。画像の追加は後からでも行えます。</p>
+      <MediaAssetManager scopeType="performance_request" scopeId={createdRequestId} title="募集画像" />
+      <button type="button" onClick={() => { const returnTo = new URLSearchParams(window.location.search).get("returnTo"); window.location.href = returnTo === "/facility/requests" ? "/facility/requests" : "/facility/home"; }} className="w-full rounded-xl bg-black py-3 font-bold text-white">完了</button>
+    </div></main>;
+  }
 
   return (
     <main className="min-h-screen bg-gray-50">
