@@ -52,7 +52,7 @@ const PARTICIPATION_TYPES = ["live", "festival", "session"];
 
 
 const statusLevelOptions = [
-  { value: "beginner", label: "初心者", description: "演奏を始めたばかりの方" },
+  { value: "beginner", label: "ビギナー", description: "やったことが無い、または経験の少ない方" },
   { value: "amateur", label: "アマチュア", description: "趣味や経験を活かして演奏する方" },
   { value: "pro", label: "プロ", description: "演奏を仕事として活動している方" },
 ];
