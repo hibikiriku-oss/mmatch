@@ -557,7 +557,7 @@ if (!response.ok || !data.performer) {
   if (loading) {
     return (
       <main className="min-h-screen bg-gray-50 p-8 text-center">
-        プロフィールを読み込んでいます...
+        プロフィールを読み込んでいます…
       </main>
     );
   }
@@ -582,7 +582,7 @@ if (!response.ok || !data.performer) {
               管理者代理操作中
             </p>
             <p className="text-xs text-amber-800 mt-1">
-              この操作は対象の演奏者アカウントに反映されます。
+              この操作は対象の演奏者アカウントに反映されます
             </p>
           </div>
         )}
@@ -600,7 +600,7 @@ if (!response.ok || !data.performer) {
           <p className="text-sm font-bold text-gray-500">🎸 演奏者ホーム</p>
           <h1 className="text-2xl font-bold mt-1">プロフィール編集</h1>
           <p className="text-sm text-gray-500 mt-2">
-            施設に表示されるプロフィールを編集できます。
+            施設に表示するプロフィールを編集できます
           </p>
         </header>
 
@@ -624,7 +624,7 @@ if (!response.ok || !data.performer) {
               活動エリア <span className="text-red-500">＊必須</span>
             </h2>
             <p className="text-xs text-gray-500 mb-4">
-              都道府県を選び、市区町村を入力してください。複数登録できます。
+              都道府県を選び、市区町村を入力してください。複数登録できます
             </p>
 
             <div className="space-y-4">
