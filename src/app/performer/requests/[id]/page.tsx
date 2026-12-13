@@ -680,7 +680,7 @@ export default function PerformerRequestDetailPage() {
     }
 
     if (applicationStatusLoading || applicationStatusError) {
-      alert("応募状態を確認できていません。画面を開き直してください。");
+      alert("応募状態を確認できていません。画面を開き直してください");
       return;
     }
 
@@ -688,7 +688,7 @@ export default function PerformerRequestDetailPage() {
       personalApplicationStatus === "pending" ||
       personalApplicationStatus === "accepted"
     ) {
-      alert("この案件にはすでに応募済み、または採用済みです。");
+      alert("この案件にはすでに応募済み、または採用済みです");
       return;
     }
 
@@ -698,7 +698,7 @@ export default function PerformerRequestDetailPage() {
     ).slice(0, 10);
 
     if (!deadline || today > deadline) {
-      alert("応募期限を過ぎているため、この案件には応募できません。");
+      alert("応募期限を過ぎているため、この案件には応募できません");
       return;
     }
 
@@ -797,7 +797,7 @@ export default function PerformerRequestDetailPage() {
       bandApplicationStatusLoading ||
       bandApplicationStatusError
     ) {
-      alert("バンド応募状態を確認できていません。画面を開き直してください。");
+      alert("バンド応募状態を確認できていません。画面を開き直してください");
       return;
     }
 
@@ -815,7 +815,7 @@ export default function PerformerRequestDetailPage() {
     ).slice(0, 10);
 
     if (!deadline || today > deadline) {
-      alert("応募期限を過ぎているため、この案件には応募できません。");
+      alert("応募期限を過ぎているため、この案件には応募できません");
       return;
     }
 
@@ -1552,7 +1552,7 @@ export default function PerformerRequestDetailPage() {
             </div>
             <p className="mt-2 text-sm font-medium text-gray-600">
               {isExpired
-                ? "応募期限を過ぎているため、この案件には応募できません。"
+                ? "応募期限を過ぎているため、この案件には応募できません"
                 : "この案件は現在募集していません。"}
             </p>
           </section>
