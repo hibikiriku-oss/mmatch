@@ -420,7 +420,7 @@ export default function FacilityHomePage() {
               </div>
 
               <p className="text-xs text-gray-500 mt-1 leading-relaxed">
-                成立した演奏を確認できます
+                マッチングが成立した案件を確認できます
               </p>
             </button>
 
