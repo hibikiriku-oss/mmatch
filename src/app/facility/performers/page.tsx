@@ -424,7 +424,7 @@ export default function FacilityPerformersPage() {
               🎹 演奏者を探す
             </h1>
             <p className="text-sm text-gray-500 mt-2">
-              登録されている演奏者を読み込んでいます。
+              登録されている演奏者を読み込んでいます
             </p>
           </header>
           <div className="bg-white border border-gray-200 rounded-2xl p-8 text-center">
@@ -488,7 +488,7 @@ export default function FacilityPerformersPage() {
                 🎹 演奏者を探す
               </h1>
               <p className="text-sm text-gray-500 mt-2">
-                条件から演奏者を検索できます。
+                条件を指定して演奏者を検索できます
               </p>
             </div>
             <div className="shrink-0 bg-white border border-gray-200 rounded-full px-3 py-1">
@@ -506,7 +506,7 @@ export default function FacilityPerformersPage() {
                 🔎 条件で絞り込む
               </h2>
               <p className="text-xs text-gray-400 mt-1">
-                名前・地域・楽器・ジャンル・レベル・評価から検索できます。
+                名前・地域・楽器・ジャンル・レベル・評価で検索できます
               </p>
             </div>
             {(keyword ||
@@ -670,7 +670,7 @@ export default function FacilityPerformersPage() {
               条件に一致する演奏者がいません
             </h2>
             <p className="text-sm text-gray-500 mt-2 leading-relaxed">
-              検索条件を変更すると、他の演奏者が見つかるかもしれません。
+              検索条件を変更すると、ほかの演奏者が見つかる場合があります
             </p>
             <button
               type="button"
