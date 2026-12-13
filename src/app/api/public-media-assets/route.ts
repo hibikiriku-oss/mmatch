@@ -1,0 +1,59 @@
+import { NextRequest, NextResponse } from "next/server";
+import { createClient } from "@supabase/supabase-js";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+const scopes = new Set(["performer_profile", "facility_profile", "performance_request", "lesson_offer"]);
+const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+export async function GET(request: NextRequest) {
+  try {
+    const { searchParams } = new URL(request.url);
+    const scopeType = searchParams.get("scopeType") ?? "";
+    const scopeId = searchParams.get("scopeId") ?? "";
+    if (!scopes.has(scopeType) || !uuidPattern.test(scopeId)) {
+      return NextResponse.json({ error: "画像の指定が正しくありません" }, { status: 400 });
+    }
+    const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+    const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+    if (!url || !key) throw new Error("データベース設定がありません");
+    const supabase = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
+
+    const { data: assets, error } = await supabase
+      .from("media_assets")
+      .select("id,owner_user_id,slot_index,storage_path,width,height")
+      .eq("scope_type", scopeType)
+      .eq("scope_id", scopeId)
+      .eq("is_deleted", false)
+      .order("slot_index", { ascending: true });
+    if (error) throw error;
+    if (!assets?.length) return NextResponse.json({ media: [] }, { headers: { "Cache-Control": "public, max-age=60" } });
+
+    const isProfile = scopeType === "performer_profile" || scopeType === "facility_profile";
+    let visibleAssets = assets.filter((asset) => isProfile ? asset.slot_index === 0 : asset.slot_index === 0);
+    if (!isProfile && assets.some((asset) => asset.slot_index > 0)) {
+      const ownerId = assets[0].owner_user_id;
+      const { data: subscription, error: subscriptionError } = await supabase
+        .from("media_option_subscriptions")
+        .select("id")
+        .eq("user_id", ownerId)
+        .eq("option_key", "listing_extra_images")
+        .in("status", ["active", "cancel_at_period_end"])
+        .maybeSingle();
+      if (subscriptionError) throw subscriptionError;
+      if (subscription) visibleAssets = assets;
+    }
+    const media = visibleAssets.map((asset) => ({
+      id: asset.id,
+      slotIndex: asset.slot_index,
+      width: asset.width,
+      height: asset.height,
+      url: supabase.storage.from("hakotohito-media").getPublicUrl(asset.storage_path).data.publicUrl,
+    }));
+    return NextResponse.json({ media }, { headers: { "Cache-Control": "public, max-age=60" } });
+  } catch (error) {
+    console.error("公開画像取得エラー:", error instanceof Error ? error.name : "UNKNOWN");
+    return NextResponse.json({ error: "画像を取得できませんでした" }, { status: 500, headers: { "Cache-Control": "no-store" } });
+  }
+}
