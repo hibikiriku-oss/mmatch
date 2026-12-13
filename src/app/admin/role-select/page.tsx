@@ -73,7 +73,7 @@ export default function AdminRoleSelectPage() {
 
   return <main className="min-h-screen bg-gray-50 px-4 py-10"><section className="mx-auto max-w-lg rounded-2xl bg-white p-6 shadow-sm">
     <h1 className="text-xl font-bold">利用するロールを選択</h1>
-    <p className="mt-2 text-sm text-gray-600">管理者アカウントは演奏者・施設の両方を利用できます。通常ユーザーのロールには影響しません。</p>
+    <p className="mt-2 text-sm text-gray-600">管理者アカウントは演奏者・施設の両方を利用できます。通常ユーザーのロールには影響しません</p>
     {error && <p role="alert" className="mt-4 rounded-lg bg-red-50 p-3 text-sm text-red-700">{error}</p>}
     {!roles ? <p className="mt-6 text-sm text-gray-500">確認中...</p> : <div className="mt-6 space-y-4">
       {(["performer", "facility"] as const).map((role) => {
