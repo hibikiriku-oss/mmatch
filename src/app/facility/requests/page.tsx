@@ -544,7 +544,7 @@ export default function FacilityRequestsPage() {
                 📋 自分の依頼
               </h1>
               <p className="text-sm text-gray-500 mt-2">
-                登録した演奏案件を管理できます
+                登録した依頼内容を管理できます
               </p>
             </div>
 
