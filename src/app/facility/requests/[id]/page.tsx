@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import PublicMediaGallery from "@/components/PublicMediaGallery";
 import { useParams, useRouter } from "next/navigation";
 import liff from "@line/liff";
 
@@ -447,6 +448,8 @@ async function handleCancelEvent() {
           </div>
 
         </header>
+
+      <PublicMediaGallery scopeType="performance_request" scopeId={requestId} title="募集画像" />
 
         {/* 案件概要 */}
         <section className="bg-white border border-gray-200 rounded-2xl p-5">
