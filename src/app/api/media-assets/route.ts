@@ -161,7 +161,8 @@ export async function DELETE(request: NextRequest) {
     if (typeof assetId !== "string" || !UUID.test(assetId)) return NextResponse.json({ error: "画像指定が正しくありません" }, { status: 400 });
     const { data: asset } = await db.from("media_assets").select("id,storage_path,owner_user_id").eq("id", assetId).eq("owner_user_id", user.id).eq("is_deleted", false).maybeSingle();
     if (!asset) return NextResponse.json({ error: "画像が見つかりません" }, { status: 404 });
-    const { error } = await db.from("media_assets").update({ is_deleted: true, updated_at: new Date().toISOString() }).eq("id", asset.id).eq("owner_user_id", user.id);
+    const { error } = await db.from("media_assets").update({ is_deleted: true, updated_at: new Date().toISOString() })
+      .eq("id", asset.id).eq("owner_user_id", user.id).eq("storage_path", asset.storage_path);
     if (error) return NextResponse.json({ error: "画像情報を更新できませんでした" }, { status: 500 });
     const { error: removeError } = await db.storage.from(BUCKET).remove([asset.storage_path]);
     if (removeError) console.error("Media object cleanup deferred:", removeError.message);
