@@ -345,23 +345,24 @@ export default function PerformerMyEventsPage() {
                   >
                     <div className="flex items-start justify-between gap-2">
                       <h3 className="font-bold">{event.title}</h3>
-                      <span className="shrink-0 rounded-full bg-gray-100 px-2 py-1 text-xs">
-                        {isCancelled(event.status)
-                          ? "中止"
-                          : isCancelled(event.participation_status)
-                            ? "参加取消"
-                            : event.is_mine
-                              ? "主催"
-                              : "参加"}
-                      </span>
+                      {tab !== "cancelled" && (
+                        <span className="shrink-0 rounded-full bg-gray-100 px-2 py-1 text-xs">
+                          {event.is_mine ? "主催" : "参加"}
+                        </span>
+                      )}
                     </div>
 
                     <p className="mt-2 text-sm">
-                      {formatDate(event.event_date)}{" "}
-                      {formatTime(event.start_time)}
-                      {event.end_time
-                        ? `〜${formatTime(event.end_time)}`
-                        : "〜"}
+                      {formatDate(event.event_date)}
+                      {tab !== "cancelled" && (
+                        <>
+                          {" "}
+                          {formatTime(event.start_time)}
+                          {event.end_time
+                            ? `〜${formatTime(event.end_time)}`
+                            : "〜"}
+                        </>
+                      )}
                     </p>
 
                     {tab !== "cancelled" && (
