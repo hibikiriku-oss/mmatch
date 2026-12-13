@@ -548,6 +548,7 @@ export default function LessonDetailPage() {
               </p>
             )}
             {performer?.id && <PublicProfileVideo profileType="performer" profileId={performer.id} />}
+            {performer?.id && <PublicMediaGallery scopeType="performer_profile" scopeId={performer.id} title="プロフィール画像" />}
           </div>
 
           <div>
