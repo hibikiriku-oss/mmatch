@@ -599,7 +599,7 @@ async function handleCancelEvent() {
             request.genres?.length ===
               0 && (
               <p className="text-sm text-gray-400 mt-3">
-                希望条件は設定されていません。
+                希望条件は設定されていません
               </p>
             )}
 
@@ -618,7 +618,7 @@ async function handleCancelEvent() {
             </p>
           ) : (
             <p className="mt-4 text-sm text-gray-400">
-              依頼内容は設定されていません。
+              依頼内容は設定されていません
             </p>
           )}
 
@@ -641,7 +641,7 @@ async function handleCancelEvent() {
                 </h2>
 
                 <p className="text-sm text-blue-700 mt-1 leading-relaxed">
-                  この案件は演奏者とのマッチングが成立しています。
+                  この案件は演奏者とのマッチングが成立しています
                 </p>
 
                 {match ? (
@@ -682,7 +682,7 @@ async function handleCancelEvent() {
                 </h2>
 
                 <p className="text-xs text-gray-400 mt-1">
-                  この案件に応募した演奏者を確認できます。
+                  この案件に応募した演奏者を確認できます
                 </p>
               </div>
 
@@ -714,8 +714,8 @@ async function handleCancelEvent() {
       </h2>
 
       <p className="text-sm text-red-700 mt-2 leading-relaxed">
-        成立済みのマッチングもキャンセルされます。
-        実行前に内容を確認してください。
+        成立済みのマッチングもキャンセルされます
+        実行前に内容を確認してください
       </p>
 
       <button
@@ -755,7 +755,7 @@ async function handleCancelEvent() {
             </button>
 
             <p className="text-xs text-gray-400 text-center mt-3">
-              マッチング成立前の案件のみ編集できます。
+              マッチング成立前の案件のみ編集できます
             </p>
 
           </section>
