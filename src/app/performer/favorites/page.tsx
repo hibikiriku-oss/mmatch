@@ -350,7 +350,7 @@ export default function PerformerFavoritesPage() {
               </h1>
 
               <p className="text-sm text-gray-500 mt-2">
-                気になる施設をすぐ確認できます。
+                お気に入りに登録した施設をすぐに確認できます
               </p>
             </div>
           </header>
@@ -457,7 +457,7 @@ export default function PerformerFavoritesPage() {
             </div>
 
             <p className="text-sm text-gray-500 mt-3">
-              気になる施設をお気に入りに登録しておくと、あとから簡単に確認できます。
+              気になる施設をお気に入りに登録すると、あとから簡単に確認できます
             </p>
           </div>
         </header>
@@ -476,7 +476,7 @@ export default function PerformerFavoritesPage() {
             <p className="text-sm text-gray-500 mt-2 leading-6">
               気になる施設を見つけたら、
               <br />
-              お気に入りに登録しておきましょう。
+              気になる施設はお気に入りに登録できます
             </p>
 
             <button
@@ -637,7 +637,7 @@ export default function PerformerFavoritesPage() {
 
                   <section>
                     <p className="text-sm text-gray-500 leading-relaxed">
-                      施設登録住所は非公開です。開催場所は各募集の詳細で確認してください。
+                      施設登録住所は公開されません。開催場所は各募集の詳細で確認してください
                     </p>
                   </section>
 
