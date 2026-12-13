@@ -1,0 +1,119 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import liff from "@line/liff";
+import { compressMediaImage } from "@/lib/media-image";
+
+type MediaScope = "performer_profile" | "facility_profile" | "performance_request" | "lesson_offer";
+type MediaItem = { id: string; slotIndex: number; url: string; width: number; height: number };
+
+export default function MediaAssetManager({
+  scopeType, scopeId, title = "紹介画像",
+}: { scopeType: MediaScope; scopeId: string; title?: string }) {
+  const [items, setItems] = useState<MediaItem[]>([]);
+  const [canUseExtra, setCanUseExtra] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const fileRef = useRef<HTMLInputElement>(null);
+  const isProfile = scopeType === "performer_profile" || scopeType === "facility_profile";
+
+  const token = useCallback(() => {
+    const value = liff.getIDToken();
+    if (!value) throw new Error("LINEの本人確認情報を取得できません。再ログインしてください。");
+    return value;
+  }, []);
+
+  const load = useCallback(async () => {
+    const response = await fetch(`/api/media-assets?scopeType=${encodeURIComponent(scopeType)}&scopeId=${encodeURIComponent(scopeId)}`, {
+      headers: { Authorization: `Bearer ${token()}` }, cache: "no-store",
+    });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || "画像を取得できませんでした");
+    setItems(data.media ?? []);
+    setCanUseExtra(Boolean(data.canUseExtraImages));
+  }, [scopeId, scopeType, token]);
+
+  useEffect(() => { load().catch((e) => setError(e instanceof Error ? e.message : "画像を取得できませんでした")); }, [load]);
+
+  const upload = async (file: File, slotIndex: number) => {
+    setBusy(true); setError("");
+    try {
+      const compressed = await compressMediaImage(file);
+      const form = new FormData();
+      form.set("scopeType", scopeType);
+      form.set("scopeId", scopeId);
+      form.set("slotIndex", String(slotIndex));
+      form.set("file", compressed);
+      const response = await fetch("/api/media-assets", {
+        method: "POST", headers: { Authorization: `Bearer ${token()}` }, body: form,
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "画像を保存できませんでした");
+      await load();
+    } catch (e) { setError(e instanceof Error ? e.message : "画像を保存できませんでした"); }
+    finally { setBusy(false); if (fileRef.current) fileRef.current.value = ""; }
+  };
+
+  const remove = async (assetId: string) => {
+    if (!window.confirm("この画像を削除しますか？")) return;
+    setBusy(true); setError("");
+    try {
+      const response = await fetch("/api/media-assets", {
+        method: "DELETE", headers: { Authorization: `Bearer ${token()}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ assetId }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "画像を削除できませんでした");
+      await load();
+    } catch (e) { setError(e instanceof Error ? e.message : "画像を削除できませんでした"); }
+    finally { setBusy(false); }
+  };
+
+  const subscribe = async () => {
+    setBusy(true); setError("");
+    try {
+      const response = await fetch("/api/media-options", {
+        method: "POST", headers: { Authorization: `Bearer ${token()}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "subscribe", optionKey: "listing_extra_images" }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "オプションを開始できませんでした");
+      await load();
+    } catch (e) { setError(e instanceof Error ? e.message : "オプションを開始できませんでした"); }
+    finally { setBusy(false); }
+  };
+
+  const slots = isProfile ? [0] : canUseExtra ? [0, 1, 2, 3, 4] : [0];
+  return (
+    <section className="rounded-2xl border border-gray-200 bg-white p-4 space-y-3">
+      <div>
+        <h3 className="font-bold text-gray-900">{title}</h3>
+        <p className="mt-1 text-xs leading-5 text-gray-500">画像は自動でWebP形式に圧縮し、長辺1600px以内・1MB以内で保存します。</p>
+      </div>
+      <div className="grid grid-cols-2 gap-3">
+        {slots.map((slot) => {
+          const item = items.find((entry) => entry.slotIndex === slot);
+          return <div key={slot} className="space-y-2">
+            <div className="aspect-square overflow-hidden rounded-xl bg-gray-100">
+              {item ? <img src={item.url} alt={`${title} ${slot + 1}`} className="h-full w-full object-cover" /> :
+                <div className="flex h-full items-center justify-center text-xs text-gray-400">{slot === 0 ? "無料画像" : `追加画像 ${slot + 1}`}</div>}
+            </div>
+            {item ? <button type="button" disabled={busy} onClick={() => remove(item.id)} className="w-full rounded-lg border border-red-200 py-2 text-xs font-bold text-red-600 disabled:opacity-50">削除</button> :
+              <button type="button" disabled={busy} onClick={() => { if (fileRef.current) { fileRef.current.dataset.slot = String(slot); fileRef.current.click(); } }} className="w-full rounded-lg border border-gray-300 py-2 text-xs font-bold text-gray-700 disabled:opacity-50">画像を追加</button>}
+          </div>;
+        })}
+      </div>
+      {!isProfile && !canUseExtra && <div className="rounded-xl bg-gray-50 p-3">
+        <p className="text-sm font-bold">追加画像オプション</p>
+        <p className="mt-1 text-xs leading-5 text-gray-600">月額50コインで、このアカウントの募集に最大5枚まで掲載できます。開始時に50コインを引き落とします。</p>
+        <button type="button" disabled={busy} onClick={subscribe} className="mt-3 w-full rounded-xl bg-black py-3 text-sm font-bold text-white disabled:opacity-50">月額50コインで利用開始</button>
+      </div>}
+      <input ref={fileRef} type="file" accept="image/*" className="hidden" disabled={busy} onChange={(e) => {
+        const file = e.target.files?.[0]; const slot = Number(e.target.dataset.slot ?? "0");
+        if (file) void upload(file, slot);
+      }} />
+      {error && <p role="alert" className="text-xs text-red-600">{error}</p>}
+      {busy && <p className="text-xs text-gray-500">処理中...</p>}
+    </section>
+  );
+}
