@@ -399,7 +399,7 @@ export default function FacilityHomePage() {
               </div>
 
               <p className="text-xs text-gray-500 mt-1 leading-relaxed">
-                作成した依頼を確認できます
+                登録した依頼内容を管理できます
               </p>
             </button>
 
