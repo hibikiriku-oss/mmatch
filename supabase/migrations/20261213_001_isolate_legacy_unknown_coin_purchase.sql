@@ -123,6 +123,9 @@ BEGIN
     AND payment_type = 'coin_purchase'
   FOR UPDATE;
   IF FOUND THEN
+    IF v_existing.stripe_checkout_attempt_state = 'legacy_unknown' THEN
+      RETURN jsonb_build_object('success', false, 'errorCode', 'legacy_reconciliation_required');
+    END IF;
     IF v_existing.status <> 'pending' THEN
       RETURN jsonb_build_object('success', false, 'errorCode', 'request_key_conflict');
     END IF;
