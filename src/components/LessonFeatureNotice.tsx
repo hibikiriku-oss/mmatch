@@ -11,7 +11,7 @@ export default function LessonFeatureNotice() {
           レッスン機能は現在停止しています
         </h1>
         <p className="mt-3 text-sm leading-6 text-gray-600">
-          公開準備のため、レッスンの募集・編集・応募を一時停止しています。再開までお待ちください。
+          公開準備のため、レッスンの募集・編集・応募を一時停止しています。再開までお待ちください
         </p>
         <Link
           href="/performer/home"
