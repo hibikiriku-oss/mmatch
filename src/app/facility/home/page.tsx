@@ -271,7 +271,7 @@ export default function FacilityHomePage() {
                 演奏マッチング
               </p>
 
-              <h1 className="text-2xl font-bold text-gray-900 mt-1">
+              <h1 className="mt-1 whitespace-nowrap text-xl font-bold text-gray-900">
                 施設ホーム
               </h1>
 
