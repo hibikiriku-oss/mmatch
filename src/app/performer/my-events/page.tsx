@@ -275,7 +275,7 @@ export default function PerformerMyEventsPage() {
       <h1 className="text-2xl font-bold">🎪 マイイベント</h1>
 
       <p className="mt-1 text-sm text-gray-600">
-        主催・参加したイベント、成立した演奏予定、レッスン履歴を確認できます。
+        主催・参加したイベント、成立した演奏予定、レッスン履歴を確認できます
       </p>
 
       <div
