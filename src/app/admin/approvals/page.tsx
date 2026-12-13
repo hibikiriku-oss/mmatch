@@ -155,7 +155,7 @@ export default function AdminApprovalsPage() {
             新規登録の承認
           </h1>
           <p className="mt-2 text-sm text-gray-600">
-            承認されるまで、登録者はロビーで待機し、通常機能を利用できません。
+            承認されるまで、登録者はロビーで待機し、通常機能を利用できません
           </p>
         </header>
 
