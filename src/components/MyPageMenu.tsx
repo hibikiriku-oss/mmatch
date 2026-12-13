@@ -145,7 +145,6 @@ export default function MyPageMenu({ role }: Props) {
               : "アカウント確認に失敗しました"
           );
         }
-      } finally {
       }
     }
 

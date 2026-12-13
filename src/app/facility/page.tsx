@@ -66,7 +66,7 @@ export default function FacilityPage() {
         const adminRolesResponse = await fetch("/api/admin/account/roles", { headers: { Authorization: `Bearer ${idToken}` }, cache: "no-store" });
         const adminRoles = adminRolesResponse.ok ? await adminRolesResponse.json().catch(() => ({})) : null;
         const isAdminFacility = adminRoles?.activeRole === "facility";
-        if (adminRoles && !isAdminFacility) { window.location.replace("/admin/role-select"); return; }
+        if (adminRoles?.activeRole === "performer") { window.location.replace("/performer/home"); return; }
         if (accountData.user.user_type === "facility" || isAdminFacility) {
           const facilityResponse = await fetch("/api/facilities", {
             headers: { Authorization: `Bearer ${idToken}` },

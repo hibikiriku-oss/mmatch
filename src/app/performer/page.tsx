@@ -122,7 +122,7 @@ export default function PerformerPage() {
         const adminRolesResponse = await fetch("/api/admin/account/roles", { headers: { Authorization: `Bearer ${idToken}` }, cache: "no-store" });
         const adminRoles = adminRolesResponse.ok ? await adminRolesResponse.json().catch(() => ({})) : null;
         const isAdminPerformer = adminRoles?.activeRole === "performer";
-        if (adminRoles && !isAdminPerformer) { window.location.replace("/admin/role-select"); return; }
+        if (adminRoles?.activeRole === "facility") { window.location.replace("/facility/home"); return; }
         if (accountData.user.user_type === "performer" || isAdminPerformer) {
           // 管理者承認とプロフィール登録は別工程。
           // 承認直後にプロフィール未登録のままホームへ進まないよう確認する。

@@ -79,7 +79,7 @@ export default function FacilityHomePage() {
         const adminRoles = adminRolesResponse.ok ? await adminRolesResponse.json().catch(() => ({})) : null;
         if (adminRoles && !cancelled) setIsAdminAccount(true);
         const isAdminFacility = adminRoles?.activeRole === "facility";
-        if (adminRoles && !isAdminFacility) { window.location.replace("/admin/role-select"); return; }
+        if (adminRoles?.activeRole === "performer") { window.location.replace("/performer/home"); return; }
 
         const cached = getHomeSession<UserProfile>("facility", idToken);
         if (cached) {
