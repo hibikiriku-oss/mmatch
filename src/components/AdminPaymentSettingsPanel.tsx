@@ -1354,10 +1354,10 @@ export default function AdminPaymentSettingsPanel({ token }: { token: string }) 
         <div className="flex items-center justify-between gap-3">
           <div>
             <h2 className="text-lg font-bold">
-              Checkout Session未保存の長期pending注文
+              Checkout Session未保存のpending注文
             </h2>
             <p className="mt-1 text-xs text-gray-500">
-              20時間以上Session IDが保存されていない注文をStripe上で全件照合します。
+              Stripe Checkout Session IDが保存されていないpending注文を一覧表示します。読み取り専用照合ではStripe上のSessionを検索します。
             </p>
           </div>
           <button
