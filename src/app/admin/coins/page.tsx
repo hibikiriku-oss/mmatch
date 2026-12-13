@@ -104,9 +104,6 @@ export default function AdminCoinsPage() {
   const [savingId, setSavingId] = useState("");
   const [inquiryLoading, setInquiryLoading] = useState(false);
   const [inquiriesLoaded, setInquiriesLoaded] = useState(false);
-  const [proxyStarting, setProxyStarting] = useState<
-    "facility" | "performer" | null
-  >(null);
 
   /**
    * 401の場合だけ、LIFFの再初期化を1回試みる。
@@ -143,60 +140,6 @@ export default function AdminCoinsPage() {
     setIdToken(token);
     return headers;
   }, []);
-
-  const startProxyOperation = async (
-    role: "facility" | "performer"
-  ) => {
-    if (!idToken || proxyStarting) return;
-
-    setProxyStarting(role);
-    setError("");
-    setNotice("");
-
-    try {
-      const headers = await getAuthorizationHeaders();
-
-      const response = await fetch("/api/proxy-operation/start", {
-        method: "POST",
-        headers: {
-          ...headers,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({ role }),
-        cache: "no-store",
-      });
-
-      const data = await response.json().catch(() => ({}));
-
-      if (response.status === 401) {
-        handleUnauthorized();
-        return;
-      }
-
-      if (!response.ok) {
-        throw new Error(
-          data.error || "代理操作を開始できませんでした。"
-        );
-      }
-
-      if (
-        typeof data.redirectTo !== "string" ||
-        !["/facility/home", "/performer/home"].includes(data.redirectTo)
-      ) {
-        throw new Error("遷移先の応答が正しくありません。");
-      }
-
-      window.location.assign(data.redirectTo);
-    } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : "代理操作を開始できませんでした。"
-      );
-    } finally {
-      setProxyStarting(null);
-    }
-  };
 
   const loadInquiries = useCallback(
     async (status: string) => {
@@ -671,27 +614,9 @@ export default function AdminCoinsPage() {
               登録・退会シミュレーター
             </a>
 
-            <button
-              type="button"
-              onClick={() => void startProxyOperation("facility")}
-              disabled={!idToken || proxyStarting !== null}
-              className="inline-flex rounded-xl bg-blue-700 px-4 py-3 text-sm font-bold text-white disabled:opacity-50"
-            >
-              {proxyStarting === "facility"
-                ? "開始中..."
-                : "施設アカウントで操作"}
-            </button>
+            
 
-            <button
-              type="button"
-              onClick={() => void startProxyOperation("performer")}
-              disabled={!idToken || proxyStarting !== null}
-              className="inline-flex rounded-xl bg-indigo-700 px-4 py-3 text-sm font-bold text-white disabled:opacity-50"
-            >
-              {proxyStarting === "performer"
-                ? "開始中..."
-                : "演奏者アカウントで操作"}
-            </button>
+            
 
           </div>
         </header>
