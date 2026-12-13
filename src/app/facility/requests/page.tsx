@@ -474,7 +474,7 @@ export default function FacilityRequestsPage() {
               📋 自分の依頼
             </h1>
             <p className="text-sm text-gray-500 mt-2">
-              登録した演奏案件を確認できます。
+              登録した演奏案件を確認できます
             </p>
           </header>
 
@@ -544,7 +544,7 @@ export default function FacilityRequestsPage() {
                 📋 自分の依頼
               </h1>
               <p className="text-sm text-gray-500 mt-2">
-                登録した演奏案件を管理できます。
+                登録した演奏案件を管理できます
               </p>
             </div>
 
@@ -718,8 +718,8 @@ export default function FacilityRequestsPage() {
               まだオファーがありません
             </h2>
             <p className="text-sm text-gray-500 mt-2 leading-relaxed">
-              演奏してほしい日時や内容を登録すると、
-              演奏者を募集できます。
+              演奏してほしい日時や内容を登録すると
+              演奏者を募集できます
             </p>
             <button
               onClick={() => router.push("/facility/request?returnTo=%2Ffacility%2Frequests")}
@@ -735,7 +735,7 @@ export default function FacilityRequestsPage() {
               該当する案件がありません
             </h2>
             <p className="text-sm text-gray-500 mt-2">
-              検索キーワードや絞り込み条件を変更してください。
+              検索キーワードや絞り込み条件を変更してください
             </p>
             <button
               onClick={resetFilters}
