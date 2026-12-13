@@ -4,6 +4,7 @@
 import { instrumentOptions, genreOptions } from "@/lib/music-options";
 import { useEffect, useState } from "react";
 import liff from "@line/liff";
+import MediaAssetManager from "@/components/MediaAssetManager";
 import { LESSON_FEATURE_ENABLED } from "@/lib/feature-flags";
 import LessonFeatureNotice from "@/components/LessonFeatureNotice";
 
@@ -38,6 +39,7 @@ function parseCustomValues(value: string) {
 }
 
 export default function NewLessonOfferPage() {
+  const [createdOfferId, setCreatedOfferId] = useState("");
   const [lineUserId, setLineUserId] = useState("");
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
@@ -295,6 +297,8 @@ export default function NewLessonOfferPage() {
         return;
       }
 
+      if (data.offer?.id) { setCreatedOfferId(data.offer.id); return; }
+
       const requiredCoins = Number(data.required_coins);
 
       alert(
@@ -313,6 +317,15 @@ export default function NewLessonOfferPage() {
   };
 
   if (!LESSON_FEATURE_ENABLED) return <LessonFeatureNotice />;
+
+  if (createdOfferId) {
+    return <main className="min-h-screen bg-gray-50"><div className="mx-auto max-w-md space-y-4 px-4 py-8">
+      <h1 className="text-xl font-bold">レッスン募集を登録しました</h1>
+      <p className="text-sm text-gray-600">掲載する画像があれば追加してください。画像の追加は後からでも行えます。</p>
+      <MediaAssetManager scopeType="lesson_offer" scopeId={createdOfferId} title="レッスン募集画像" />
+      <button type="button" onClick={() => { window.location.href = "/performer/lesson"; }} className="w-full rounded-xl bg-black py-3 font-bold text-white">完了</button>
+    </div></main>;
+  }
 
   return (
     <main className="min-h-screen bg-gray-50">
