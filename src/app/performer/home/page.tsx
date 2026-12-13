@@ -147,14 +147,14 @@ const mainMenus: Array<{
     key: "matches",
     icon: "🎉",
     title: "マッチング",
-    description: "演奏予定や進行状況を確認できます。",
+    description: "演奏予定や進行状況を確認できます",
     style: "border-emerald-200 bg-emerald-50 active:bg-emerald-100",
   },
   {
     key: "recruit",
     icon: "📣",
     title: "募集する",
-    description: "ライブの観客やレッスンの生徒を募集できます。",
+    description: "ライブの観客やレッスンの生徒を募集できます",
     style: "border-purple-200 bg-purple-50 active:bg-purple-100",
   },
 ];
