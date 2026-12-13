@@ -545,8 +545,8 @@ export default function PerformerHomePage() {
                 演奏マッチング
               </p>
 
-              <div className="mt-2 flex items-center gap-3">
-                <div className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-full border border-gray-200 bg-white shadow-sm">
+              <div className="mt-2 flex items-center gap-2">
+                <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-full border border-gray-200 bg-white shadow-sm">
                   {avatarEmoji ? (
                     <span
                       className="text-3xl"
@@ -568,7 +568,7 @@ export default function PerformerHomePage() {
                   )}
                 </div>
 
-                <h1 className="text-xl font-bold text-gray-900">
+                <h1 className="whitespace-nowrap text-lg font-bold text-gray-900 sm:text-xl">
                   {menu === "home"
                     ? "演奏者ホーム"
                     : `${menuConfig[menu].icon} ${menuConfig[menu].title}`}
