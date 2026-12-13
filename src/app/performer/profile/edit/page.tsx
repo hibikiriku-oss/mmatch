@@ -43,9 +43,9 @@ const statusLevelOptions: {
 }[] = [
   {
     value: "beginner",
-    label: "初心者",
+    label: "ビギナー",
     shortLabel: "BEGINNER",
-    description: "人前での演奏経験がほぼ0",
+    description: "やったことが無い、または経験の少ない方",
     colorClass: "bg-green-50",
     borderClass: "border-green-200",
     textClass: "text-green-700",
