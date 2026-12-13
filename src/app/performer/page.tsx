@@ -303,7 +303,7 @@ export default function PerformerPage() {
   if (checkingAccount) {
     return (
       <main className="min-h-screen bg-gray-50 flex items-center justify-center px-4">
-        <p className="text-sm text-gray-500">しばらくお待ちください・・・</p>
+        <p className="text-sm text-gray-500">しばらくお待ちください</p>
       </main>
     );
   }
@@ -330,7 +330,7 @@ export default function PerformerPage() {
             演奏者プロフィール
           </h1>
           <p className="text-sm text-gray-500 mt-2 leading-6">
-            活動できる地域や得意な楽器を登録して、施設からオファーを受けやすくしましょう。
+            活動できる地域や得意な楽器を登録すると、施設からオファーを受けやすくなります
           </p>
         </div>
 
@@ -419,7 +419,7 @@ export default function PerformerPage() {
                 </label>
 
                 <p className="text-xs text-gray-500 mb-3">
-                  活動できる地域を自由に入力し、複数追加できます。
+                  活動できる地域を自由に入力して、複数追加できます
                 </p>
 
                 <div className="flex gap-2 mt-3">
@@ -447,7 +447,7 @@ export default function PerformerPage() {
                 </div>
 
                 <p className="text-xs text-gray-400 mt-2">
-                  市区町村、複数の市、地域名などを入力できます。
+                  市区町村や複数の市、地域名などを入力できます
                 </p>
 
                 {areas.length > 0 && (
@@ -483,7 +483,7 @@ export default function PerformerPage() {
             <section>
               <h2 className="font-bold text-gray-900 mb-2">🎵 楽器</h2>
               <p className="text-xs text-gray-500 mb-3">
-                該当する楽器をすべて選択してください。
+                該当する楽器をすべて選択してください
               </p>
               <div className="grid grid-cols-2 gap-2">
                 {instrumentOptions.map((item) => (
@@ -526,7 +526,7 @@ export default function PerformerPage() {
             <section>
               <h2 className="font-bold text-gray-900 mb-2">🎼 音楽ジャンル</h2>
               <p className="text-xs text-gray-500 mb-3">
-                得意なジャンルをすべて選択してください。
+                得意なジャンルをすべて選択してください
               </p>
               <div className="grid grid-cols-2 gap-2">
                 {genreOptions.map((item) => (
