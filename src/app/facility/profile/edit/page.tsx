@@ -174,7 +174,7 @@ export default function FacilityProfileEditPage() {
       "・施設プロフィールは利用できなくなります。\n" +
       "・募集中の案件、応募、マッチング、未成立の直接依頼などは、退会前にご自身で終了・取り下げ・キャンセルしてください。\n" +
       "・未処理事項が残っている場合、退会は完了しません。退会処理による自動キャンセルや返金は行いません。\n" +
-      "・完了済みの履歴やコイン取引記録は保持されます。\n" +
+      "・完了済みの履歴やコイン取引記録は保持されます\n" +
       "・退会後は同じLINEアカウントで再登録できます。\n\n" +
       "この操作を続けますか？"
     );
@@ -267,8 +267,8 @@ export default function FacilityProfileEditPage() {
           </h1>
 
           <p className="text-sm text-gray-500 mt-2 leading-6">
-            登録済みの施設情報を変更できます。
-            変更した内容は演奏者にも表示されます。
+            登録済みの施設情報を変更できます
+            変更した内容は演奏者にも表示されます
           </p>
         </header>
 
@@ -469,7 +469,7 @@ export default function FacilityProfileEditPage() {
               />
 
               <p className="text-xs text-gray-400 mt-2 leading-5">
-                演奏者が施設の雰囲気をイメージできる内容がおすすめです。
+                演奏者が施設の雰囲気をイメージできる写真や説明がおすすめです
               </p>
             </section>
           </div>
@@ -483,7 +483,7 @@ export default function FacilityProfileEditPage() {
                     更新について
                   </p>
                   <p className="text-xs text-gray-500 leading-5">
-                    保存すると施設プロフィールに変更内容が反映されます。
+                    保存すると、変更内容が施設プロフィールに反映されます
                   </p>
                 </div>
               </div>
@@ -521,13 +521,13 @@ export default function FacilityProfileEditPage() {
           </h2>
 
           <p className="text-sm text-gray-600 leading-6 mt-3">
-            退会前に、募集中の案件・応募・マッチング・未成立の直接依頼などを、ご自身で終了・取り下げ・キャンセルしてください。
-            未処理事項が残っている場合は退会できません。退会処理による自動キャンセルや返金は行いません。
-            完了済みの履歴やコイン取引記録は保持されます。
+            退会前に、募集中の案件・応募・マッチング・未成立の直接依頼などを、ご自身で終了・取り下げ・キャンセルしてください
+            未処理事項が残っている場合は退会できません。退会処理による自動キャンセルや返金は行いません
+            完了済みの履歴やコイン取引記録は保持されます
           </p>
 
           <p className="text-xs text-gray-500 leading-5 mt-2">
-            退会前の確認で未処理項目が見つかった場合は、表示された案内に従って通常の機能から処理してください。
+            退会前の確認で未処理項目が見つかった場合は、表示された案内に従って通常の機能から処理してください
           </p>
 
           {withdrawError && (
