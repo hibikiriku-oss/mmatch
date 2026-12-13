@@ -17,7 +17,12 @@ export async function GET(request: NextRequest) {
     if (!url || !key) throw new Error("Database configuration missing");
     const supabase = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
     const table = profileType === "performer" ? "performers" : "facilities";
-    const { data: profile, error: profileError } = await supabase.from(table).select("user_id").eq("id", profileId).maybeSingle();
+    const { data: profile, error: profileError } = await supabase
+      .from(table)
+      .select("user_id,users!inner(account_status)")
+      .eq("id", profileId)
+      .eq("users.account_status", "active")
+      .maybeSingle();
     if (profileError) throw profileError;
     if (!profile?.user_id) return NextResponse.json({ embedUrl: null }, { headers: { "Cache-Control": "public, max-age=60" } });
     const [{ data: subscription, error: subError }, { data: link, error: linkError }] = await Promise.all([
