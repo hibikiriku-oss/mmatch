@@ -316,7 +316,7 @@ export default function FacilityPerformersPage() {
       case "beginner":
         return {
           stars: "★",
-          label: "初心者",
+          label: "ビギナー",
           starClass: "text-emerald-400",
           shadowClass:
             "drop-shadow-[0_2px_1px_rgba(16,185,129,0.22)]",
@@ -549,7 +549,7 @@ export default function FacilityPerformersPage() {
                 className="w-full border border-gray-200 rounded-xl px-3 py-3 bg-gray-50 outline-none focus:bg-white focus:ring-2 focus:ring-black focus:border-transparent"
               >
                 <option value="">すべて</option>
-                <option value="beginner">初心者</option>
+                <option value="beginner">ビギナー</option>
                 <option value="amateur">アマチュア</option>
                 <option value="pro">プロ</option>
               </select>
@@ -648,8 +648,8 @@ export default function FacilityPerformersPage() {
             className="w-full border border-gray-200 rounded-xl px-3 py-3 bg-gray-50"
           >
             <option value="recommended">おすすめ順（現在の表示順）</option>
-            <option value="level_pro">プロ → アマチュア → 初心者</option>
-            <option value="level_beginner">初心者 → アマチュア → プロ</option>
+            <option value="level_pro">プロ → アマチュア → ビギナー</option>
+            <option value="level_beginner">ビギナー → アマチュア → プロ</option>
             <option value="rating">評価が高い順</option>
             <option value="reviews">レビューが多い順</option>
             <option value="name">名前順</option>
