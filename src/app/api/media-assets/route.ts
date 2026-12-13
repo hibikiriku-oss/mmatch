@@ -139,8 +139,12 @@ export async function POST(request: NextRequest) {
       const { error: cleanupError } = await db.storage.from(BUCKET).remove([previousAsset.storage_path]);
       if (cleanupError) console.error("Previous media object cleanup deferred:", cleanupError.message);
     }
-    const { data: publicUrl } = db.storage.from(BUCKET).getPublicUrl(path);
-    return NextResponse.json({ success: true, slotIndex: slot, url: publicUrl.publicUrl }, { headers: { "Cache-Control": "no-store" } });
+    const { data: signed, error: signedError } = await db.storage.from(BUCKET).createSignedUrl(path, 3600);
+    if (signedError || !signed?.signedUrl) {
+      console.error("Media preview URL signing failed:", signedError?.message ?? "UNKNOWN");
+      return NextResponse.json({ error: "画像URLを発行できませんでした" }, { status: 500 });
+    }
+    return NextResponse.json({ success: true, slotIndex: slot, url: signed.signedUrl }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     console.error("Media upload API failed:", error instanceof Error ? error.name : "UNKNOWN");
     return NextResponse.json({ error: "サーバーエラーが発生しました" }, { status: 500 });
@@ -197,10 +201,14 @@ export async function GET(request: NextRequest) {
       .eq("is_deleted", false).order("slot_index", { ascending: true });
     if (error) return NextResponse.json({ error: "画像を取得できませんでした" }, { status: 500 });
     const visibleAssets = (assets ?? []).filter((asset) => asset.slot_index === 0 || (!isProfile && canViewExtra));
-    const media = visibleAssets.map((asset) => ({
-      id: asset.id, slotIndex: asset.slot_index,
-      url: db.storage.from(BUCKET).getPublicUrl(asset.storage_path).data.publicUrl,
-      width: asset.width, height: asset.height, createdAt: asset.created_at,
+    const media = await Promise.all(visibleAssets.map(async (asset) => {
+      const { data: signed, error: signedError } = await db.storage.from(BUCKET).createSignedUrl(asset.storage_path, 3600);
+      if (signedError || !signed?.signedUrl) throw signedError ?? new Error("Signed URL unavailable");
+      return {
+        id: asset.id, slotIndex: asset.slot_index,
+        url: signed.signedUrl,
+        width: asset.width, height: asset.height, createdAt: asset.created_at,
+      };
     }));
     return NextResponse.json({ success: true, media, canUseExtraImages: isProfile ? false : canViewExtra }, {
       headers: { "Cache-Control": "no-store, no-cache, must-revalidate" },
