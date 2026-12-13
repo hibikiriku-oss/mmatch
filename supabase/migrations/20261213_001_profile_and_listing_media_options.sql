@@ -1,0 +1,233 @@
+-- Profile and listing media options: schema + atomic coin billing.
+-- Apply manually in Supabase only after reviewing the migration and confirming
+-- the target database schema. This migration is not executed by deployment.
+
+BEGIN;
+
+DO $preflight$
+BEGIN
+  IF to_regclass('public.users') IS NULL
+     OR to_regclass('public.coin_transactions') IS NULL THEN
+    RAISE EXCEPTION 'Required users/coin_transactions tables are missing';
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM information_schema.columns
+    WHERE table_schema='public' AND table_name='users' AND column_name='coin_balance'
+  ) THEN
+    RAISE EXCEPTION 'users.coin_balance is missing';
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM information_schema.columns
+    WHERE table_schema='public' AND table_name='coin_transactions' AND column_name='idempotency_key'
+  ) OR NOT EXISTS (
+    SELECT 1 FROM information_schema.columns
+    WHERE table_schema='public' AND table_name='coin_transactions' AND column_name='source_transaction_id'
+  ) THEN
+    RAISE EXCEPTION 'coin_transactions does not match the current idempotent ledger contract';
+  END IF;
+END;
+$preflight$;
+
+CREATE TABLE public.media_option_subscriptions (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id uuid NOT NULL REFERENCES public.users(id) ON DELETE RESTRICT,
+  option_key text NOT NULL CHECK (option_key IN ('profile_video','listing_extra_images')),
+  status text NOT NULL CHECK (status IN ('active','cancel_at_period_end','suspended_insufficient_balance','cancelled')),
+  started_at timestamptz NOT NULL DEFAULT now(),
+  current_period_start timestamptz NOT NULL DEFAULT now(),
+  current_period_end timestamptz NOT NULL,
+  next_charge_at timestamptz,
+  billing_anchor_day smallint NOT NULL CHECK (billing_anchor_day BETWEEN 1 AND 31),
+  cancelled_at timestamptz,
+  suspended_at timestamptz,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now(),
+  CONSTRAINT media_option_subscription_period_check CHECK (current_period_end > current_period_start)
+);
+CREATE UNIQUE INDEX media_option_one_live_subscription
+  ON public.media_option_subscriptions(user_id, option_key)
+  WHERE status IN ('active','cancel_at_period_end','suspended_insufficient_balance');
+CREATE INDEX media_option_due_idx
+  ON public.media_option_subscriptions(next_charge_at)
+  WHERE status IN ('active','cancel_at_period_end') AND next_charge_at IS NOT NULL;
+
+CREATE TABLE public.media_assets (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  owner_user_id uuid NOT NULL REFERENCES public.users(id) ON DELETE RESTRICT,
+  scope_type text NOT NULL CHECK (scope_type IN ('performer_profile','facility_profile','performance_request','lesson_offer')),
+  scope_id uuid NOT NULL,
+  slot_index smallint NOT NULL CHECK (slot_index BETWEEN 0 AND 4),
+  storage_path text NOT NULL UNIQUE,
+  mime_type text NOT NULL DEFAULT 'image/webp' CHECK (mime_type='image/webp'),
+  byte_size integer NOT NULL CHECK (byte_size BETWEEN 1 AND 1048576),
+  width integer NOT NULL CHECK (width BETWEEN 1 AND 1600),
+  height integer NOT NULL CHECK (height BETWEEN 1 AND 1600),
+  is_deleted boolean NOT NULL DEFAULT false,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now(),
+  UNIQUE(scope_type, scope_id, slot_index)
+);
+CREATE INDEX media_assets_owner_idx ON public.media_assets(owner_user_id, scope_type, scope_id);
+
+ALTER TABLE public.media_option_subscriptions ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.media_assets ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.media_option_subscriptions FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON public.media_assets FROM PUBLIC, anon, authenticated;
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.media_option_subscriptions TO service_role;
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.media_assets TO service_role;
+
+-- Publicly readable media only; all writes are performed by the server using
+-- the service role after LINE identity, ownership, dimensions and quota checks.
+INSERT INTO storage.buckets(id,name,public,file_size_limit,allowed_mime_types)
+VALUES ('hakotohito-media','hakotohito-media',true,1048576,ARRAY['image/webp'])
+ON CONFLICT (id) DO UPDATE SET
+  public=true,
+  file_size_limit=1048576,
+  allowed_mime_types=ARRAY['image/webp'];
+
+DROP POLICY IF EXISTS "Public read hakotohito media" ON storage.objects;
+CREATE POLICY "Public read hakotohito media"
+ON storage.objects FOR SELECT TO anon, authenticated
+USING (bucket_id='hakotohito-media');
+
+CREATE OR REPLACE FUNCTION public.start_media_option_subscription(
+  p_user_id uuid,
+  p_option_key text
+) RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER
+SET search_path TO 'pg_catalog','public','pg_temp'
+AS $function$
+DECLARE
+  v_balance integer;
+  v_existing public.media_option_subscriptions%ROWTYPE;
+  v_subscription public.media_option_subscriptions%ROWTYPE;
+  v_now timestamptz := now();
+  v_next timestamptz;
+  v_anchor smallint;
+  v_key text;
+BEGIN
+  IF p_user_id IS NULL OR p_option_key NOT IN ('profile_video','listing_extra_images') THEN
+    RETURN jsonb_build_object('success',false,'errorMessage','オプション指定が正しくありません');
+  END IF;
+  PERFORM pg_advisory_xact_lock(hashtextextended(p_user_id::text || ':' || p_option_key, 20261213));
+  SELECT coin_balance INTO v_balance FROM public.users
+    WHERE id=p_user_id AND account_status='active' FOR UPDATE;
+  IF NOT FOUND THEN RETURN jsonb_build_object('success',false,'errorMessage','有効なユーザーが見つかりません'); END IF;
+  SELECT * INTO v_existing FROM public.media_option_subscriptions
+    WHERE user_id=p_user_id AND option_key=p_option_key
+      AND status IN ('active','cancel_at_period_end','suspended_insufficient_balance')
+    FOR UPDATE;
+  IF FOUND AND v_existing.status IN ('active','cancel_at_period_end') THEN
+    RETURN jsonb_build_object('success',false,'errorMessage','このオプションは既に有効です');
+  END IF;
+  IF v_balance < 50 THEN
+    RETURN jsonb_build_object('success',false,'errorCode','INSUFFICIENT_COINS','errorMessage','オプション開始には50コイン必要です');
+  END IF;
+  UPDATE public.users SET coin_balance=coin_balance-50 WHERE id=p_user_id RETURNING coin_balance INTO v_balance;
+  v_key := 'media_option_start:' || p_user_id::text || ':' || p_option_key || ':' || v_now::date::text;
+  INSERT INTO public.coin_transactions(user_id,amount,transaction_type,description,balance_after,created_by_user_id,idempotency_key)
+  VALUES (p_user_id,-50,'media_option_fee','メディアオプション月額料金（初回）',v_balance,p_user_id,v_key);
+  v_anchor := EXTRACT(DAY FROM (v_now AT TIME ZONE 'Asia/Tokyo'))::smallint;
+  v_next := (date_trunc('month',v_now AT TIME ZONE 'Asia/Tokyo') + interval '1 month'
+      + (LEAST(v_anchor, EXTRACT(DAY FROM (date_trunc('month',v_now AT TIME ZONE 'Asia/Tokyo') + interval '2 month - 1 day'))::integer)-1) * interval '1 day') AT TIME ZONE 'Asia/Tokyo';
+  IF v_existing.id IS NOT NULL THEN
+    UPDATE public.media_option_subscriptions SET
+      status='active', started_at=v_now, current_period_start=v_now,
+      current_period_end=v_next, next_charge_at=v_next, billing_anchor_day=v_anchor,
+      cancelled_at=NULL, suspended_at=NULL, updated_at=v_now
+    WHERE id=v_existing.id RETURNING * INTO v_subscription;
+  ELSE
+    INSERT INTO public.media_option_subscriptions(user_id,option_key,status,started_at,current_period_start,current_period_end,next_charge_at,billing_anchor_day)
+    VALUES(p_user_id,p_option_key,'active',v_now,v_now,v_next,v_next,v_anchor)
+    RETURNING * INTO v_subscription;
+  END IF;
+  RETURN jsonb_build_object('success',true,'subscriptionId',v_subscription.id,'nextChargeAt',v_subscription.next_charge_at,'balanceAfter',v_balance);
+END;
+$function$;
+ALTER FUNCTION public.start_media_option_subscription(uuid,text) OWNER TO postgres;
+REVOKE ALL ON FUNCTION public.start_media_option_subscription(uuid,text) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.start_media_option_subscription(uuid,text) TO service_role;
+
+CREATE OR REPLACE FUNCTION public.cancel_media_option_subscription(
+  p_user_id uuid,
+  p_option_key text
+) RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER
+SET search_path TO 'pg_catalog','public','pg_temp'
+AS $function$
+DECLARE v_subscription public.media_option_subscriptions%ROWTYPE;
+BEGIN
+  IF p_user_id IS NULL OR p_option_key NOT IN ('profile_video','listing_extra_images') THEN
+    RETURN jsonb_build_object('success',false,'errorMessage','オプション指定が正しくありません');
+  END IF;
+  PERFORM pg_advisory_xact_lock(hashtextextended(p_user_id::text || ':' || p_option_key, 20261213));
+  SELECT * INTO v_subscription FROM public.media_option_subscriptions
+    WHERE user_id=p_user_id AND option_key=p_option_key AND status='active' FOR UPDATE;
+  IF NOT FOUND THEN RETURN jsonb_build_object('success',false,'errorMessage','有効な契約が見つかりません'); END IF;
+  UPDATE public.media_option_subscriptions SET status='cancel_at_period_end',updated_at=now()
+    WHERE id=v_subscription.id;
+  RETURN jsonb_build_object('success',true,'effectiveAt',v_subscription.current_period_end);
+END;
+$function$;
+ALTER FUNCTION public.cancel_media_option_subscription(uuid,text) OWNER TO postgres;
+REVOKE ALL ON FUNCTION public.cancel_media_option_subscription(uuid,text) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.cancel_media_option_subscription(uuid,text) TO service_role;
+
+CREATE OR REPLACE FUNCTION public.process_due_media_option_renewals(p_limit integer DEFAULT 100)
+RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER
+SET search_path TO 'pg_catalog','public','pg_temp'
+AS $function$
+DECLARE
+  v_sub public.media_option_subscriptions%ROWTYPE;
+  v_balance integer;
+  v_next timestamptz;
+  v_key text;
+  v_processed integer := 0;
+  v_charged integer := 0;
+  v_suspended integer := 0;
+  v_cancelled integer := 0;
+BEGIN
+  FOR v_sub IN
+    SELECT * FROM public.media_option_subscriptions
+    WHERE next_charge_at <= now() AND status IN ('active','cancel_at_period_end')
+    ORDER BY next_charge_at
+    FOR UPDATE SKIP LOCKED LIMIT GREATEST(1,LEAST(COALESCE(p_limit,100),500))
+  LOOP
+    v_processed := v_processed + 1;
+    IF v_sub.status='cancel_at_period_end' THEN
+      UPDATE public.media_option_subscriptions SET status='cancelled',next_charge_at=NULL,cancelled_at=now(),updated_at=now()
+        WHERE id=v_sub.id;
+      v_cancelled := v_cancelled + 1;
+      CONTINUE;
+    END IF;
+    SELECT coin_balance INTO v_balance FROM public.users WHERE id=v_sub.user_id AND account_status='active' FOR UPDATE;
+    IF NOT FOUND OR v_balance < 50 THEN
+      UPDATE public.media_option_subscriptions SET status='suspended_insufficient_balance',next_charge_at=NULL,suspended_at=now(),updated_at=now()
+        WHERE id=v_sub.id;
+      v_suspended := v_suspended + 1;
+      CONTINUE;
+    END IF;
+    v_key := 'media_option_renewal:' || v_sub.id::text || ':' || v_sub.current_period_end::text;
+    IF EXISTS (SELECT 1 FROM public.coin_transactions WHERE idempotency_key=v_key) THEN
+      RAISE EXCEPTION 'Duplicate renewal ledger key found for subscription %',v_sub.id;
+    END IF;
+    UPDATE public.users SET coin_balance=coin_balance-50 WHERE id=v_sub.user_id RETURNING coin_balance INTO v_balance;
+    INSERT INTO public.coin_transactions(user_id,amount,transaction_type,description,balance_after,created_by_user_id,idempotency_key)
+    VALUES(v_sub.user_id,-50,'media_option_fee','メディアオプション月額料金（更新）',v_balance,v_sub.user_id,v_key);
+    v_next := (date_trunc('month',v_sub.current_period_end AT TIME ZONE 'Asia/Tokyo') + interval '1 month'
+      + (LEAST(v_sub.billing_anchor_day, EXTRACT(DAY FROM (date_trunc('month',v_sub.current_period_end AT TIME ZONE 'Asia/Tokyo') + interval '2 month - 1 day'))::integer)-1) * interval '1 day') AT TIME ZONE 'Asia/Tokyo';
+    UPDATE public.media_option_subscriptions SET
+      current_period_start=current_period_end,current_period_end=v_next,
+      next_charge_at=v_next,updated_at=now()
+      WHERE id=v_sub.id;
+    v_charged := v_charged + 1;
+  END LOOP;
+  RETURN jsonb_build_object('success',true,'processed',v_processed,'charged',v_charged,'suspended',v_suspended,'cancelled',v_cancelled);
+END;
+$function$;
+ALTER FUNCTION public.process_due_media_option_renewals(integer) OWNER TO postgres;
+REVOKE ALL ON FUNCTION public.process_due_media_option_renewals(integer) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.process_due_media_option_renewals(integer) TO service_role;
+
+COMMIT;
