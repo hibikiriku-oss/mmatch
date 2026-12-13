@@ -358,7 +358,7 @@ const performer = await getCurrentPerformer(verified.userId);
       return NextResponse.json(
         {
           error:
-            "対象ランクを1つ以上選択してください（初心者・アマ・プロ）",
+            "対象ランクを1つ以上選択してください（ビギナー・アマ・プロ）",
         },
         { status: 400 }
       );
