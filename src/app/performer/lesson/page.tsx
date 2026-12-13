@@ -545,7 +545,7 @@ export default function LessonListPage() {
                             key={level}
                             className="rounded-full bg-blue-50 text-blue-800 border border-blue-100 px-3 py-1 text-xs font-bold"
                           >
-                            {level}
+                            {level === "初心者" ? "ビギナー" : level}
                           </span>
                         ))
                       ) : (
