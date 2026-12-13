@@ -357,7 +357,7 @@ export async function PATCH(
       return NextResponse.json(
         {
           error:
-            "募集対象ランクを1つ以上選択してください。選択できるランクは初心者・アマチュア・プロです。",
+            "募集対象ランクを1つ以上選択してください。選択できるランクはビギナー・アマチュア・プロです。",
         },
         { status: 400 }
       );
@@ -563,7 +563,7 @@ export async function PATCH(
 
     if (reward !== null && reward > 0 && normalizedTargetLevels.includes("beginner")) {
       return NextResponse.json(
-        { error: "謝礼ありの案件では初心者を募集対象にできません。アマチュア・プロから選択してください。" },
+        { error: "謝礼ありの案件ではビギナーを募集対象にできません。アマチュア・プロから選択してください。" },
         { status: 400 }
       );
     }
