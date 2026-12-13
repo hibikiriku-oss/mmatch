@@ -394,7 +394,7 @@ export default function AdminSimulatorPage() {
                     disabled
                     className="mt-1 w-full rounded-lg border p-3 font-normal"
                   >
-                    <option>初心者</option>
+                    <option>ビギナー</option>
                     <option>アマチュア</option>
                     <option>プロ</option>
                   </select>
