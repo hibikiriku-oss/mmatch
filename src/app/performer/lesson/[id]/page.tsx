@@ -500,7 +500,7 @@ export default function LessonDetailPage() {
                 key={level}
                 className="rounded-full bg-blue-50 px-3 py-1 text-sm text-blue-700"
               >
-                {level}
+                {level === "初心者" ? "ビギナー" : level}
               </span>
             ))
           ) : (
