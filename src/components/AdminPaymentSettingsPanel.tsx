@@ -145,6 +145,24 @@ function getIncidentLabel(value: string) {
   return value;
 }
 
+type ReadOnlySessionLookup = {
+  completeSearch: boolean;
+  matchCount: number;
+  message: string;
+  sessions: Array<{
+    id: string;
+    status: string | null;
+    payment_status: string | null;
+    amount_total: number | null;
+    currency: string | null;
+    created: number | null;
+    expires_at: number | null;
+    payment_order_id: string | null;
+    client_reference_id: string | null;
+    payment_type: string | null;
+  }>;
+};
+
 function formatDate(value: string) {
   const date = new Date(value);
   return Number.isNaN(date.getTime()) ? value : date.toLocaleString("ja-JP");
@@ -177,7 +195,11 @@ export default function AdminPaymentSettingsPanel({ token }: { token: string }) 
   const [debtReferences, setDebtReferences] = useState<Record<string, string>>({});
   const [staleOrdersLoading, setStaleOrdersLoading] = useState(false);
   const [staleOrdersError, setStaleOrdersError] = useState("");
-
+  const [readOnlyLookupLoadingId, setReadOnlyLookupLoadingId] = useState("");
+  const [readOnlyLookupResults, setReadOnlyLookupResults] = useState<
+    Record<string, ReadOnlySessionLookup>
+  >({});
+  const [readOnlyLookupError, setReadOnlyLookupError] = useState("");
   const load = useCallback(async () => {
     setLoading(true);
     setError("");
@@ -243,7 +265,34 @@ export default function AdminPaymentSettingsPanel({ token }: { token: string }) 
       setStaleOrdersLoading(false);
     }
   }, []);
+  async function lookupStripeSessionsReadOnly(orderId: string) {
+    if (readOnlyLookupLoadingId) return;
 
+    setReadOnlyLookupLoadingId(orderId);
+    setReadOnlyLookupError("");
+
+    try {
+      const response = await adminFetch(
+        `/api/admin/payment-orders/${orderId}/reconcile-session`
+      );
+      const data = await response.json();
+
+      if (!response.ok || !data.success || data.readOnly !== true) {
+        throw new Error(data.error || "読み取り専用Stripe照合に失敗しました。");
+      }
+
+      setReadOnlyLookupResults((current) => ({
+        ...current,
+        [orderId]: data as ReadOnlySessionLookup,
+      }));
+    } catch (e) {
+      setReadOnlyLookupError(
+        e instanceof Error ? e.message : "読み取り専用Stripe照合に失敗しました。"
+      );
+    } finally {
+      setReadOnlyLookupLoadingId("");
+    }
+  }
   async function reconcileStaleOrder(orderId: string) {
     const note = (incidentNotes[orderId] ?? "").trim();
 
@@ -867,9 +916,7 @@ export default function AdminPaymentSettingsPanel({ token }: { token: string }) 
           本番利用は法的確認・Stripeテスト・DB整合性確認が完了してから有効化してください。
         </p>
       </section>
-
       <AdminCoinRefundLiabilitiesPanel token={token} />
-
       <section className="rounded-2xl bg-white p-5 shadow-sm">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
@@ -1364,6 +1411,69 @@ export default function AdminPaymentSettingsPanel({ token }: { token: string }) 
                     placeholder="Stripe上で検索した期間・確認結果など"
                   />
                 </label>
+
+                <button
+                  type="button"
+                  onClick={() => void lookupStripeSessionsReadOnly(order.id)}
+                  disabled={readOnlyLookupLoadingId === order.id}
+                  className="mt-3 rounded-lg border border-blue-300 bg-blue-50 px-3 py-2 text-xs font-bold text-blue-800 disabled:opacity-50"
+                >
+                  {readOnlyLookupLoadingId === order.id
+                    ? "読み取り専用照合中…"
+                    : "読み取り専用Stripe照合"}
+                </button>
+
+                {readOnlyLookupError && readOnlyLookupLoadingId === "" && (
+                  <p role="alert" className="mt-2 text-xs text-red-700">
+                    {readOnlyLookupError}
+                  </p>
+                )}
+
+                {readOnlyLookupResults[order.id] && (
+                  <div className="mt-3 rounded-lg border border-blue-200 bg-blue-50 p-3 text-xs">
+                    <p className="font-bold text-blue-900">
+                      読み取り専用照合結果
+                    </p>
+                    <p className="mt-1">
+                      検索完了：
+                      {readOnlyLookupResults[order.id].completeSearch
+                        ? "全件検索済み"
+                        : "未完了"}
+                    </p>
+                    <p>
+                      該当Session：
+                      {readOnlyLookupResults[order.id].matchCount}件
+                    </p>
+                    <p className="mt-1">
+                      {readOnlyLookupResults[order.id].message}
+                    </p>
+
+                    {readOnlyLookupResults[order.id].sessions.map((session) => (
+                      <div key={session.id} className="mt-2 border-t border-blue-200 pt-2">
+                        <p className="break-all font-bold">{session.id}</p>
+                        <p>
+                          status：{session.status ?? "不明"} /
+                          payment_status：{session.payment_status ?? "不明"}
+                        </p>
+                        <p>
+                          金額：
+                          {session.amount_total == null
+                            ? "不明"
+                            : `${session.amount_total.toLocaleString("ja-JP")} ${(
+                                session.currency ?? ""
+                              ).toUpperCase()}`}
+                        </p>
+                        <p>作成日時：{session.created == null ? "不明" : formatDate(new Date(session.created * 1000).toISOString())}</p>
+                        <p>
+                          期限：
+                          {session.expires_at == null
+                            ? "不明"
+                            : formatDate(new Date(session.expires_at * 1000).toISOString())}
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+                )}
 
                 <button
                   type="button"

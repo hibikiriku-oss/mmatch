@@ -140,3 +140,108 @@ export async function POST(request: NextRequest, context: RouteContext) {
     return NextResponse.json({ error: "Stripe Sessionの照合に失敗しました。注文状態は自動変更していません。" }, { status: 500, headers: noStore });
   }
 }
+
+export async function GET(request: NextRequest, context: RouteContext) {
+  const auth = await requireAdmin(request);
+  if (!auth.authorized) return auth.response;
+
+  try {
+    const { id } = await context.params;
+
+    if (!UUID_PATTERN.test(id)) {
+      return NextResponse.json(
+        { error: "注文IDが不正です。" },
+        { status: 400, headers: noStore }
+      );
+    }
+
+    const db = dbAdmin();
+    const { data: order, error } = await db
+      .from("payment_orders")
+      .select(
+        "id,status,amount_jpy,currency,coin_amount,created_at,coin_purchase_generation,stripe_checkout_session_id"
+      )
+      .eq("id", id)
+      .eq("payment_type", "coin_purchase")
+      .maybeSingle();
+
+    if (error || !order) {
+      return NextResponse.json(
+        { error: "購入注文が見つかりません。" },
+        { status: 404, headers: noStore }
+      );
+    }
+
+    if (order.stripe_checkout_session_id) {
+      return NextResponse.json(
+        { error: "Session IDが既に保存されています。通常の注文詳細で確認してください。" },
+        { status: 409, headers: noStore }
+      );
+    }
+
+    const matches = await findSessionsForOrder(order.id, order.created_at);
+
+    const sessions = [];
+
+    for (const item of matches) {
+      const sessionId = typeof item.id === "string" ? item.id : null;
+      if (!sessionId) continue;
+
+      const session = await stripeGet<StripeObject>(
+        `checkout/sessions/${encodeURIComponent(sessionId)}`
+      );
+
+      assertStripeEventMode(session.livemode);
+
+      sessions.push({
+        id: session.id,
+        status: session.status ?? null,
+        payment_status: session.payment_status ?? null,
+        mode: session.mode ?? null,
+        amount_total: session.amount_total ?? null,
+        currency: session.currency ?? null,
+        created: session.created ?? null,
+        expires_at: session.expires_at ?? null,
+        payment_order_id: sessionOrderId(session),
+        client_reference_id: session.client_reference_id ?? null,
+        payment_type:
+          session.metadata && typeof session.metadata === "object"
+            ? (session.metadata as StripeObject).payment_type ?? null
+            : null,
+      });
+    }
+
+    return NextResponse.json(
+      {
+        success: true,
+        readOnly: true,
+        order: {
+          id: order.id,
+          status: order.status,
+          amount_jpy: order.amount_jpy,
+          coin_amount: order.coin_amount,
+          generation: order.coin_purchase_generation,
+          created_at: order.created_at,
+        },
+        completeSearch: true,
+        matchCount: sessions.length,
+        sessions,
+        message:
+          sessions.length === 0
+            ? "一致するCheckout Sessionは見つかりませんでした。注文状態は変更していません。"
+            : `${sessions.length}件のSessionが見つかりました。注文状態は変更していません。`,
+      },
+      { headers: noStore }
+    );
+  } catch (error) {
+    console.error(
+      "Read-only Stripe Checkout Session lookup error:",
+      error instanceof Error ? error.name : "UNKNOWN"
+    );
+
+    return NextResponse.json(
+      { error: "読み取り専用Stripe照合に失敗しました。注文状態は変更していません。" },
+      { status: 500, headers: noStore }
+    );
+  }
+}
