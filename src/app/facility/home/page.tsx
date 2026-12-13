@@ -314,7 +314,7 @@ export default function FacilityHomePage() {
           </div>
 
           <p className="text-sm text-gray-600 mt-3 leading-relaxed">
-            演奏者を探したり、オファーやマッチングを管理できます。
+            演奏者の検索やオファー、マッチングの管理ができます
           </p>
         </header>
 
@@ -363,7 +363,7 @@ export default function FacilityHomePage() {
                   </div>
 
                   <p className="text-sm text-gray-500 mt-1">
-                    演奏してほしい内容を登録します
+                    演奏してほしい内容を登録できます
                   </p>
                 </div>
 
@@ -399,7 +399,7 @@ export default function FacilityHomePage() {
               </div>
 
               <p className="text-xs text-gray-500 mt-1 leading-relaxed">
-                作成した依頼を確認
+                作成した依頼を確認できます
               </p>
             </button>
 
@@ -420,7 +420,7 @@ export default function FacilityHomePage() {
               </div>
 
               <p className="text-xs text-gray-500 mt-1 leading-relaxed">
-                成立した演奏を確認
+                成立した演奏を確認できます
               </p>
             </button>
 
@@ -441,7 +441,7 @@ export default function FacilityHomePage() {
               </div>
 
               <p className="text-xs text-gray-500 mt-1 leading-relaxed">
-                気になる演奏者を確認
+                気になる演奏者を確認できます
               </p>
             </button>
 
