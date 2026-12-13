@@ -297,7 +297,7 @@ export default function BandDetailPage() {
             </p>
           ) : (
             <p className="mt-3 text-sm text-gray-400">
-              バンド紹介はまだ登録されていません。
+              バンド紹介はまだ登録されていません
             </p>
           )}
 
@@ -369,7 +369,7 @@ export default function BandDetailPage() {
             </button>
 
             <div className="rounded-2xl border border-gray-200 bg-gray-50 p-4 text-sm text-gray-600">
-              バンドメンバー間のコイン送金機能は現在停止しています。
+              バンドメンバー間のコイン送金機能は現在停止しています
             </div>
 
             <button
@@ -455,7 +455,7 @@ export default function BandDetailPage() {
             </h2>
 
             <p className="mt-2 text-sm leading-6 text-gray-600">
-              バンドの活動を終了します。メンバー全員が所属解除され、未回答の招待はキャンセルされます。過去の応募・マッチング・コイン履歴は残ります。
+              バンドの活動を終了します。メンバー全員が所属解除され、未回答の招待はキャンセルされます。過去の応募・マッチング・コイン履歴は保持されます。
             </p>
 
             {actionError && (
