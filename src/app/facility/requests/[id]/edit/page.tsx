@@ -507,7 +507,7 @@ export default function FacilityRequestEditPage() {
             ✏️ オファーを編集
           </h1>
           <p className="text-sm text-gray-500 mt-2">
-            オファーの内容や料金、募集期限を変更できます。
+            オファーの内容・料金・募集期限を変更できます
           </p>
         </header>
 
