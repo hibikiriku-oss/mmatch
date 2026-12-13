@@ -213,86 +213,12 @@ export async function startProxyOperation(
 }
 
 export async function getProxyOperationContext(
-  request: NextRequest
+  _request: NextRequest
 ): Promise<ProxyOperationContext | null> {
-  const token = request.cookies.get(PROXY_SESSION_COOKIE)?.value;
-  if (!token || token.length < 40 || token.length > 100) return null;
-
-  const supabase = getSupabase();
-  const tokenHash = hashToken(token);
-
-  const { data: session, error: sessionError } = await supabase
-    .from("proxy_operation_sessions")
-    .select("id, admin_line_user_id, admin_user_id, target_user_id, target_role, expires_at, revoked_at")
-    .eq("token_hash", tokenHash)
-    .maybeSingle();
-
-  if (sessionError || !session || session.revoked_at) return null;
-  if (new Date(session.expires_at).getTime() <= Date.now()) return null;
-  if (session.target_role !== "facility" && session.target_role !== "performer") return null;
-
-
-  // Revalidate the administrator against the current environment setting.
-  const currentAdminLineUserId = process.env.ADMIN_LINE_USER_ID?.trim();
-
-  if (
-    !currentAdminLineUserId ||
-    session.admin_line_user_id !== currentAdminLineUserId
-  ) {
-    return null;
-  }
-
-  // Confirm that the administrator's LINE ID still maps to
-  // the same database user recorded when the session was created.
-  const { data: currentAdmin, error: currentAdminError } = await supabase
-    .from("users")
-    .select("id")
-    .eq("line_user_id", currentAdminLineUserId)
-    .maybeSingle();
-
-  if (
-    currentAdminError ||
-    !currentAdmin ||
-    currentAdmin.id !== session.admin_user_id
-  ) {
-    return null;
-  }
-
-
-  const { data: target, error: targetError } = await supabase
-    .from("users")
-    .select("id, user_type, display_name, picture_url, avatar_type, avatar_emoji, coin_balance, account_status, proxy_role")
-    .eq("id", session.target_user_id)
-    .is("line_user_id", null)
-    .maybeSingle();
-
-  if (
-    targetError ||
-    !target ||
-    target.proxy_role !== session.target_role ||
-    target.user_type !== session.target_role ||
-    target.account_status !== "active"
-  ) {
-    return null;
-  }
-
-  return {
-    sessionId: session.id,
-    adminLineUserId: session.admin_line_user_id,
-    adminUserId: session.admin_user_id,
-    targetUserId: session.target_user_id,
-    targetRole: session.target_role,
-    target: {
-      id: target.id,
-      user_type: target.user_type,
-      display_name: target.display_name,
-      picture_url: target.picture_url,
-      avatar_type: target.avatar_type,
-      avatar_emoji: target.avatar_emoji,
-      coin_balance: target.coin_balance,
-      account_status: target.account_status,
-    },
-  };
+  // Proxy operation has been retired. Role-selected admin access uses the
+  // administrator's own verified LINE identity and must never impersonate a
+  // synthetic performer/facility account.
+  return null;
 }
 
 /**
