@@ -668,7 +668,7 @@ getOne(member.users)?.display_name ||
 
         {hasMoreApplications && (
           <p className="mt-3 text-xs text-amber-700 bg-amber-50 border border-amber-100 rounded-xl px-4 py-3">
-            応募者が200件を超えているため、最新200件を表示しています。
+            応募者が200件を超えているため、最新200件を表示しています
           </p>
         )}
 
@@ -688,7 +688,7 @@ getOne(member.users)?.display_name ||
             </h2>
             <p className="text-sm text-gray-500 mt-2 leading-relaxed">
               演奏者から応募があると、
-              ここに表示されます。
+              ここに表示されます
             </p>
           </div>
         ) : (
@@ -799,7 +799,7 @@ getOne(member.users)?.display_name ||
                           </div>
                         ) : (
                           <p className="mt-2 text-sm text-gray-500">
-                            メンバー情報を確認できません。
+                            メンバー情報を確認できません
                           </p>
                         )}
                       </div>
@@ -1097,7 +1097,7 @@ getOne(member.users)?.display_name ||
                 ) : (
                   <div className="mt-4 bg-white rounded-xl p-4">
                     <p className="text-sm text-gray-600">
-                      まだ評価はありません。
+                      まだ評価はありません
                     </p>
                   </div>
                 )}
