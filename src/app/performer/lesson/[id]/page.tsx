@@ -132,6 +132,11 @@ export default function LessonDetailPage() {
   const params = useParams<{ id: string }>();
   const router = useRouter();
   const offerId = params.id;
+  const [returnToMyEvents, setReturnToMyEvents] = useState(false);
+
+  useEffect(() => {
+    setReturnToMyEvents(new URLSearchParams(window.location.search).get("returnTo") === "/performer/my-events");
+  }, []);
 
   const handleBack = () => {
     const returnTo = new URLSearchParams(window.location.search).get("returnTo");
@@ -438,7 +443,7 @@ export default function LessonDetailPage() {
           onClick={() => handleBack()}
           className="mb-4 rounded-lg border px-4 py-2"
         >
-          {new URLSearchParams(window.location.search).get("returnTo") === "/performer/my-events" ? "← マイイベントに戻る" : "← レッスン一覧に戻る"}
+          {returnToMyEvents ? "← マイイベントに戻る" : "{returnToMyEvents ? "← マイイベントに戻る" : "← レッスン一覧に戻る"}"}
         </button>
         <p className="rounded-lg bg-red-50 p-4 text-red-700">
           {error || "レッスン募集が見つかりません"}
@@ -472,7 +477,7 @@ export default function LessonDetailPage() {
         onClick={() => handleBack()}
         className="rounded-lg border px-4 py-2 text-sm"
       >
-        ← レッスン一覧に戻る
+        {returnToMyEvents ? "← マイイベントに戻る" : "← レッスン一覧に戻る"}
       </button>
 
       {error && (
