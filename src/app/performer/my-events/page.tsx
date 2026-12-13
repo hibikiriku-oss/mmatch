@@ -78,7 +78,7 @@ const formatTime = (value: string | null) =>
   value ? value.slice(0, 5) : "";
 
 function isCancelled(status: string | null | undefined) {
-  return ["cancelled", "canceled"].includes(
+  return ["cancelled", "canceled", "withdrawn"].includes(
     (status || "").toLowerCase()
   );
 }
@@ -364,19 +364,29 @@ export default function PerformerMyEventsPage() {
                         : "〜"}
                     </p>
 
-                    <p className="mt-1 text-sm text-gray-600">
-                      📍 {event.area}
-                      {event.venue ? ` / ${event.venue}` : ""}
-                    </p>
+                    {tab !== "cancelled" && (
+                      <p className="mt-1 text-sm text-gray-600">
+                        📍 {event.area}
+                        {event.venue ? ` / ${event.venue}` : ""}
+                      </p>
+                    )}
 
-                    <p className="mt-1 text-xs text-gray-500">
-                      主催：
-                      {event.performers?.name ||
-                        event.performers?.users?.display_name ||
-                        "演奏者"}
-                      {" ・ "}
-                      参加 {event.participant_count}/{event.capacity}人
-                    </p>
+                    {tab !== "cancelled" && (
+                      <p className="mt-1 text-xs text-gray-500">
+                        主催：
+                        {event.performers?.name ||
+                          event.performers?.users?.display_name ||
+                          "演奏者"}
+                        {" ・ "}
+                        参加 {event.participant_count}/{event.capacity}人
+                      </p>
+                    )}
+                    <button
+                      onClick={() => router.push(`/performer/live-events/${event.id}?returnTo=%2Fperformer%2Fmy-events`)}
+                      className="mt-3 text-sm font-semibold text-blue-700"
+                    >
+                      詳細を確認 →
+                    </button>
                   </article>
                 ))}
               </div>
