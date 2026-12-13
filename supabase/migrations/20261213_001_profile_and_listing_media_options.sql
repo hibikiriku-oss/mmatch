@@ -79,16 +79,13 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON public.media_assets TO service_role;
 -- Publicly readable media only; all writes are performed by the server using
 -- the service role after LINE identity, ownership, dimensions and quota checks.
 INSERT INTO storage.buckets(id,name,public,file_size_limit,allowed_mime_types)
-VALUES ('hakotohito-media','hakotohito-media',true,1048576,ARRAY['image/webp'])
+VALUES ('hakotohito-media','hakotohito-media',false,1048576,ARRAY['image/webp'])
 ON CONFLICT (id) DO UPDATE SET
-  public=true,
+  public=false,
   file_size_limit=1048576,
   allowed_mime_types=ARRAY['image/webp'];
 
 DROP POLICY IF EXISTS "Public read hakotohito media" ON storage.objects;
-CREATE POLICY "Public read hakotohito media"
-ON storage.objects FOR SELECT TO anon, authenticated
-USING (bucket_id='hakotohito-media');
 
 CREATE OR REPLACE FUNCTION public.start_media_option_subscription(
   p_user_id uuid,
