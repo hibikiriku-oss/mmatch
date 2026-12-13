@@ -391,7 +391,7 @@ export default function PerformerRequestsPage() {
           >
             ← オファーに戻る
           </button>
-          <PerformerOfferTabs activeTab={requestType === "event" ? "events" : "requests"} />
+          {requestType !== "rental" && <PerformerOfferTabs activeTab={requestType === "event" ? "events" : "requests"} />}
           <h1 className="mt-4 text-2xl font-bold text-gray-900">
             {pageTitle}
           </h1>
@@ -422,7 +422,7 @@ export default function PerformerRequestsPage() {
             {pageTitle}
           </h1>
 
-          <div className={`mt-5 grid grid-cols-2 gap-2 ${fixedType ? "hidden" : ""}`}>
+          {requestType !== "rental" && <div className={`mt-5 grid grid-cols-2 gap-2 ${fixedType ? "hidden" : ""}`}>
             <button
               type="button"
               onClick={() => changeRequestType("performance")}
@@ -445,7 +445,7 @@ export default function PerformerRequestsPage() {
             >
               🎪 イベント・レンタル
             </button>
-          </div>
+          </div>}
 
           <div className="mt-6 rounded-2xl border border-red-200 bg-red-50 p-5">
             <p className="text-sm text-red-600">{error}</p>
@@ -489,8 +489,8 @@ export default function PerformerRequestsPage() {
                   : requestType === "event"
                     ? "他の演奏者と一緒に参加できるイベント・セッションを探せます"
                     : requestType === "rental"
-                      ? "施設や場所のレンタル募集を探せます"
-                      : "イベント・セッション・施設レンタルの募集を探せます"}
+                      ? "利用可能な施設や場所、楽器レンタルの募集などが探せます"
+                      : "利用可能な施設や場所、楽器レンタルの募集などが探せます"}
               </p>
             </div>
             <div className="shrink-0 rounded-full border border-gray-200 bg-white px-3 py-1.5">
@@ -500,7 +500,7 @@ export default function PerformerRequestsPage() {
           </div>
         </header>
 
-        <div className={`mt-5 grid grid-cols-2 gap-2 ${fixedType ? "hidden" : ""}`}>
+        {requestType !== "rental" && <div className={`mt-5 grid grid-cols-2 gap-2 ${fixedType ? "hidden" : ""}`}>
           <button
             type="button"
             onClick={() => changeRequestType("performance")}
@@ -523,7 +523,7 @@ export default function PerformerRequestsPage() {
           >
             🎪 イベント・レンタル
           </button>
-        </div>
+        </div>}
 
         <section className="mt-6 rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
           <div className="flex items-center justify-between gap-3">
@@ -625,7 +625,7 @@ export default function PerformerRequestsPage() {
 
             <div className="border-t border-gray-100 pt-4">
               <h3 className="text-sm font-bold text-gray-800">
-                📅 開催日の条件
+                📅 借りたい日
               </h3>
 
               <label className="mb-2 mt-3 block text-xs font-semibold text-gray-600">
@@ -696,7 +696,7 @@ export default function PerformerRequestsPage() {
 
             <div className="border-t border-gray-100 pt-4">
               <h3 className="text-sm font-bold text-gray-800">
-                🕐 開催時間の条件
+                🕐 借りたい時間帯
               </h3>
               <label className="mb-2 mt-3 block text-xs font-semibold text-gray-600">
                 時間帯
