@@ -186,6 +186,7 @@ DECLARE
   v_balance integer;
   v_next timestamptz;
   v_key text;
+  v_now timestamptz := now();
   v_processed integer := 0;
   v_charged integer := 0;
   v_suspended integer := 0;
@@ -195,7 +196,7 @@ BEGIN
   PERFORM pg_advisory_xact_lock(2147483000, 20261116);
   FOR v_sub IN
     SELECT * FROM public.media_option_subscriptions
-    WHERE next_charge_at <= now() AND status IN ('active','cancel_at_period_end')
+    WHERE next_charge_at <= v_now AND status IN ('active','cancel_at_period_end')
     ORDER BY next_charge_at
     LIMIT GREATEST(1,LEAST(COALESCE(p_limit,100),500))
   LOOP
@@ -205,7 +206,7 @@ BEGIN
     PERFORM 1 FROM public.users WHERE id=v_sub.user_id FOR UPDATE;
     SELECT * INTO v_sub FROM public.media_option_subscriptions
       WHERE id=v_sub.id FOR UPDATE;
-    IF NOT FOUND OR v_sub.next_charge_at IS NULL OR v_sub.next_charge_at > now()
+    IF NOT FOUND OR v_sub.next_charge_at IS NULL OR v_sub.next_charge_at > v_now
        OR v_sub.status NOT IN ('active','cancel_at_period_end') THEN
       CONTINUE;
     END IF;
@@ -230,11 +231,13 @@ BEGIN
     UPDATE public.users SET coin_balance=coin_balance-50 WHERE id=v_sub.user_id RETURNING coin_balance INTO v_balance;
     INSERT INTO public.coin_transactions(user_id,amount,transaction_type,description,balance_after,created_by_user_id,idempotency_key)
     VALUES(v_sub.user_id,-50,'media_option_fee','メディアオプション月額料金（更新）',v_balance,v_sub.user_id,v_key);
-    v_next := (date_trunc('month',v_sub.current_period_end AT TIME ZONE 'Asia/Tokyo') + interval '1 month'
-      + (LEAST(v_sub.billing_anchor_day, EXTRACT(DAY FROM (date_trunc('month',v_sub.current_period_end AT TIME ZONE 'Asia/Tokyo') + interval '2 month - 1 day'))::integer)-1) * interval '1 day') AT TIME ZONE 'Asia/Tokyo';
+    -- Charge only once after a delayed cron run; never catch up missed months
+    -- with repeated daily debits. Keep the original Japan-time billing anchor.
+    v_next := (date_trunc('month',v_now AT TIME ZONE 'Asia/Tokyo') + interval '1 month'
+      + (LEAST(v_sub.billing_anchor_day, EXTRACT(DAY FROM (date_trunc('month',v_now AT TIME ZONE 'Asia/Tokyo') + interval '2 month - 1 day'))::integer)-1) * interval '1 day') AT TIME ZONE 'Asia/Tokyo';
     UPDATE public.media_option_subscriptions SET
-      current_period_start=current_period_end,current_period_end=v_next,
-      next_charge_at=v_next,updated_at=now()
+      current_period_start=v_now,current_period_end=v_next,
+      next_charge_at=v_next,updated_at=v_now
       WHERE id=v_sub.id;
     v_charged := v_charged + 1;
   END LOOP;

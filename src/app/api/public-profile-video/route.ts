@@ -24,14 +24,14 @@ export async function GET(request: NextRequest) {
       .eq("users.account_status", "active")
       .maybeSingle();
     if (profileError) throw profileError;
-    if (!profile?.user_id) return NextResponse.json({ embedUrl: null }, { headers: { "Cache-Control": "public, max-age=60" } });
+    if (!profile?.user_id) return NextResponse.json({ embedUrl: null }, { headers: { "Cache-Control": "no-store" } });
     const [{ data: subscription, error: subError }, { data: link, error: linkError }] = await Promise.all([
       supabase.from("media_option_subscriptions").select("id").eq("user_id", profile.user_id).eq("option_key", "profile_video").in("status", ["active", "cancel_at_period_end"])
         .gt("current_period_end", new Date().toISOString()).maybeSingle(),
       supabase.from("profile_video_links").select("video_url").eq("owner_user_id", profile.user_id).eq("profile_type", profileType).eq("profile_id", profileId).maybeSingle(),
     ]);
     if (subError || linkError) throw subError || linkError;
-    if (!subscription || !link?.video_url) return NextResponse.json({ embedUrl: null }, { headers: { "Cache-Control": "public, max-age=60" } });
+    if (!subscription || !link?.video_url) return NextResponse.json({ embedUrl: null }, { headers: { "Cache-Control": "no-store" } });
     const parsed = new URL(link.video_url);
     let embedUrl: string | null = null;
     if (parsed.protocol === "https:" && ["youtube.com", "www.youtube.com", "youtu.be", "m.youtube.com"].includes(parsed.hostname)) {
@@ -41,7 +41,7 @@ export async function GET(request: NextRequest) {
       const id = parsed.pathname.match(/^\/(?:video\/)?(\d+)/)?.[1];
       if (id) embedUrl = `https://player.vimeo.com/video/${id}`;
     }
-    return NextResponse.json({ embedUrl }, { headers: { "Cache-Control": "public, max-age=60" } });
+    return NextResponse.json({ embedUrl }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     console.error("公開プロフィール動画取得エラー:", error instanceof Error ? error.name : "UNKNOWN");
     return NextResponse.json({ embedUrl: null }, { status: 200, headers: { "Cache-Control": "no-store" } });
