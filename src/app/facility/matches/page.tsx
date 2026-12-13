@@ -457,7 +457,7 @@ export default function FacilityMatchesPage() {
 
         <h1 className="text-2xl font-bold">🎉 マッチング一覧</h1>
         <p className="mt-2 text-sm text-gray-500">
-          マッチングした演奏者との履歴を確認できます。
+          マッチングした演奏者との履歴を確認できます
         </p>
 
         <section className="mt-6 bg-white rounded-2xl border p-4 space-y-4">
