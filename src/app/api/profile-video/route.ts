@@ -62,7 +62,7 @@ function jsonNoStore(body: unknown, init?: ResponseInit) {
   for (const [key, value] of Object.entries(NO_STORE_HEADERS)) {
     headers.set(key, value);
   }
-  return jsonNoStore(body, { ...init, headers });
+  return NextResponse.json(body, { ...init, headers });
 }
 export async function GET(request: NextRequest) {
   try {
