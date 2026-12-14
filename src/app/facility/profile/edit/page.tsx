@@ -13,7 +13,7 @@ const avatarEmojis = [
   "🌟", "😊", "🌸", "🐱", "🐶",
 ];
 
-type AvatarType = "line" | "emoji";
+type AvatarType = "line" | "emoji" | "media";
 
 export default function FacilityProfileEditPage() {
   const router = useRouter();
@@ -87,7 +87,7 @@ export default function FacilityProfileEditPage() {
         setDescription(facility.description ?? "");
 
         setAvatarType(
-          facility.avatar_type === "emoji" ? "emoji" : "line"
+          facility.avatar_type === "emoji" ? "emoji" : facility.avatar_type === "media" ? "media" : "line"
         );
 
         setAvatarEmoji(facility.avatar_emoji ?? "🏢");
@@ -107,6 +107,12 @@ export default function FacilityProfileEditPage() {
     }
 
     loadProfile();
+    const handleAvatarUpdate = (event: Event) => {
+      const detail = (event as CustomEvent<{ avatarType?: AvatarType }>).detail;
+      if (detail?.avatarType) setAvatarType(detail.avatarType);
+    };
+    window.addEventListener("profile-avatar-updated", handleAvatarUpdate);
+    return () => window.removeEventListener("profile-avatar-updated", handleAvatarUpdate);
   }, [router]);
 
   const handleSubmit = async (
@@ -345,6 +351,12 @@ export default function FacilityProfileEditPage() {
                       絵文字アイコン
                     </button>
                   </div>
+
+                  {avatarType === "media" && (
+                    <p className="mt-3 rounded-xl bg-gray-50 p-3 text-xs leading-5 text-gray-600">
+                      アップロード済みのプロフィール画像をアイコンとして使用中です。下の「プロフィール紹介画像」から別の画像を選択できます。
+                    </p>
+                  )}
 
                   {avatarType === "emoji" && (
                     <div className="mt-4">
