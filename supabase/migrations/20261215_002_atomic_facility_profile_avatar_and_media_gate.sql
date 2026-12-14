@@ -40,6 +40,7 @@ BEGIN
      OR NULLIF(btrim(p_name), '') IS NULL
      OR NULLIF(btrim(p_facility_type), '') IS NULL
      OR NULLIF(btrim(p_address), '') IS NULL
+     OR p_avatar_type IS NULL
      OR p_avatar_type NOT IN ('line', 'emoji', 'media') THEN
     RETURN jsonb_build_object('success', false, 'error', 'invalid_input');
   END IF;
@@ -48,7 +49,10 @@ BEGIN
     RETURN jsonb_build_object('success', false, 'error', 'invalid_avatar');
   END IF;
 
-  -- Match the existing facility-first update order; both writes remain atomic.
+  -- Acquire the application's global writer lock before any row locks.
+  PERFORM pg_advisory_xact_lock(2147483000, 20261116);
+
+  -- Lock the account before its facility row; both writes remain atomic.
   PERFORM 1 FROM public.users
     WHERE id = p_user_id AND account_status = 'active'
     FOR UPDATE;
