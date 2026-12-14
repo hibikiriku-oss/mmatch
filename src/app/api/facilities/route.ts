@@ -456,7 +456,7 @@ export async function PATCH(request: NextRequest) {
     } else {
       const { data: avatarUser } = await supabase.from("users")
         .select("picture_url").eq("id", auth.user.id).maybeSingle();
-      const assetId = avatarUser?.picture_url?.match(/^\\/api\\/profile-avatar\\/([0-9a-f-]{36})$/i)?.[1];
+      const assetId = avatarUser?.picture_url?.match(/^\/api\/profile-avatar\/([0-9a-f-]{36})$/i)?.[1];
       if (!assetId) {
         return privateJson({ error: "先にアップロード画像をプロフィールアイコンに設定してください" }, { status: 400 });
       }
