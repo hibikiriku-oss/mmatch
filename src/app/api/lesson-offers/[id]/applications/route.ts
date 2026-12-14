@@ -259,6 +259,8 @@ const lineUserId = verified.userId;
       {
         display_name: string | null;
         picture_url: string | null;
+        avatar_type: string | null;
+        avatar_emoji: string | null;
       }
     >();
 
@@ -268,7 +270,7 @@ const lineUserId = verified.userId;
         error: applicantUsersError,
       } = await supabase
         .from("users")
-        .select("id, display_name, picture_url")
+        .select("id, display_name, picture_url, avatar_type, avatar_emoji")
         .in("id", applicantUserIds);
 
       if (applicantUsersError) {
@@ -291,6 +293,8 @@ const lineUserId = verified.userId;
         userMap.set(applicantUser.id, {
           display_name: applicantUser.display_name,
           picture_url: applicantUser.picture_url,
+          avatar_type: applicantUser.avatar_type,
+          avatar_emoji: applicantUser.avatar_emoji,
         });
       }
     }
@@ -324,6 +328,8 @@ const lineUserId = verified.userId;
               areas: performer.areas ?? [],
               statusLevel: performer.status_level,
               pictureUrl: applicantUser?.picture_url ?? null,
+              avatarType: applicantUser?.avatar_type ?? null,
+              avatarEmoji: applicantUser?.avatar_emoji ?? null,
             }
           : null,
       };
