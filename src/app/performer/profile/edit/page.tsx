@@ -125,6 +125,18 @@ function splitKnownAndCustom(
 export default function PerformerProfileEditPage() {
   const router = useRouter();
 
+  const getReturnPath = () =>
+    typeof window !== "undefined" &&
+    new URLSearchParams(window.location.search).get("returnTo") === "mypage"
+      ? "/performer/mypage"
+      : "/performer/home?menu=other";
+
+  const getReturnQuery = () =>
+    typeof window !== "undefined" &&
+    new URLSearchParams(window.location.search).get("returnTo") === "mypage"
+      ? "?returnTo=mypage"
+      : "";
+
   const [isProxyMode, setIsProxyMode] = useState(false);
 
   const [performerId, setPerformerId] = useState("");
@@ -488,7 +500,7 @@ if (!response.ok || !data.performer) {
       }
 
       alert("プロフィールを更新しました");
-      router.push("/performer/home?menu=other");
+      router.push(getReturnPath());
     } catch (err) {
       const message =
         err instanceof Error
@@ -569,7 +581,7 @@ if (!response.ok || !data.performer) {
   if (error && !name) {
     return (
       <main className="min-h-screen bg-gray-50 p-6">
-        <button onClick={() => router.push("/performer/home?menu=other")}>
+        <button onClick={() => router.push(getReturnPath())}>
           ← ホームへ戻る
         </button>
         <p className="mt-6 text-red-600">{error}</p>
@@ -593,7 +605,7 @@ if (!response.ok || !data.performer) {
 
         <button
           type="button"
-          onClick={() => router.push("/performer/home?menu=other")}
+          onClick={() => router.push(getReturnPath())}
           className="text-sm text-gray-500"
           disabled={withdrawing}
         >
@@ -862,7 +874,7 @@ if (!response.ok || !data.performer) {
           <section className="bg-white border border-gray-200 rounded-2xl p-5">
             <button
               type="button"
-              onClick={() => router.push("/performer/profile/reviews")}
+              onClick={() => router.push(`/performer/profile/reviews${getReturnQuery()}`)}
               className="w-full text-left"
               disabled={withdrawing}
             >
@@ -908,7 +920,7 @@ if (!response.ok || !data.performer) {
 
           <button
             type="button"
-            onClick={() => router.push("/performer/home?menu=other")}
+            onClick={() => router.push(getReturnPath())}
             disabled={saving || withdrawing}
             className="w-full border border-gray-200 text-gray-600 rounded-2xl p-4 font-bold bg-white disabled:opacity-50"
           >
