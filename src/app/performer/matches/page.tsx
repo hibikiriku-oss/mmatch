@@ -11,7 +11,7 @@ type Facility = {
   facility_type: string | null;
   description: string | null;
   picture_url: string | null;
-  avatar_type: "line" | "emoji" | null;
+  avatar_type: "line" | "emoji" | "media" | null;
   avatar_emoji: string | null;
 };
 
