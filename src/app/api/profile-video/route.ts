@@ -50,15 +50,29 @@ async function ownedProfile(supabase: ReturnType<typeof serviceClient>, userId: 
   const { data, error } = await supabase.from(table).select("id").eq("id", profileId).eq("user_id", userId).maybeSingle();
   return !error && Boolean(data);
 }
+
+const NO_STORE_HEADERS = {
+  "Cache-Control": "no-store, no-cache, must-revalidate, private",
+  Pragma: "no-cache",
+  Expires: "0",
+};
+
+function jsonNoStore(body: unknown, init?: ResponseInit) {
+  const headers = new Headers(init?.headers);
+  for (const [key, value] of Object.entries(NO_STORE_HEADERS)) {
+    headers.set(key, value);
+  }
+  return jsonNoStore(body, { ...init, headers });
+}
 export async function GET(request: NextRequest) {
   try {
     const auth = await authenticate(request);
-    if (!auth) return NextResponse.json({ error: "ログインが必要です" }, { status: 401 });
+    if (!auth) return jsonNoStore({ error: "ログインが必要です" }, { status: 401 });
     const { searchParams } = new URL(request.url);
     const profileType = searchParams.get("profileType") as ProfileType;
     const profileId = searchParams.get("profileId") ?? "";
-    if (!["performer", "facility"].includes(profileType) || !/^[0-9a-f-]{36}$/i.test(profileId)) return NextResponse.json({ error: "プロフィール指定が正しくありません" }, { status: 400 });
-    if (!await ownedProfile(auth.supabase, auth.userId, profileType, profileId)) return NextResponse.json({ error: "プロフィールが見つかりません" }, { status: 404 });
+    if (!["performer", "facility"].includes(profileType) || !/^[0-9a-f-]{36}$/i.test(profileId)) return jsonNoStore({ error: "プロフィール指定が正しくありません" }, { status: 400 });
+    if (!await ownedProfile(auth.supabase, auth.userId, profileType, profileId)) return jsonNoStore({ error: "プロフィールが見つかりません" }, { status: 404 });
     const [{ data: subscription, error: subError }, { data: link, error: linkError }] = await Promise.all([
       auth.supabase.from("media_option_subscriptions").select("status,current_period_end,next_charge_at").eq("user_id", auth.userId).eq("option_key", "profile_video").in("status", ["active","cancel_at_period_end","suspended_insufficient_balance"]).maybeSingle(),
       auth.supabase.from("profile_video_links").select("video_url").eq("owner_user_id", auth.userId).eq("profile_type", profileType).eq("profile_id", profileId).maybeSingle(),
@@ -67,48 +81,48 @@ export async function GET(request: NextRequest) {
     const periodIsCurrent = Boolean(subscription?.current_period_end && new Date(subscription.current_period_end).getTime() > Date.now());
     const enabled = periodIsCurrent && (subscription?.status === "active" || subscription?.status === "cancel_at_period_end");
     const parsed = enabled && link?.video_url ? parseVideoUrl(link.video_url) : null;
-    return NextResponse.json({ enabled, status: subscription?.status ?? null, nextChargeAt: subscription?.next_charge_at ?? null, videoUrl: parsed?.url ?? null, embedUrl: parsed?.embedUrl ?? null });
+    return jsonNoStore({ enabled, status: subscription?.status ?? null, nextChargeAt: subscription?.next_charge_at ?? null, videoUrl: parsed?.url ?? null, embedUrl: parsed?.embedUrl ?? null });
   } catch (error) {
     console.error("プロフィール動画取得エラー:", error instanceof Error ? error.name : "UNKNOWN");
-    return NextResponse.json({ error: "動画情報を取得できませんでした" }, { status: 500 });
+    return jsonNoStore({ error: "動画情報を取得できませんでした" }, { status: 500 });
   }
 }
 export async function POST(request: NextRequest) {
   try {
     const auth = await authenticate(request);
-    if (!auth) return NextResponse.json({ error: "ログインが必要です" }, { status: 401 });
+    if (!auth) return jsonNoStore({ error: "ログインが必要です" }, { status: 401 });
     const body = await request.json().catch(() => null);
     const profileType = body?.profileType as ProfileType;
     const profileId = typeof body?.profileId === "string" ? body.profileId : "";
     const parsed = parseVideoUrl(body?.videoUrl);
-    if (!["performer", "facility"].includes(profileType) || !/^[0-9a-f-]{36}$/i.test(profileId) || !parsed) return NextResponse.json({ error: "YouTubeまたはVimeoの有効なURLを入力してください" }, { status: 400 });
-    if (!await ownedProfile(auth.supabase, auth.userId, profileType, profileId)) return NextResponse.json({ error: "プロフィールが見つかりません" }, { status: 404 });
+    if (!["performer", "facility"].includes(profileType) || !/^[0-9a-f-]{36}$/i.test(profileId) || !parsed) return jsonNoStore({ error: "YouTubeまたはVimeoの有効なURLを入力してください" }, { status: 400 });
+    if (!await ownedProfile(auth.supabase, auth.userId, profileType, profileId)) return jsonNoStore({ error: "プロフィールが見つかりません" }, { status: 404 });
     const { data: subscription, error: subError } = await auth.supabase.from("media_option_subscriptions").select("status").eq("user_id", auth.userId).eq("option_key", "profile_video").in("status", ["active","cancel_at_period_end"])
       .gt("current_period_end", new Date().toISOString()).maybeSingle();
     if (subError) throw subError;
-    if (!subscription) return NextResponse.json({ error: "プロフィール動画オプションの契約が必要です" }, { status: 403 });
+    if (!subscription) return jsonNoStore({ error: "プロフィール動画オプションの契約が必要です" }, { status: 403 });
     const { error } = await auth.supabase.from("profile_video_links").upsert({ owner_user_id: auth.userId, profile_type: profileType, profile_id: profileId, video_url: parsed.url, updated_at: new Date().toISOString() }, { onConflict: "profile_type,profile_id" });
     if (error) throw error;
-    return NextResponse.json({ success: true });
+    return jsonNoStore({ success: true });
   } catch (error) {
     console.error("プロフィール動画保存エラー:", error instanceof Error ? error.name : "UNKNOWN");
-    return NextResponse.json({ error: "動画URLを保存できませんでした" }, { status: 500 });
+    return jsonNoStore({ error: "動画URLを保存できませんでした" }, { status: 500 });
   }
 }
 export async function DELETE(request: NextRequest) {
   try {
     const auth = await authenticate(request);
-    if (!auth) return NextResponse.json({ error: "ログインが必要です" }, { status: 401 });
+    if (!auth) return jsonNoStore({ error: "ログインが必要です" }, { status: 401 });
     const body = await request.json().catch(() => null);
     const profileType = body?.profileType as ProfileType;
     const profileId = typeof body?.profileId === "string" ? body.profileId : "";
-    if (!["performer", "facility"].includes(profileType) || !/^[0-9a-f-]{36}$/i.test(profileId)) return NextResponse.json({ error: "プロフィール指定が正しくありません" }, { status: 400 });
-    if (!await ownedProfile(auth.supabase, auth.userId, profileType, profileId)) return NextResponse.json({ error: "プロフィールが見つかりません" }, { status: 404 });
+    if (!["performer", "facility"].includes(profileType) || !/^[0-9a-f-]{36}$/i.test(profileId)) return jsonNoStore({ error: "プロフィール指定が正しくありません" }, { status: 400 });
+    if (!await ownedProfile(auth.supabase, auth.userId, profileType, profileId)) return jsonNoStore({ error: "プロフィールが見つかりません" }, { status: 404 });
     const { error } = await auth.supabase.from("profile_video_links").delete().eq("owner_user_id", auth.userId).eq("profile_type", profileType).eq("profile_id", profileId);
     if (error) throw error;
-    return NextResponse.json({ success: true });
+    return jsonNoStore({ success: true });
   } catch (error) {
     console.error("プロフィール動画削除エラー:", error instanceof Error ? error.name : "UNKNOWN");
-    return NextResponse.json({ error: "動画URLを削除できませんでした" }, { status: 500 });
+    return jsonNoStore({ error: "動画URLを削除できませんでした" }, { status: 500 });
   }
 }
