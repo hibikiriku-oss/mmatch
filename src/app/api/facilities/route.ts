@@ -453,6 +453,19 @@ export async function PATCH(request: NextRequest) {
       const { data: avatarUser } = await supabase.from("users")
         .select("line_picture_url").eq("id", auth.user.id).maybeSingle();
       avatarUpdate.picture_url = avatarUser?.line_picture_url ?? null;
+    } else {
+      const { data: avatarUser } = await supabase.from("users")
+        .select("picture_url").eq("id", auth.user.id).maybeSingle();
+      const assetId = avatarUser?.picture_url?.match(/^\\/api\\/profile-avatar\\/([0-9a-f-]{36})$/i)?.[1];
+      if (!assetId) {
+        return privateJson({ error: "先にアップロード画像をプロフィールアイコンに設定してください" }, { status: 400 });
+      }
+      const { data: selectedAsset } = await supabase.from("media_assets")
+        .select("id").eq("id", assetId).eq("owner_user_id", auth.user.id)
+        .eq("scope_type", "facility_profile").eq("is_deleted", false).maybeSingle();
+      if (!selectedAsset) {
+        return privateJson({ error: "選択中のプロフィール画像が見つかりません" }, { status: 400 });
+      }
     }
     const { error: avatarError } = await supabase
       .from("users")
