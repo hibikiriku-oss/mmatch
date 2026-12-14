@@ -7,10 +7,20 @@ ALTER TABLE public.users
   ADD COLUMN IF NOT EXISTS line_picture_url text;
 
 UPDATE public.users
-SET line_picture_url = picture_url
-WHERE line_picture_url IS NULL
-  AND picture_url IS NOT NULL
-  AND (picture_url NOT LIKE '/api/profile-avatar/%');
+SET line_picture_url = CASE
+  WHEN account_status = 'withdrawn' THEN NULL
+  WHEN line_picture_url IS NULL
+       AND picture_url IS NOT NULL
+       AND picture_url NOT LIKE '/api/profile-avatar/%'
+    THEN picture_url
+  ELSE line_picture_url
+END
+WHERE account_status = 'withdrawn'
+   OR (
+     line_picture_url IS NULL
+     AND picture_url IS NOT NULL
+     AND picture_url NOT LIKE '/api/profile-avatar/%'
+   );
 
 CREATE OR REPLACE FUNCTION public.preserve_line_picture_on_withdrawal()
 RETURNS trigger
