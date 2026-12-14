@@ -17,4 +17,8 @@ ALTER TABLE public.profile_video_links ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON public.profile_video_links FROM PUBLIC, anon, authenticated;
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.profile_video_links TO service_role;
 
+CREATE TRIGGER trg_global_mutation_gate
+  BEFORE INSERT OR UPDATE OR DELETE ON public.profile_video_links
+  FOR EACH ROW EXECUTE FUNCTION public.acquire_global_mutation_gate_trigger();
+
 COMMIT;
