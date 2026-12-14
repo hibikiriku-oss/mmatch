@@ -90,7 +90,7 @@ async function getFacilityUser(request: NextRequest) {
 
   const { data: user, error } = await supabase
     .from("users")
-    .select("id, user_type, avatar_type, avatar_emoji")
+    .select("id, user_type, avatar_type, avatar_emoji, line_picture_url")
     .eq("line_user_id", verified.userId)
     .eq("account_status", "active")
     .single();
@@ -395,7 +395,7 @@ export async function PATCH(request: NextRequest) {
       );
     }
 
-    if (avatarType !== "line" && avatarType !== "emoji") {
+    if (avatarType !== "line" && avatarType !== "emoji" && avatarType !== "media") {
       return privateJson(
         { error: "プロフィールアイコンの設定が正しくありません" },
         { status: 400 }
@@ -445,12 +445,18 @@ export async function PATCH(request: NextRequest) {
       );
     }
 
+    const avatarUpdate: Record<string, unknown> = {
+      avatar_type: avatarType,
+      avatar_emoji: avatarType === "emoji" ? avatarEmoji : null,
+    };
+    if (avatarType !== "media") {
+      const { data: avatarUser } = await supabase.from("users")
+        .select("line_picture_url").eq("id", auth.user.id).maybeSingle();
+      avatarUpdate.picture_url = avatarUser?.line_picture_url ?? null;
+    }
     const { error: avatarError } = await supabase
       .from("users")
-      .update({
-        avatar_type: avatarType,
-        avatar_emoji: avatarType === "emoji" ? avatarEmoji : null,
-      })
+      .update(avatarUpdate)
       .eq("id", auth.user.id);
 
     if (avatarError) {
