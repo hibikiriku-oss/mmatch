@@ -28,6 +28,14 @@ BEGIN
 END;
 $preflight$;
 
+DO $gate_preflight$
+BEGIN
+  IF to_regprocedure('public.acquire_global_mutation_gate_trigger()') IS NULL THEN
+    RAISE EXCEPTION 'Required global mutation gate trigger function is missing';
+  END IF;
+END;
+$gate_preflight$;
+
 CREATE TABLE public.media_option_subscriptions (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   user_id uuid NOT NULL REFERENCES public.users(id) ON DELETE RESTRICT,
@@ -68,6 +76,37 @@ CREATE TABLE public.media_assets (
   UNIQUE(scope_type, scope_id, slot_index)
 );
 CREATE INDEX media_assets_owner_idx ON public.media_assets(owner_user_id, scope_type, scope_id);
+
+-- Keep media mutations serialized with the application's global writer gate.
+CREATE TRIGGER trg_global_mutation_gate
+  BEFORE INSERT OR UPDATE OR DELETE ON public.media_option_subscriptions
+  FOR EACH ROW EXECUTE FUNCTION public.acquire_global_mutation_gate_trigger();
+CREATE TRIGGER trg_global_mutation_gate
+  BEFORE INSERT OR UPDATE OR DELETE ON public.media_assets
+  FOR EACH ROW EXECUTE FUNCTION public.acquire_global_mutation_gate_trigger();
+
+-- The subscription RPCs write this ledger type; allow it in the existing ledger constraint.
+ALTER TABLE public.coin_transactions
+  DROP CONSTRAINT IF EXISTS coin_transactions_transaction_type_check;
+ALTER TABLE public.coin_transactions
+  ADD CONSTRAINT coin_transactions_transaction_type_check
+  CHECK (transaction_type = ANY (ARRAY[
+    'application_fee'::text,
+    'direct_invite_fee'::text,
+    'match_fee'::text,
+    'review_reward'::text,
+    'admin_adjustment'::text,
+    'video_reward'::text,
+    'purchase_credit'::text,
+    'donation_credit'::text,
+    'lesson_match_fee'::text,
+    'performer_reward_fee'::text,
+    'facility_reward_fee'::text,
+    'event_participation_fee'::text,
+    'rental_match_fee'::text,
+    'band_transfer'::text,
+    'media_option_fee'::text
+  ]));
 
 ALTER TABLE public.media_option_subscriptions ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.media_assets ENABLE ROW LEVEL SECURITY;
