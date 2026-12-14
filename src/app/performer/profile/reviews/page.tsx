@@ -41,6 +41,14 @@ function renderStars(rating: number) {
 export default function PerformerReviewsPage() {
   const router = useRouter();
 
+  const getReturnPath = () => {
+    if (typeof window === "undefined") return "/performer/profile/edit";
+    const returnTo = new URLSearchParams(window.location.search).get("returnTo");
+    return returnTo === "mypage"
+      ? "/performer/mypage"
+      : `/performer/profile/edit${returnTo ? `?returnTo=${encodeURIComponent(returnTo)}` : ""}`;
+  };
+
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [reviewData, setReviewData] = useState<ReviewData | null>(null);
@@ -161,7 +169,7 @@ export default function PerformerReviewsPage() {
       <div className="max-w-md mx-auto px-4 py-6">
         <button
           type="button"
-          onClick={() => router.push("/performer/profile/edit")}
+          onClick={() => router.push(getReturnPath())}
           className="text-sm text-gray-500"
         >
           ← プロフィール編集へ戻る
@@ -184,7 +192,7 @@ export default function PerformerReviewsPage() {
             <p className="text-sm text-red-600">{error}</p>
             <button
               type="button"
-              onClick={() => router.push("/performer/profile/edit")}
+              onClick={() => router.push(getReturnPath())}
               className="mt-4 w-full rounded-xl bg-black text-white p-3 font-bold"
             >
               プロフィール編集へ戻る

@@ -90,7 +90,7 @@ async function getFacilityUser(request: NextRequest) {
 
   const { data: user, error } = await supabase
     .from("users")
-    .select("id, user_type, avatar_type, avatar_emoji")
+    .select("id, user_type, avatar_type, avatar_emoji, line_picture_url")
     .eq("line_user_id", verified.userId)
     .eq("account_status", "active")
     .single();
@@ -395,7 +395,7 @@ export async function PATCH(request: NextRequest) {
       );
     }
 
-    if (avatarType !== "line" && avatarType !== "emoji") {
+    if (avatarType !== "line" && avatarType !== "emoji" && avatarType !== "media") {
       return privateJson(
         { error: "プロフィールアイコンの設定が正しくありません" },
         { status: 400 }
@@ -424,6 +424,70 @@ export async function PATCH(request: NextRequest) {
       }
     }
 
+    const { data: existingFacility, error: facilityLookupError } = await supabase
+      .from("facilities")
+      .select("id")
+      .eq("user_id", auth.user.id)
+      .single();
+
+    if (facilityLookupError || !existingFacility) {
+      console.error("施設プロフィール取得エラー:", facilityLookupError);
+
+      return privateJson(
+        { error: "施設プロフィールが見つかりません" },
+        { status: 404 }
+      );
+    }
+
+    let pictureUrlToRestore: string | null = null;
+    if (avatarType !== "media") {
+      const { data: avatarUser, error: avatarUserError } = await supabase
+        .from("users")
+        .select("line_picture_url")
+        .eq("id", auth.user.id)
+        .maybeSingle();
+
+      if (avatarUserError) {
+        console.error("LINEプロフィール画像取得エラー:", avatarUserError);
+        return privateJson({ error: "プロフィールアイコンを確認できませんでした" }, { status: 500 });
+      }
+      pictureUrlToRestore = avatarUser?.line_picture_url ?? null;
+    } else {
+      const { data: avatarUser, error: avatarUserError } = await supabase
+        .from("users")
+        .select("picture_url")
+        .eq("id", auth.user.id)
+        .maybeSingle();
+
+      if (avatarUserError) {
+        console.error("プロフィール画像取得エラー:", avatarUserError);
+        return privateJson({ error: "プロフィールアイコンを確認できませんでした" }, { status: 500 });
+      }
+
+      const assetId = avatarUser?.picture_url?.match(/^\/api\/profile-avatar\/([0-9a-f-]{36})$/i)?.[1];
+      if (!assetId) {
+        return privateJson({ error: "先にアップロード画像をプロフィールアイコンに設定してください" }, { status: 400 });
+      }
+
+      const { data: selectedAsset, error: selectedAssetError } = await supabase
+        .from("media_assets")
+        .select("id")
+        .eq("id", assetId)
+        .eq("owner_user_id", auth.user.id)
+        .eq("scope_type", "facility_profile")
+        .eq("scope_id", existingFacility.id)
+        .eq("is_deleted", false)
+        .maybeSingle();
+
+      if (selectedAssetError) {
+        console.error("プロフィール画像確認エラー:", selectedAssetError);
+        return privateJson({ error: "プロフィール画像を確認できませんでした" }, { status: 500 });
+      }
+      if (!selectedAsset) {
+        return privateJson({ error: "選択中のプロフィール画像が見つかりません" }, { status: 400 });
+      }
+    }
+
     const { data: facility, error: facilityError } = await supabase
       .from("facilities")
       .update({
@@ -444,13 +508,14 @@ export async function PATCH(request: NextRequest) {
         { status: 500 }
       );
     }
-
+    const avatarUpdate = {
+      avatar_type: avatarType,
+      avatar_emoji: avatarType === "emoji" ? avatarEmoji : null,
+      ...(avatarType !== "media" ? { picture_url: pictureUrlToRestore } : {}),
+    };
     const { error: avatarError } = await supabase
       .from("users")
-      .update({
-        avatar_type: avatarType,
-        avatar_emoji: avatarType === "emoji" ? avatarEmoji : null,
-      })
+      .update(avatarUpdate)
       .eq("id", auth.user.id);
 
     if (avatarError) {

@@ -7,7 +7,7 @@ import liff from "@line/liff";
 type User = {
   display_name: string | null;
   picture_url: string | null;
-  avatar_type: "line" | "emoji" | null;
+  avatar_type: "line" | "emoji" | "media" | null;
   avatar_emoji: string | null;
 };
 

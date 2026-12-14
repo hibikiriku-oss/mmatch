@@ -238,6 +238,10 @@ export async function POST(request: NextRequest) {
           typeof pictureUrl === "string"
             ? pictureUrl
             : null,
+        line_picture_url:
+          typeof pictureUrl === "string"
+            ? pictureUrl
+            : null,
         user_type: userType,
         account_status: "pending_approval",
         coin_balance: 0,

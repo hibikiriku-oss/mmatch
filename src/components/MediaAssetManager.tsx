@@ -5,7 +5,7 @@ import liff from "@line/liff";
 import { compressMediaImage } from "@/lib/media-image";
 
 type MediaScope = "performer_profile" | "facility_profile" | "performance_request" | "lesson_offer";
-type MediaItem = { id: string; slotIndex: number; url: string; width: number; height: number };
+type MediaItem = { id: string; slotIndex: number; url: string; width: number; height: number; isAvatar?: boolean };
 
 export default function MediaAssetManager({
   scopeType, scopeId, title = "紹介画像",
@@ -67,6 +67,7 @@ export default function MediaAssetManager({
 
   const remove = async (assetId: string) => {
     if (!window.confirm("この画像を削除しますか？")) return;
+    const wasAvatar = items.some((item) => item.id === assetId && item.isAvatar);
     setBusy(true); setError("");
     try {
       const response = await fetch("/api/media-assets", {
@@ -76,7 +77,24 @@ export default function MediaAssetManager({
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "画像を削除できませんでした");
       await load();
+      if (wasAvatar) window.dispatchEvent(new CustomEvent("profile-avatar-updated", { detail: { avatarType: "line" } }));
     } catch (e) { setError(e instanceof Error ? e.message : "画像を削除できませんでした"); }
+    finally { setBusy(false); }
+  };
+
+  const setAvatar = async (action: "set-avatar" | "use-line-avatar", assetId?: string) => {
+    setBusy(true); setError("");
+    try {
+      const response = await fetch("/api/media-assets", {
+        method: "PATCH",
+        headers: { Authorization: `Bearer ${token()}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ action, ...(assetId ? { assetId } : {}) }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "プロフィールアイコンを変更できませんでした");
+      await load();
+      window.dispatchEvent(new CustomEvent("profile-avatar-updated", { detail: { avatarType: data.avatarType } }));
+    } catch (e) { setError(e instanceof Error ? e.message : "プロフィールアイコンを変更できませんでした"); }
     finally { setBusy(false); }
   };
 
@@ -117,6 +135,7 @@ export default function MediaAssetManager({
         <h3 className="font-bold text-gray-900">{title}</h3>
         <p className="mt-1 text-xs leading-5 text-gray-500">画像は自動でWebP形式に圧縮し、長辺1600px以内・1MB以内で保存します。</p>
       </div>
+      {isProfile && <button type="button" disabled={busy} onClick={() => setAvatar("use-line-avatar")} className="w-full rounded-lg border border-gray-300 py-2 text-xs font-bold text-gray-700 disabled:opacity-50">LINEプロフィール画像に戻す</button>}
       <div className="grid grid-cols-2 gap-3">
         {slots.map((slot) => {
           const item = items.find((entry) => entry.slotIndex === slot);
@@ -125,7 +144,10 @@ export default function MediaAssetManager({
               {item ? <img src={item.url} alt={`${title} ${slot + 1}`} className="h-full w-full object-cover" /> :
                 <div className="flex h-full items-center justify-center text-xs text-gray-400">{slot === 0 ? "無料画像" : `追加画像 ${slot + 1}`}</div>}
             </div>
-            {item ? <button type="button" disabled={busy} onClick={() => remove(item.id)} className="w-full rounded-lg border border-red-200 py-2 text-xs font-bold text-red-600 disabled:opacity-50">削除</button> :
+            {item ? <div className="space-y-2">
+              {isProfile && <button type="button" disabled={busy || item.isAvatar} onClick={() => setAvatar("set-avatar", item.id)} className={`w-full rounded-lg border py-2 text-xs font-bold disabled:opacity-50 ${item.isAvatar ? "border-green-300 bg-green-50 text-green-700" : "border-gray-300 text-gray-700"}`}>{item.isAvatar ? "現在のプロフィールアイコン" : "この画像をアイコンに設定"}</button>}
+              <button type="button" disabled={busy} onClick={() => remove(item.id)} className="w-full rounded-lg border border-red-200 py-2 text-xs font-bold text-red-600 disabled:opacity-50">削除</button>
+            </div> :
               <button type="button" disabled={busy} onClick={() => { if (fileRef.current) { fileRef.current.dataset.slot = String(slot); fileRef.current.click(); } }} className="w-full rounded-lg border border-gray-300 py-2 text-xs font-bold text-gray-700 disabled:opacity-50">画像を追加</button>}
           </div>;
         })}

@@ -53,6 +53,8 @@ type LessonApplicant = {
   areas: string[];
   statusLevel: string | null;
   pictureUrl: string | null;
+  avatarType: string | null;
+  avatarEmoji: string | null;
 };
 
 type LessonApplication = {
@@ -713,7 +715,11 @@ export default function LessonDetailPage() {
                     >
                       <div className="flex items-start justify-between gap-3">
                         <div className="flex min-w-0 items-center gap-3">
-                          {applicant?.pictureUrl ? (
+                          {applicant?.avatarType === "emoji" && applicant.avatarEmoji ? (
+                            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-gray-100 text-2xl">
+                              {applicant.avatarEmoji}
+                            </div>
+                          ) : applicant?.avatarType !== "emoji" && applicant?.pictureUrl ? (
                             // eslint-disable-next-line @next/next/no-img-element
                             <img
                               src={applicant.pictureUrl}

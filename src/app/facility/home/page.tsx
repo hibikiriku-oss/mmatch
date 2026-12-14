@@ -10,7 +10,7 @@ import { getHomeSession, setHomeSession, updateHomeCoinBalance } from "@/lib/hom
 type UserProfile = {
   display_name: string | null;
   picture_url: string | null;
-  avatar_type: "line" | "emoji";
+  avatar_type: "line" | "emoji" | "media";
   avatar_emoji: string | null;
   user_type: "performer" | "facility";
   account_status: "active" | "pending_approval";
@@ -284,7 +284,7 @@ export default function FacilityHomePage() {
 
             <div className="flex flex-col items-center gap-2 shrink-0">
               <div className="w-14 h-14 rounded-full bg-white border border-gray-200 shadow-sm flex items-center justify-center overflow-hidden">
-                {profile.avatar_type === "line" &&
+                {profile.avatar_type !== "emoji" &&
                 profile.picture_url ? (
                   <img
                     src={profile.picture_url}

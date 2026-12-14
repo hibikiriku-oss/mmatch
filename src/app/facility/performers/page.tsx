@@ -10,7 +10,7 @@ type User = {
   id: string;
   display_name: string | null;
   picture_url: string | null;
-  avatar_type: "line" | "emoji" | null;
+  avatar_type: "line" | "emoji" | "media" | null;
   avatar_emoji: string | null;
 };
 
@@ -699,7 +699,7 @@ export default function FacilityPerformersPage() {
                       <div className="w-14 h-14 rounded-2xl bg-gray-100 flex items-center justify-center text-3xl shrink-0">
                         {user.avatar_emoji}
                       </div>
-                    ) : user?.avatar_type === "line" && user.picture_url ? (
+                    ) : user && user.avatar_type !== "emoji" && user.picture_url ? (
                       <img
                         src={user.picture_url}
                         alt=""
@@ -851,7 +851,7 @@ export default function FacilityPerformersPage() {
                     <div className="w-16 h-16 rounded-2xl bg-gray-100 flex items-center justify-center text-3xl">
                       {getUser(selectedPerformer)?.avatar_emoji}
                     </div>
-                  ) : getUser(selectedPerformer)?.avatar_type === "line" &&
+                  ) : getUser(selectedPerformer)?.avatar_type !== "emoji" &&
                     getUser(selectedPerformer)?.picture_url ? (
                     <img
                       src={getUser(selectedPerformer)?.picture_url || ""}

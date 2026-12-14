@@ -152,6 +152,52 @@ export async function POST(request: NextRequest) {
   }
 }
 
+export async function PATCH(request: NextRequest) {
+  try {
+    const db = serviceClient();
+    const user = await authenticate(request, db);
+    if (!user) return NextResponse.json({ error: "ログイン状態を確認できません" }, { status: 401 });
+    const body = await request.json().catch(() => ({}));
+    const action = body?.action;
+    if (action === "set-avatar") {
+      const assetId = body?.assetId;
+      if (typeof assetId !== "string" || !UUID.test(assetId)) return NextResponse.json({ error: "画像指定が正しくありません" }, { status: 400 });
+      const { data: asset } = await db.from("media_assets")
+        .select("id,scope_type,scope_id,slot_index").eq("id", assetId)
+        .eq("owner_user_id", user.id).eq("is_deleted", false).maybeSingle();
+      if (!asset || !["performer_profile", "facility_profile"].includes(asset.scope_type) || asset.slot_index > 0) {
+        return NextResponse.json({ error: "プロフィール画像が見つかりません" }, { status: 404 });
+      }
+      const expectedRole = asset.scope_type === "performer_profile" ? "performer" : "facility";
+      if (user.user_type !== expectedRole || !await ownsScope(db, user.id, asset.scope_type as Scope, asset.scope_id)) {
+        return NextResponse.json({ error: "この画像をアイコンに設定する権限がありません" }, { status: 403 });
+      }
+      const { error } = await db.from("users").update({
+        picture_url: `/api/profile-avatar/${asset.id}`,
+        avatar_type: "media",
+        avatar_emoji: null,
+      }).eq("id", user.id).eq("account_status", "active");
+      if (error) return NextResponse.json({ error: "プロフィールアイコンを設定できませんでした" }, { status: 500 });
+      return NextResponse.json({ success: true, avatarType: "media" }, { headers: { "Cache-Control": "no-store" } });
+    }
+    if (action === "use-line-avatar") {
+      const { data: current } = await db.from("users").select("line_picture_url")
+        .eq("id", user.id).eq("account_status", "active").maybeSingle();
+      const { error } = await db.from("users").update({
+        picture_url: current?.line_picture_url ?? null,
+        avatar_type: "line",
+        avatar_emoji: null,
+      }).eq("id", user.id).eq("account_status", "active");
+      if (error) return NextResponse.json({ error: "LINE画像に戻せませんでした" }, { status: 500 });
+      return NextResponse.json({ success: true, avatarType: "line" }, { headers: { "Cache-Control": "no-store" } });
+    }
+    return NextResponse.json({ error: "操作指定が正しくありません" }, { status: 400 });
+  } catch (error) {
+    console.error("Media avatar API failed:", error instanceof Error ? error.name : "UNKNOWN");
+    return NextResponse.json({ error: "サーバーエラーが発生しました" }, { status: 500 });
+  }
+}
+
 export async function DELETE(request: NextRequest) {
   try {
     const db = serviceClient();
@@ -161,6 +207,17 @@ export async function DELETE(request: NextRequest) {
     if (typeof assetId !== "string" || !UUID.test(assetId)) return NextResponse.json({ error: "画像指定が正しくありません" }, { status: 400 });
     const { data: asset } = await db.from("media_assets").select("id,storage_path,owner_user_id").eq("id", assetId).eq("owner_user_id", user.id).eq("is_deleted", false).maybeSingle();
     if (!asset) return NextResponse.json({ error: "画像が見つかりません" }, { status: 404 });
+    const selectedUrl = `/api/profile-avatar/${asset.id}`;
+    const { data: owner } = await db.from("users").select("picture_url,line_picture_url")
+      .eq("id", user.id).eq("account_status", "active").maybeSingle();
+    if (owner?.picture_url === selectedUrl) {
+      const { error: avatarError } = await db.from("users").update({
+        picture_url: owner.line_picture_url ?? null,
+        avatar_type: "line",
+        avatar_emoji: null,
+      }).eq("id", user.id).eq("account_status", "active");
+      if (avatarError) return NextResponse.json({ error: "アイコンをLINE画像に戻せませんでした" }, { status: 500 });
+    }
     const { error } = await db.from("media_assets").update({ is_deleted: true, updated_at: new Date().toISOString() })
       .eq("id", asset.id).eq("owner_user_id", user.id).eq("storage_path", asset.storage_path);
     if (error) return NextResponse.json({ error: "画像情報を更新できませんでした" }, { status: 500 });
@@ -203,6 +260,8 @@ export async function GET(request: NextRequest) {
       .eq("owner_user_id", user.id).eq("scope_type", scope).eq("scope_id", scopeId)
       .eq("is_deleted", false).order("slot_index", { ascending: true });
     if (error) return NextResponse.json({ error: "画像を取得できませんでした" }, { status: 500 });
+    const { data: avatarUser } = await db.from("users").select("picture_url")
+      .eq("id", user.id).eq("account_status", "active").maybeSingle();
     const visibleAssets = (assets ?? []).filter((asset) => asset.slot_index === 0 || (!isProfile && canViewExtra));
     const media = await Promise.all(visibleAssets.map(async (asset) => {
       const { data: signed, error: signedError } = await db.storage.from(BUCKET).createSignedUrl(asset.storage_path, 300);
@@ -210,6 +269,7 @@ export async function GET(request: NextRequest) {
       return {
         id: asset.id, slotIndex: asset.slot_index,
         url: signed.signedUrl,
+        isAvatar: avatarUser?.picture_url === `/api/profile-avatar/${asset.id}`,
         width: asset.width, height: asset.height, createdAt: asset.created_at,
       };
     }));

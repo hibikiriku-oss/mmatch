@@ -15,7 +15,7 @@ type FavoriteUser = {
   display_name: string | null;
   picture_url: string | null;
   user_type: string | null;
-  avatar_type: "line" | "emoji" | null;
+  avatar_type: "line" | "emoji" | "media" | null;
   avatar_emoji: string | null;
   facilities:
     | Facility
