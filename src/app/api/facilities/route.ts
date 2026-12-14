@@ -445,18 +445,15 @@ export async function PATCH(request: NextRequest) {
       );
     }
 
-    const avatarUpdate: Record<string, unknown> = {
-      avatar_type: avatarType,
-      avatar_emoji: avatarType === "emoji" ? avatarEmoji : null,
-    };
+    let pictureUrlToRestore: string | null = null;
     if (avatarType !== "media") {
       const { data: avatarUser } = await supabase.from("users")
         .select("line_picture_url").eq("id", auth.user.id).maybeSingle();
-      avatarUpdate.picture_url = avatarUser?.line_picture_url ?? null;
+      pictureUrlToRestore = avatarUser?.line_picture_url ?? null;
     } else {
       const { data: avatarUser } = await supabase.from("users")
         .select("picture_url").eq("id", auth.user.id).maybeSingle();
-      const assetId = avatarUser?.picture_url?.match(/^\/api\/profile-avatar\/([0-9a-f-]{36})$/i)?.[1];
+      const assetId = avatarUser?.picture_url?.match(/^\\/api\\/profile-avatar\\/([0-9a-f-]{36})$/i)?.[1];
       if (!assetId) {
         return privateJson({ error: "先にアップロード画像をプロフィールアイコンに設定してください" }, { status: 400 });
       }
@@ -468,6 +465,11 @@ export async function PATCH(request: NextRequest) {
         return privateJson({ error: "選択中のプロフィール画像が見つかりません" }, { status: 400 });
       }
     }
+    const avatarUpdate = {
+      avatar_type: avatarType,
+      avatar_emoji: avatarType === "emoji" ? avatarEmoji : null,
+      ...(avatarType !== "media" ? { picture_url: pictureUrlToRestore } : {}),
+    };
     const { error: avatarError } = await supabase
       .from("users")
       .update(avatarUpdate)
