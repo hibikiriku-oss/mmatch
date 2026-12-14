@@ -24,7 +24,7 @@ type MenuItem = {
 type UserProfile = {
   display_name: string | null;
   picture_url: string | null;
-  avatar_type: "line" | "emoji";
+  avatar_type: "line" | "emoji" | "media";
   avatar_emoji: string | null;
   user_type: "performer" | "facility";
   account_status: "active" | "pending_approval";
