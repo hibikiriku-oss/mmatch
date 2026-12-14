@@ -2,6 +2,7 @@
 
 
 import { instrumentOptions, genreOptions } from "@/lib/music-options";
+import MediaAssetManager from "@/components/MediaAssetManager";
 import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import liff from "@line/liff";
@@ -928,6 +929,8 @@ export default function FacilityRequestEditPage() {
             変更内容を確認してから保存してください。
           </p>
         </div>
+
+        <MediaAssetManager scopeType="performance_request" scopeId={requestId} title="募集画像" />
 
         <p className="text-center text-xs text-gray-400 pb-4">
           演奏者と施設をつなぐ、演奏マッチング

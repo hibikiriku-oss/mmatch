@@ -2,6 +2,8 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import PublicProfileVideo from "@/components/PublicProfileVideo";
+import PublicMediaGallery from "@/components/PublicMediaGallery";
 import { useParams, useRouter } from "next/navigation";
 import { LESSON_FEATURE_ENABLED } from "@/lib/feature-flags";
 import liff from "@line/liff";
@@ -545,6 +547,8 @@ export default function LessonDetailPage() {
                 {performer.bio}
               </p>
             )}
+            {performer?.id && <PublicProfileVideo profileType="performer" profileId={performer.id} />}
+            {performer?.id && <PublicMediaGallery scopeType="performer_profile" scopeId={performer.id} title="プロフィール画像" />}
           </div>
 
           <div>
@@ -596,6 +600,8 @@ export default function LessonDetailPage() {
           </div>
         </div>
       </section>
+
+      <PublicMediaGallery scopeType="lesson_offer" scopeId={offer.id} title="募集画像" />
 
       {offer.is_mine ? (
         <>

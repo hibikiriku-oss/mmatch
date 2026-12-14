@@ -2,6 +2,7 @@
 
 
 import { instrumentOptions, genreOptions } from "@/lib/music-options";
+import MediaAssetManager from "@/components/MediaAssetManager";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { LESSON_FEATURE_ENABLED } from "@/lib/feature-flags";
@@ -741,6 +742,7 @@ const response = await fetch(`/api/lesson-offers/${offerId}`, {
           キャンセル
         </button>
       </form>
+      <div className="mt-6"><MediaAssetManager scopeType="lesson_offer" scopeId={offerId} title="レッスン募集画像" /></div>
     </main>
   );
 }

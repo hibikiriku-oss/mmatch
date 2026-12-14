@@ -2,6 +2,8 @@
 "use client";
 
 import { requireLineIdToken } from "@/lib/require-line-id-token";
+import PublicMediaGallery from "@/components/PublicMediaGallery";
+import PublicProfileVideo from "@/components/PublicProfileVideo";
 import { useEffect, useRef, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import liff from "@line/liff";
@@ -1572,6 +1574,8 @@ export default function PerformerRequestDetailPage() {
         </p>
       </div>
 
+      {request && <PublicMediaGallery scopeType="performance_request" scopeId={request.id} title="募集画像" />}
+
       {showFacilityProfile && request.facilities && (
         <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 p-3 sm:items-center sm:p-6">
           <div className="w-full max-w-md overflow-hidden rounded-3xl bg-white shadow-xl">
@@ -1618,6 +1622,8 @@ export default function PerformerRequestDetailPage() {
                   </p>
                 </div>
               )}
+              <PublicMediaGallery scopeType="facility_profile" scopeId={request.facilities.id} title="施設プロフィール画像" />
+              <PublicProfileVideo profileType="facility" profileId={request.facilities.id} />
 
               <div className="mt-5">
                 <div className="flex items-end justify-between">
