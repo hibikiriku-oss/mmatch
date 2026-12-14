@@ -67,6 +67,7 @@ export default function MediaAssetManager({
 
   const remove = async (assetId: string) => {
     if (!window.confirm("この画像を削除しますか？")) return;
+    const wasAvatar = items.some((item) => item.id === assetId && item.isAvatar);
     setBusy(true); setError("");
     try {
       const response = await fetch("/api/media-assets", {
@@ -76,6 +77,7 @@ export default function MediaAssetManager({
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "画像を削除できませんでした");
       await load();
+      if (wasAvatar) window.dispatchEvent(new CustomEvent("profile-avatar-updated", { detail: { avatarType: "line" } }));
     } catch (e) { setError(e instanceof Error ? e.message : "画像を削除できませんでした"); }
     finally { setBusy(false); }
   };
