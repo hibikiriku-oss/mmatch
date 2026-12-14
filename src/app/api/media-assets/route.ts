@@ -163,7 +163,7 @@ export async function PATCH(request: NextRequest) {
       const assetId = body?.assetId;
       if (typeof assetId !== "string" || !UUID.test(assetId)) return NextResponse.json({ error: "画像指定が正しくありません" }, { status: 400 });
       const { data: asset } = await db.from("media_assets")
-        .select("id,scope_type,scope_id").eq("id", assetId)
+        .select("id,scope_type,scope_id,slot_index").eq("id", assetId)
         .eq("owner_user_id", user.id).eq("is_deleted", false).maybeSingle();
       if (!asset || !["performer_profile", "facility_profile"].includes(asset.scope_type) || asset.slot_index > 0) {
         return NextResponse.json({ error: "プロフィール画像が見つかりません" }, { status: 404 });
