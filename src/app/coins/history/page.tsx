@@ -27,6 +27,7 @@ const transactionLabels: Record<string, string> = {
   facility_reward_fee: "直接依頼報酬の完了手数料",
   rental_match_fee: "レンタル料の完了手数料",
   event_participation_fee: "イベント参加費の完了手数料",
+  media_option_fee: "プロフィール動画・募集画像オプション利用料",
 };
 
 export default function CoinHistoryPage() {
