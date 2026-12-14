@@ -488,41 +488,34 @@ export async function PATCH(request: NextRequest) {
       }
     }
 
-    const { data: facility, error: facilityError } = await supabase
-      .from("facilities")
-      .update({
-        name,
-        facility_type: facilityType,
-        address,
-        description,
-      })
-      .eq("user_id", auth.user.id)
-      .select("id, user_id, name, facility_type, address, description")
-      .single();
+    const mediaAssetId =
+      avatarType === "media"
+        ? (await supabase
+            .from("users")
+            .select("picture_url")
+            .eq("id", auth.user.id)
+            .maybeSingle()).data?.picture_url?.match(/^\\/api\\/profile-avatar\\/([0-9a-f-]{36})$/i)?.[1] ?? null
+        : null;
 
-    if (facilityError || !facility) {
-      console.error("施設プロフィール更新エラー:", facilityError);
+    const { data: updateResult, error: updateError } = await supabase.rpc(
+      "update_facility_profile_with_avatar",
+      {
+        p_user_id: auth.user.id,
+        p_name: name,
+        p_facility_type: facilityType,
+        p_address: address,
+        p_description: description,
+        p_avatar_type: avatarType,
+        p_avatar_emoji: avatarType === "emoji" ? avatarEmoji : null,
+        p_picture_url: avatarType === "media" ? null : pictureUrlToRestore,
+        p_media_asset_id: mediaAssetId,
+      }
+    );
 
+    if (updateError || !updateResult?.success || !updateResult?.facility) {
+      console.error("施設プロフィール・アイコン一括更新エラー:", updateError ?? updateResult?.error);
       return privateJson(
-        { error: "施設プロフィールの更新に失敗しました" },
-        { status: 500 }
-      );
-    }
-    const avatarUpdate = {
-      avatar_type: avatarType,
-      avatar_emoji: avatarType === "emoji" ? avatarEmoji : null,
-      ...(avatarType !== "media" ? { picture_url: pictureUrlToRestore } : {}),
-    };
-    const { error: avatarError } = await supabase
-      .from("users")
-      .update(avatarUpdate)
-      .eq("id", auth.user.id);
-
-    if (avatarError) {
-      console.error("プロフィールアイコン更新エラー:", avatarError);
-
-      return privateJson(
-        { error: "プロフィールアイコンの更新に失敗しました" },
+        { error: "施設プロフィールまたはプロフィールアイコンの更新に失敗しました" },
         { status: 500 }
       );
     }
@@ -530,7 +523,7 @@ export async function PATCH(request: NextRequest) {
     return privateJson({
       success: true,
       facility: {
-        ...facility,
+        ...updateResult.facility,
         avatar_type: avatarType,
         avatar_emoji: avatarType === "emoji" ? avatarEmoji : null,
       },
