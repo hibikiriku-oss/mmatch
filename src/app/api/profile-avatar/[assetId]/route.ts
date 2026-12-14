@@ -20,13 +20,15 @@ export async function GET(_request: NextRequest, context: { params: Promise<{ as
     if (!UUID.test(assetId)) return new NextResponse(null, { status: 404 });
     const db = serviceClient();
     const { data: asset, error } = await db.from("media_assets")
-      .select("id,owner_user_id,scope_type,scope_id,storage_path,users!inner(account_status)")
+      .select("id,owner_user_id,scope_type,scope_id,storage_path,users!inner(account_status,picture_url)")
       .eq("id", assetId).eq("is_deleted", false)
       .in("scope_type", ["performer_profile", "facility_profile"])
       .maybeSingle();
     if (error || !asset) return new NextResponse(null, { status: 404 });
     const owner = Array.isArray(asset.users) ? asset.users[0] : asset.users;
-    if (owner?.account_status !== "active") return new NextResponse(null, { status: 404 });
+    if (owner?.account_status !== "active" || owner.picture_url !== `/api/profile-avatar/${assetId}`) {
+      return new NextResponse(null, { status: 404 });
+    }
 
     if (asset.scope_type === "performer_profile") {
       const { data } = await db.from("performers").select("id")
