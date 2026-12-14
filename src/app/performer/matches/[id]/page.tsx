@@ -10,7 +10,7 @@ type Facility = {
   facility_type: string | null;
   description: string | null;
   picture_url: string | null;
-  avatar_type: "line" | "emoji" | null;
+  avatar_type: "line" | "emoji" | "media" | null;
   avatar_emoji: string | null;
 };
 
@@ -1124,7 +1124,7 @@ export default function PerformerMatchDetailPage() {
     <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-gray-100 text-2xl">
       {facility.avatar_emoji}
     </div>
-  ) : facility.avatar_type === "line" && facility.picture_url ? (
+  ) : facility.avatar_type !== "emoji" && facility.picture_url ? (
     <img
       src={facility.picture_url}
       alt=""
