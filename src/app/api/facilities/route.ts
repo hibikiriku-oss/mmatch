@@ -462,7 +462,8 @@ export async function PATCH(request: NextRequest) {
       }
       const { data: selectedAsset } = await supabase.from("media_assets")
         .select("id").eq("id", assetId).eq("owner_user_id", auth.user.id)
-        .eq("scope_type", "facility_profile").eq("is_deleted", false).maybeSingle();
+        .eq("scope_type", "facility_profile").eq("scope_id", facility.id)
+        .eq("is_deleted", false).maybeSingle();
       if (!selectedAsset) {
         return privateJson({ error: "選択中のプロフィール画像が見つかりません" }, { status: 400 });
       }
