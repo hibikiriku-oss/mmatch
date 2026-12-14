@@ -80,10 +80,10 @@ CREATE INDEX media_assets_owner_idx ON public.media_assets(owner_user_id, scope_
 -- Keep media mutations serialized with the application's global writer gate.
 CREATE TRIGGER trg_global_mutation_gate
   BEFORE INSERT OR UPDATE OR DELETE ON public.media_option_subscriptions
-  FOR EACH ROW EXECUTE FUNCTION public.acquire_global_mutation_gate_trigger();
+  FOR EACH STATEMENT EXECUTE FUNCTION public.acquire_global_mutation_gate_trigger();
 CREATE TRIGGER trg_global_mutation_gate
   BEFORE INSERT OR UPDATE OR DELETE ON public.media_assets
-  FOR EACH ROW EXECUTE FUNCTION public.acquire_global_mutation_gate_trigger();
+  FOR EACH STATEMENT EXECUTE FUNCTION public.acquire_global_mutation_gate_trigger();
 
 -- The subscription RPCs write this ledger type; allow it in the existing ledger constraint.
 ALTER TABLE public.coin_transactions
