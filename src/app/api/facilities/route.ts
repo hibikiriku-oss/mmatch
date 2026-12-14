@@ -440,6 +440,7 @@ export async function PATCH(request: NextRequest) {
     }
 
     let pictureUrlToRestore: string | null = null;
+    let mediaAssetId: string | null = null;
     if (avatarType !== "media") {
       const { data: avatarUser, error: avatarUserError } = await supabase
         .from("users")
@@ -486,16 +487,8 @@ export async function PATCH(request: NextRequest) {
       if (!selectedAsset) {
         return privateJson({ error: "選択中のプロフィール画像が見つかりません" }, { status: 400 });
       }
+      mediaAssetId = assetId;
     }
-
-    const mediaAssetId =
-      avatarType === "media"
-        ? (await supabase
-            .from("users")
-            .select("picture_url")
-            .eq("id", auth.user.id)
-            .maybeSingle()).data?.picture_url?.match(/^\\/api\\/profile-avatar\\/([0-9a-f-]{36})$/i)?.[1] ?? null
-        : null;
 
     const { data: updateResult, error: updateError } = await supabase.rpc(
       "update_facility_profile_with_avatar",
