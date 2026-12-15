@@ -177,12 +177,18 @@ BEGIN
     || p_performer_id::text;
 
   -- 既存履歴がない場合のみ、新しい直接依頼を登録する。
-  INSERT INTO public.applications (
-    request_id, performer_id, message, status, source, band_id
-  ) VALUES (
-    p_request_id, p_performer_id, NULLIF(p_message, ''),
-    'pending', 'facility_invite', NULL
-  ) RETURNING id INTO v_application_id;
+  BEGIN
+    INSERT INTO public.applications (
+      request_id, performer_id, message, status, source, band_id
+    ) VALUES (
+      p_request_id, p_performer_id, NULLIF(p_message, ''),
+      'pending', 'facility_invite', NULL
+    ) RETURNING id INTO v_application_id;
+  EXCEPTION WHEN unique_violation THEN
+    RETURN QUERY SELECT false, NULL::uuid, NULL::integer,
+      'この演奏者にはすでに応募または依頼済みです'::text;
+    RETURN;
+  END;
 
   -- 依頼作成時には徴収しない。成立時の原子処理で徴収する。
   INSERT INTO public.application_attempts (
