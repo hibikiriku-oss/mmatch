@@ -97,10 +97,19 @@ async function expireCheckoutSession(
 
     return result.status === "expired";
   } catch (error) {
-    console.error(
-      "Stripe Checkout Session expiration failed:",
-      error instanceof Error ? error.message : "UnknownError",
-    );
+    if (error instanceof StripeRequestError) {
+      console.error("Stripe Checkout Session expiration failed:", {
+        status: error.status,
+        type: error.type ?? null,
+        code: error.code ?? null,
+        param: error.param ?? null,
+        requestId: error.requestId ?? null,
+      });
+    } else {
+      console.error("Stripe Checkout Session expiration failed:", {
+        errorName: error instanceof Error ? error.name : "UnknownError",
+      });
+    }
 
     return false;
   }
@@ -945,14 +954,10 @@ export async function POST(request: NextRequest) {
     if (attachError || !attached?.success) {
       // Sessionの保存に失敗しても、注文を安易にキャンセルしない。
       // Stripe側のSessionを照合できるまで注文を保護する。
-      console.error(
-        "Checkout Session attachment failed:",
-        attachError?.message || attached?.errorMessage || "UnknownError",
-        {
-          orderId: order.id,
-          sessionId: session.id,
-        },
-      );
+      console.error("Checkout Session attachment failed:", {
+        errorCode: attachError?.code ?? null,
+        errorName: attachError ? "SupabaseError" : "RPCError",
+      });
 
       return NextResponse.json(
         {
@@ -1000,7 +1005,6 @@ export async function POST(request: NextRequest) {
   } catch (error) {
     if (error instanceof StripeRequestError) {
       console.error("Stripe coin purchase error:", {
-        message: error.message,
         status: error.status,
         type: error.type ?? null,
         code: error.code ?? null,
@@ -1008,10 +1012,9 @@ export async function POST(request: NextRequest) {
         requestId: error.requestId ?? null,
       });
     } else {
-      console.error(
-        "Stripe coin purchase error:",
-        error instanceof Error ? error.message : "UnknownError",
-      );
+      console.error("Stripe coin purchase error:", {
+        errorName: error instanceof Error ? error.name : "UnknownError",
+      });
     }
 
     return NextResponse.json(
