@@ -9,6 +9,40 @@ export const dynamic = "force-dynamic";
 type StripeObject = Record<string, unknown>;
 type StripeEvent = { id: string; type: string; created: number; livemode?: boolean; api_version?: string | null; data?: { object?: StripeObject } };
 const noStore = { "Cache-Control": "no-store, no-cache, must-revalidate" };
+function safeStripeErrorMetadata(error: unknown): Record<string, string | number> {
+  const metadata =
+    typeof error === "object" && error !== null
+      ? (error as {
+          status?: unknown;
+          type?: unknown;
+          code?: unknown;
+          param?: unknown;
+          requestId?: unknown;
+        })
+      : null;
+  const safeText = (value: unknown): string | undefined =>
+    typeof value === "string"
+      ? value.replace(/[^A-Za-z0-9_.-]/g, "").slice(0, 100) || undefined
+      : undefined;
+  return {
+    name:
+      error instanceof Error
+        ? error.name.replace(/[^A-Za-z0-9_.-]/g, "").slice(0, 80) || "Error"
+        : "UnknownError",
+    ...(typeof metadata?.status === "number" ? { status: metadata.status } : {}),
+    ...(safeText(metadata?.type) ? { type: safeText(metadata?.type)! } : {}),
+    ...(safeText(metadata?.code) ? { code: safeText(metadata?.code)! } : {}),
+    ...(safeText(metadata?.param) ? { param: safeText(metadata?.param)! } : {}),
+    ...(safeText(metadata?.requestId) ? { requestId: safeText(metadata?.requestId)! } : {}),
+  };
+}
+
+function safeStripeErrorSummary(error: unknown): string {
+  return Object.entries(safeStripeErrorMetadata(error))
+    .map(([key, value]) => `${key}=${value}`)
+    .join(" ");
+}
+
 
 function verifySignature(rawBody: string, header: string, secret: string): boolean {
   const parts = header.split(",").map((part) => part.trim());
@@ -323,7 +357,7 @@ export async function POST(request: NextRequest) {
       p_event_type: event.type,
     });
     if (claimError) {
-      console.error("Stripe webhook claim error:", claimError.message);
+      console.error("Stripe webhook claim error:", safeStripeErrorMetadata(claimError));
       return NextResponse.json({ error: "Webhook event could not be claimed" }, { status: 500, headers: noStore });
     }
     if (!claim?.claimed) {
@@ -462,7 +496,7 @@ export async function POST(request: NextRequest) {
       });
       return NextResponse.json({ received: true }, { headers: noStore });
     } catch (error) {
-      const message = error instanceof Error ? error.message : "Unknown webhook processing error";
+      const message = safeStripeErrorSummary(error);
       let fallbackOrderId: string | null = null;
       if (event.type === "charge.refunded" || event.type.startsWith("refund.") || event.type.startsWith("charge.dispute.")
         || ((event.type === "checkout.session.completed" || event.type === "checkout.session.async_payment_succeeded")
@@ -470,7 +504,7 @@ export async function POST(request: NextRequest) {
         try {
           fallbackOrderId = await activateWebhookReconciliationHold(db, event, event.data?.object ?? {}, message);
         } catch (holdError) {
-          console.error("Stripe financial hold fallback failed:", holdError instanceof Error ? holdError.message : "UnknownError");
+          console.error("Stripe financial hold fallback failed:", safeStripeErrorMetadata(holdError));
         }
       }
       try {
@@ -478,13 +512,13 @@ export async function POST(request: NextRequest) {
           processing_status: "failed", error_message: message.slice(0, 500),
         });
       } catch (stateError) {
-        console.error("Stripe webhook failure state could not be saved:", stateError instanceof Error ? stateError.message : "UnknownError");
+        console.error("Stripe webhook failure state could not be saved:", safeStripeErrorMetadata(stateError));
       }
-      console.error("Stripe webhook processing failed:", message);
+      console.error("Stripe webhook processing failed:", safeStripeErrorMetadata(error));
       return NextResponse.json({ error: "Webhook processing failed" }, { status: 500, headers: noStore });
     }
   } catch (error) {
-    console.error("Stripe webhook infrastructure error:", error instanceof Error ? error.message : "UnknownError");
+    console.error("Stripe webhook infrastructure error:", safeStripeErrorMetadata(error));
     return NextResponse.json({ error: "Webhook infrastructure failure" }, { status: 500, headers: noStore });
   }
 }
