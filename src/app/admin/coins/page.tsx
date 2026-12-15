@@ -1157,6 +1157,8 @@ type CoinRateDraft = {
   lesson_match_fee_percent: string;
   coin_purchase_yen_per_coin: string;
   profile_video_monthly_fee_coins: string;
+  performer_initial_coins: string;
+  facility_initial_coins: string;
 };
 
 type CoinRateKey = keyof CoinRateDraft;
@@ -1267,11 +1269,19 @@ const COIN_RATE_FIELDS: CoinRateField[] = [
     key: "profile_video_monthly_fee_coins",
     label: "プロフィール動画オプション月額料金",
     description: "プロフィール動画の掲載開始時と毎月の継続更新時に適用",
-    unit: "コイン / 月",
-    min: 1,
-    max: 1000000,
-    step: 1,
-    integer: true,
+    unit: "コイン / 月", min: 1, max: 1000000, step: 1, integer: true,
+  },
+  {
+    key: "performer_initial_coins",
+    label: "演奏者の初回登録付与コイン",
+    description: "LINEアカウントで初めて登録した演奏者に付与。再登録時は0コイン。",
+    unit: "コイン", min: 0, max: 1000000, step: 1, integer: true,
+  },
+  {
+    key: "facility_initial_coins",
+    label: "施設の初回登録付与コイン",
+    description: "LINEアカウントで初めて登録した施設に付与。再登録時は0コイン。",
+    unit: "コイン", min: 0, max: 1000000, step: 1, integer: true,
   },
 ];
 
@@ -1286,6 +1296,8 @@ const DEFAULT_COIN_RATE_DRAFT: CoinRateDraft = {
   lesson_match_fee_percent: "10",
   coin_purchase_yen_per_coin: "10",
   profile_video_monthly_fee_coins: "50",
+  performer_initial_coins: "100",
+  facility_initial_coins: "300",
 };
 
 type CoinRateRecord = CoinRateDraft & {
@@ -1362,6 +1374,8 @@ function CoinRateSettingsPanel({ token: _token }: { token: string }) {
         profile_video_monthly_fee_coins: String(
           saved.profile_video_monthly_fee_coins ?? 50
         ),
+        performer_initial_coins: String(saved.performer_initial_coins ?? 100),
+        facility_initial_coins: String(saved.facility_initial_coins ?? 300),
       });
 
       setUpdatedAt(saved.updated_at || "");
@@ -1437,6 +1451,8 @@ function CoinRateSettingsPanel({ token: _token }: { token: string }) {
         `有料レッスン：${numericRates.paid_lesson_fee_percent}%\n` +
         `コイン購入レート：1コイン ${numericRates.coin_purchase_yen_per_coin}円\n` +
         `プロフィール動画：${numericRates.profile_video_monthly_fee_coins} コイン / 月\n\n` +
+        `演奏者の初回登録：${numericRates.performer_initial_coins} コイン\n` +
+        `施設の初回登録：${numericRates.facility_initial_coins} コイン\n\n` +
         "この内容で保存しますか？"
     );
 
