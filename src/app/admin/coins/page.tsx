@@ -1515,6 +1515,8 @@ function CoinRateSettingsPanel({ token: _token }: { token: string }) {
         profile_video_monthly_fee_coins: String(
           saved.profile_video_monthly_fee_coins ?? 50
         ),
+        performer_initial_coins: String(saved.performer_initial_coins ?? 100),
+        facility_initial_coins: String(saved.facility_initial_coins ?? 300),
       });
 
       setUpdatedAt(saved.updated_at || "");
