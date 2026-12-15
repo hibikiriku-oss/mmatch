@@ -582,7 +582,7 @@ if (!response.ok || !data.performer) {
     return (
       <main className="min-h-screen bg-gray-50 p-6">
         <button onClick={() => router.push(getReturnPath())}>
-          ← ホームへ戻る
+          ← マイページへ戻る
         </button>
         <p className="mt-6 text-red-600">{error}</p>
       </main>
@@ -609,7 +609,7 @@ if (!response.ok || !data.performer) {
           className="text-sm text-gray-500"
           disabled={withdrawing}
         >
-          ← ホームへ戻る
+          ← マイページへ戻る
         </button>
 
         <header className="mt-6 mb-6">
