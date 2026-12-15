@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { logSafeServerError } from "@/lib/safe-server-log";
 import { createClient } from "@supabase/supabase-js";
 import { verifyLineIdToken } from "@/lib/line-auth";
+import { getAdminActiveRoleContextForIdentity } from "@/lib/admin-role-context";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -50,14 +51,23 @@ function webpDimensions(bytes: Uint8Array): { width: number; height: number } | 
 }
 
 async function authenticate(request: NextRequest, db: ReturnType<typeof serviceClient>) {
-  const token = request.headers.get("authorization")?.match(/^Bearer\s+(.+)$/i)?.[1]?.trim();
+  const token = request.headers.get("authorization")?.match(/^Bearer\\s+(.+)$/i)?.[1]?.trim();
   if (!token) return null;
   const identity = await verifyLineIdToken(token);
   if (!identity?.userId) return null;
-  const { data } = await db.from("users").select("id,user_type").eq("line_user_id", identity.userId).eq("account_status", "active").maybeSingle();
-  return data ?? null;
-}
+  const { data, error } = await db.from("users").select("id,user_type").eq("line_user_id", identity.userId).eq("account_status", "active").maybeSingle();
+  if (error || !data) return null;
 
+  // Admin business-role switching is represented by a signed, server-validated role cookie.
+  // Use that effective role for media scope checks instead of the admin account's stored user_type.
+  if (identity.userId === process.env.ADMIN_LINE_USER_ID?.trim()) {
+    const roleContext = await getAdminActiveRoleContextForIdentity(request, identity.userId, true);
+    if (!roleContext.ok || roleContext.userId !== data.id) return null;
+    return { ...data, user_type: roleContext.role };
+  }
+
+  return data;
+}
 async function ownsScope(db: ReturnType<typeof serviceClient>, userId: string, scope: Scope, scopeId: string) {
   if (scope === "performer_profile") {
     const { data } = await db.from("performers").select("id").eq("id", scopeId).eq("user_id", userId).maybeSingle();
