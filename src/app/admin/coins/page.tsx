@@ -1362,9 +1362,6 @@ function CoinRateSettingsPanel({ token: _token }: { token: string }) {
         profile_video_monthly_fee_coins: String(
           saved.profile_video_monthly_fee_coins ?? 50
         ),
-        profile_video_monthly_fee_coins: String(
-          saved.profile_video_monthly_fee_coins ?? 50
-        ),
       });
 
       setUpdatedAt(saved.updated_at || "");
