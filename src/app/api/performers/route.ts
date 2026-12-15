@@ -1,5 +1,6 @@
 
 import { NextRequest, NextResponse } from "next/server";
+import { logSafeServerError } from "@/lib/safe-server-log";
 import { createLazySupabaseClient } from "@/lib/supabase-server";
 import { verifyLineBearerToken } from "@/lib/line-auth";
 import { getAdminActiveRoleContextForIdentity } from "@/lib/admin-role-context";
@@ -105,7 +106,7 @@ export async function GET(request: NextRequest) {
         });
 
     if (performersError) {
-      console.error("演奏者一覧取得エラー:", performersError);
+      logSafeServerError("演奏者一覧取得エラー:", performersError);
 
       return NextResponse.json(
         { error: "演奏者一覧の取得に失敗しました" },
@@ -133,7 +134,7 @@ export async function GET(request: NextRequest) {
           .not("completed_at", "is", null);
 
       if (matchesError) {
-        console.error("完了済みマッチング取得エラー:", matchesError);
+        logSafeServerError("完了済みマッチング取得エラー:", matchesError);
 
         return NextResponse.json(
           { error: "評価情報の取得に失敗しました" },
@@ -160,7 +161,7 @@ export async function GET(request: NextRequest) {
           .in("match_id", completedMatchIds);
 
       if (reviewError) {
-        console.error("評価取得エラー:", reviewError);
+        logSafeServerError("評価取得エラー:", reviewError);
 
         return NextResponse.json(
           { error: "評価情報の取得に失敗しました" },
@@ -218,7 +219,7 @@ export async function GET(request: NextRequest) {
       }
     );
   } catch (error) {
-    console.error("演奏者一覧取得エラー:", error);
+    logSafeServerError("演奏者一覧取得エラー:", error);
 
     return NextResponse.json(
       { error: "サーバーエラーが発生しました" },
@@ -352,7 +353,7 @@ export async function POST(request: NextRequest) {
       .single();
 
     if (userError || !user) {
-      console.error("ユーザー取得エラー:", userError);
+      logSafeServerError("ユーザー取得エラー:", userError);
 
       return privateJson(
         { error: "ユーザー情報が見つかりません" },
@@ -382,7 +383,7 @@ export async function POST(request: NextRequest) {
       .eq("id", user.id);
 
     if (avatarError) {
-      console.error("アイコン設定保存エラー:", avatarError);
+      logSafeServerError("アイコン設定保存エラー:", avatarError);
 
       return privateJson(
         { error: "プロフィールアイコンの保存に失敗しました" },
@@ -411,7 +412,7 @@ export async function POST(request: NextRequest) {
       .single();
 
     if (error) {
-      console.error("performer登録エラー:", error);
+      logSafeServerError("performer登録エラー:", error);
 
       return privateJson(
         { error: "演奏者プロフィールの登録に失敗しました" },
@@ -424,7 +425,7 @@ export async function POST(request: NextRequest) {
       performer: data,
     });
   } catch (error) {
-    console.error("演奏者登録エラー:", error);
+    logSafeServerError("演奏者登録エラー:", error);
 
     return privateJson(
       { error: "サーバーエラーが発生しました" },
