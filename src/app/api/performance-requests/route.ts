@@ -1,5 +1,6 @@
 
 import { NextRequest, NextResponse } from "next/server";
+import { logSafeServerError } from "@/lib/safe-server-log";
 import { createLazySupabaseClient } from "@/lib/supabase-server";
 import Holidays from "date-holidays";
 import { areaMatches } from "@/lib/area-matching";
@@ -459,7 +460,7 @@ export async function GET(request: NextRequest) {
       const { data, error } = await query;
 
       if (error) {
-        console.error("演奏依頼一覧取得エラー:", error);
+        logSafeServerError("演奏依頼一覧取得エラー:", error);
         return NextResponse.json(
           { error: "演奏依頼一覧の取得に失敗しました" },
           { status: 500, headers: { "Cache-Control": "no-store" } }
@@ -630,7 +631,7 @@ export async function GET(request: NextRequest) {
       { headers: { "Cache-Control": "no-store, no-cache, must-revalidate" } }
     );
   } catch (error) {
-    console.error("演奏依頼一覧APIエラー:", error);
+    logSafeServerError("演奏依頼一覧APIエラー:", error);
 
     return NextResponse.json(
       { error: "サーバーエラーが発生しました" },
@@ -951,7 +952,7 @@ export async function POST(request: NextRequest) {
         .maybeSingle();
 
       if (userError) {
-        console.error("ユーザー取得エラー:", userError);
+        logSafeServerError("ユーザー取得エラー:", userError);
         return NextResponse.json(
           { error: "ユーザー情報の取得に失敗しました" },
           { status: 500 }
@@ -977,7 +978,7 @@ export async function POST(request: NextRequest) {
       .maybeSingle();
 
     if (userError) {
-      console.error("ユーザー取得エラー:", userError);
+      logSafeServerError("ユーザー取得エラー:", userError);
       return NextResponse.json(
         { error: "ユーザー情報の取得に失敗しました" },
         { status: 500 }
@@ -1001,7 +1002,7 @@ export async function POST(request: NextRequest) {
       .maybeSingle();
 
     if (facilityError) {
-      console.error("施設取得エラー:", facilityError);
+      logSafeServerError("施設取得エラー:", facilityError);
       return NextResponse.json(
         { error: "施設情報の取得に失敗しました" },
         { status: 500 }
@@ -1089,7 +1090,7 @@ export async function POST(request: NextRequest) {
       .single();
 
     if (error) {
-      console.error("演奏依頼登録エラー:", error);
+      logSafeServerError("演奏依頼登録エラー:", error);
       return NextResponse.json(
         { error: "演奏依頼の登録に失敗しました" },
         { status: 500, headers: { "Cache-Control": "no-store" } }
@@ -1133,7 +1134,7 @@ export async function POST(request: NextRequest) {
       request: data,
     });
   } catch (error) {
-    console.error("演奏依頼APIエラー:", error);
+    logSafeServerError("演奏依頼APIエラー:", error);
     return NextResponse.json(
       { error: "サーバーエラーが発生しました" },
       { status: 500 }
