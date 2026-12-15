@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { logSafeServerError } from "@/lib/safe-server-log";
 import { createLazySupabaseClient } from "@/lib/supabase-server";
 import { verifyLineIdToken } from "@/lib/line-auth";
 import { getProxyOperationContextOrThrow, logProxyOperation } from "@/lib/proxy-operation";
@@ -113,7 +114,7 @@ export async function GET(
       .maybeSingle();
 
     if (error) {
-      console.error("Performer lookup failed:", error);
+      logSafeServerError("Performer lookup failed:", error);
       return NextResponse.json(
         { error: "演奏者情報の取得に失敗しました" },
         { status: 500, headers: noStoreHeaders }
@@ -136,7 +137,7 @@ export async function GET(
         .not("completed_at", "is", null);
 
     if (matchesError) {
-      console.error("Completed matches lookup failed:", matchesError);
+      logSafeServerError("Completed matches lookup failed:", matchesError);
       return NextResponse.json(
         { error: "レビュー情報の取得に失敗しました" },
         { status: 500, headers: noStoreHeaders }
@@ -163,7 +164,7 @@ export async function GET(
           .order("created_at", { ascending: false });
 
       if (reviewsError) {
-        console.error("Reviews lookup failed:", reviewsError);
+        logSafeServerError("Reviews lookup failed:", reviewsError);
         return NextResponse.json(
           { error: "レビュー情報の取得に失敗しました" },
           { status: 500, headers: noStoreHeaders }
@@ -204,7 +205,7 @@ export async function GET(
       { headers: noStoreHeaders }
     );
   } catch (error) {
-    console.error("Performer API error:", error);
+    logSafeServerError("Performer API error:", error);
     return NextResponse.json(
       { error: "演奏者情報の取得中にエラーが発生しました" },
       { status: 500, headers: noStoreHeaders }
