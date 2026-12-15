@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { logSafeServerError } from "@/lib/safe-server-log";
 import { createClient } from "@supabase/supabase-js";
 import { verifyLineBearerToken } from "@/lib/line-auth";
 import { getAdminActiveRoleContextForIdentity } from "@/lib/admin-role-context";
@@ -63,7 +64,7 @@ async function getAuthenticatedPerformer(request: NextRequest) {
     .maybeSingle();
 
   if (userError) {
-    console.error("招待APIのユーザー取得エラー:", userError);
+    logSafeServerError("招待APIのユーザー取得エラー:", userError);
 
     return {
       error: NextResponse.json(
@@ -107,7 +108,7 @@ async function getAuthenticatedPerformer(request: NextRequest) {
     .maybeSingle();
 
   if (performerError) {
-    console.error("招待APIの演奏者取得エラー:", performerError);
+    logSafeServerError("招待APIの演奏者取得エラー:", performerError);
 
     return {
       error: NextResponse.json(
@@ -217,7 +218,7 @@ export async function GET(request: NextRequest) {
         .limit(100);
 
     if (receivedError) {
-      console.error("受信招待一覧取得エラー:", receivedError);
+      logSafeServerError("受信招待一覧取得エラー:", receivedError);
 
       return NextResponse.json(
         { error: "受信した招待を取得できませんでした" },
@@ -233,7 +234,7 @@ export async function GET(request: NextRequest) {
       .limit(100);
 
     if (sentError) {
-      console.error("送信招待一覧取得エラー:", sentError);
+      logSafeServerError("送信招待一覧取得エラー:", sentError);
 
       return NextResponse.json(
         { error: "送信した招待を取得できませんでした" },
@@ -272,7 +273,7 @@ export async function GET(request: NextRequest) {
         .in("id", bandIds);
 
       if (bandsError) {
-        console.error("招待履歴のバンド取得エラー:", bandsError);
+        logSafeServerError("招待履歴のバンド取得エラー:", bandsError);
 
         return NextResponse.json(
           { error: "バンド情報を取得できませんでした" },
@@ -296,10 +297,7 @@ export async function GET(request: NextRequest) {
           .in("id", performerIds);
 
       if (performersError) {
-        console.error(
-          "招待履歴の演奏者取得エラー:",
-          performersError
-        );
+        logSafeServerError("招待履歴の演奏者取得エラー:", performersError);
 
         return NextResponse.json(
           { error: "演奏者情報を取得できませんでした" },
@@ -362,7 +360,7 @@ export async function GET(request: NextRequest) {
       }
     );
   } catch (error) {
-    console.error("招待一覧APIエラー:", error);
+    logSafeServerError("招待一覧APIエラー:", error);
 
     return NextResponse.json(
       { error: "サーバーエラーが発生しました" },
@@ -464,7 +462,7 @@ export async function POST(request: NextRequest) {
       .maybeSingle();
 
     if (bandError) {
-      console.error("招待対象バンドの取得エラー:", bandError);
+      logSafeServerError("招待対象バンドの取得エラー:", bandError);
 
       return NextResponse.json(
         { error: "バンド情報を確認できませんでした" },
@@ -489,7 +487,7 @@ export async function POST(request: NextRequest) {
       .maybeSingle();
 
     if (membershipError) {
-      console.error("バンド所属確認エラー:", membershipError);
+      logSafeServerError("バンド所属確認エラー:", membershipError);
 
       return NextResponse.json(
         { error: "バンドの所属情報を確認できませんでした" },
@@ -518,7 +516,7 @@ export async function POST(request: NextRequest) {
       .maybeSingle();
 
     if (inviteeError) {
-      console.error("招待先の取得エラー:", inviteeError);
+      logSafeServerError("招待先の取得エラー:", inviteeError);
 
       return NextResponse.json(
         { error: "招待相手を確認できませんでした" },
@@ -543,7 +541,7 @@ export async function POST(request: NextRequest) {
         .maybeSingle();
 
     if (existingMemberError) {
-      console.error("既存メンバー確認エラー:", existingMemberError);
+      logSafeServerError("既存メンバー確認エラー:", existingMemberError);
 
       return NextResponse.json(
         { error: "メンバー情報を確認できませんでした" },
@@ -568,7 +566,7 @@ export async function POST(request: NextRequest) {
         .maybeSingle();
 
     if (pendingError) {
-      console.error("既存招待確認エラー:", pendingError);
+      logSafeServerError("既存招待確認エラー:", pendingError);
 
       return NextResponse.json(
         { error: "既存の招待情報を確認できませんでした" },
@@ -628,7 +626,7 @@ export async function POST(request: NextRequest) {
           { status: 403 }
         );
       }
-      console.error("バンド招待登録エラー:", insertError?.message || errorCode);
+      logSafeServerError("バンド招待登録エラー:", insertError ?? { code: errorCode });
       return NextResponse.json(
         { error: "招待を送信できませんでした" },
         { status: 500 }
@@ -659,7 +657,7 @@ export async function POST(request: NextRequest) {
       { status: 201 }
     );
   } catch (error) {
-    console.error("バンド招待APIエラー:", error);
+    logSafeServerError("バンド招待APIエラー:", error);
 
     return NextResponse.json(
       { error: "サーバーエラーが発生しました" },
@@ -744,10 +742,7 @@ export async function PATCH(request: NextRequest) {
       .maybeSingle();
 
     if (invitationContextError) {
-      console.error(
-        "招待通知用データの取得エラー:",
-        invitationContextError
-      );
+      logSafeServerError("招待通知用データの取得エラー:", invitationContextError);
     }
 
     const { data, error } = await supabase.rpc(
@@ -760,7 +755,7 @@ export async function PATCH(request: NextRequest) {
     );
 
     if (error) {
-      console.error("招待回答処理エラー:", error);
+      logSafeServerError("招待回答処理エラー:", error);
 
       const message = error.message || "";
 
@@ -823,7 +818,7 @@ export async function PATCH(request: NextRequest) {
           },
     });
   } catch (error) {
-    console.error("招待回答APIエラー:", error);
+    logSafeServerError("招待回答APIエラー:", error);
 
     return NextResponse.json(
       { error: "サーバーエラーが発生しました" },

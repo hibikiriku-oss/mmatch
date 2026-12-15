@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { logSafeServerError } from "@/lib/safe-server-log";
 import { createLazySupabaseClient } from "@/lib/supabase-server";
 import { verifyLineIdToken } from "@/lib/line-auth";
 import {
@@ -227,10 +228,7 @@ export async function GET(request: NextRequest) {
       }
     );
   } catch (error) {
-    console.error(
-      "マイイベント：レッスン履歴取得エラー",
-      error instanceof Error ? error.message : "unknown"
-    );
+    logSafeServerError("マイイベント：レッスン履歴取得エラー", error);
 
     return NextResponse.json(
       { error: "レッスン履歴を取得できませんでした。" },

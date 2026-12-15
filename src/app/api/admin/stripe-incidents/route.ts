@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { logSafeServerError } from "@/lib/safe-server-log";
 import { createClient } from "@supabase/supabase-js";
 import { requireAdmin } from "@/lib/admin-auth";
 
@@ -48,7 +49,7 @@ export async function GET(request: NextRequest) {
 
     const { data, error, count } = await query;
     if (error) {
-      console.error("Stripe incident list error:", error.message);
+      logSafeServerError("Stripe incident list error:", error);
       return NextResponse.json({ error: "決済事故一覧を取得できませんでした。" }, { status: 500, headers: noStore });
     }
     return NextResponse.json({ incidents: data ?? [], page, pageSize, total: count ?? 0, hasMore: from + (data?.length ?? 0) < (count ?? 0) }, { headers: noStore });

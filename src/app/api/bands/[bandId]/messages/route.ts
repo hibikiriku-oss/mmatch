@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { logSafeServerError } from "@/lib/safe-server-log";
 import { createClient } from "@supabase/supabase-js";
 import { verifyLineIdToken } from "@/lib/line-auth";
 import {
@@ -103,7 +104,7 @@ async function getAuthenticatedPerformer(
     .maybeSingle();
 
   if (userError) {
-    console.error("チャットのユーザー取得エラー:", userError);
+    logSafeServerError("チャットのユーザー取得エラー:", userError);
 
     return {
       error: privateJson(
@@ -129,10 +130,7 @@ async function getAuthenticatedPerformer(
     .maybeSingle();
 
   if (performerError) {
-    console.error(
-      "チャットの演奏者取得エラー:",
-      performerError
-    );
+    logSafeServerError("チャットの演奏者取得エラー:", performerError);
 
     return {
       error: privateJson(
@@ -174,7 +172,7 @@ async function verifyActiveBandMember(
     .maybeSingle();
 
   if (bandError) {
-    console.error("チャットのバンド取得エラー:", bandError);
+    logSafeServerError("チャットのバンド取得エラー:", bandError);
 
     return {
       error: privateJson(
@@ -212,7 +210,7 @@ async function verifyActiveBandMember(
       .maybeSingle();
 
   if (membershipError) {
-    console.error("チャットの所属確認エラー:", membershipError);
+    logSafeServerError("チャットの所属確認エラー:", membershipError);
 
     return {
       error: privateJson(
@@ -283,14 +281,14 @@ export async function GET(
         return privateJson({ error: "このバンドのメンバーだけがチャットを利用できます" }, { status: 403 });
       }
 
-      console.error("バンドチャット取得RPCエラー:", error?.message || errorCode);
+      logSafeServerError("バンドチャット取得RPCエラー:", error ?? { code: errorCode });
 
       return privateJson({ error: "チャット履歴を取得できませんでした" }, { status: 500 });
     }
 
     return privateJson({ band: data.band, messages: data.messages ?? [] });
   } catch (error) {
-    console.error("チャット履歴APIエラー:", error);
+    logSafeServerError("チャット履歴APIエラー:", error);
 
     return privateJson({ error: "サーバーエラーが発生しました" }, { status: 500 });
   }
@@ -407,7 +405,7 @@ export async function POST(
         );
       }
 
-      console.error("チャットメッセージ送信エラー:", insertError?.message || errorCode);
+      logSafeServerError("チャットメッセージ送信エラー:", insertError ?? { code: errorCode });
 
       return privateJson(
         { error: "メッセージを送信できませんでした" },
@@ -433,7 +431,7 @@ export async function POST(
       { status: 201 }
     );
   } catch (error) {
-    console.error("チャットメッセージAPIエラー:", error);
+    logSafeServerError("チャットメッセージAPIエラー:", error);
 
     return privateJson(
       { error: "サーバーエラーが発生しました" },

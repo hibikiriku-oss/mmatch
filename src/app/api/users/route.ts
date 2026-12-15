@@ -1,5 +1,6 @@
 
 import { NextRequest, NextResponse } from "next/server";
+import { logSafeServerError } from "@/lib/safe-server-log";
 import { createLazySupabaseClient } from "@/lib/supabase-server";
 import {
   verifyLineBearerToken,
@@ -105,7 +106,7 @@ export async function GET(request: NextRequest) {
       .maybeSingle();
 
     if (error) {
-      console.error("ユーザー情報取得エラー:", error);
+      logSafeServerError("ユーザー情報取得エラー:", error);
 
       return NextResponse.json(
         { error: "ユーザー情報の取得に失敗しました" },
@@ -131,7 +132,7 @@ export async function GET(request: NextRequest) {
       { headers: noStoreHeaders }
     );
   } catch (error) {
-    console.error("ユーザー情報取得APIエラー:", error);
+    logSafeServerError("ユーザー情報取得APIエラー:", error);
 
     return NextResponse.json(
       { error: "サーバーエラーが発生しました" },
@@ -194,7 +195,7 @@ export async function POST(request: NextRequest) {
       .maybeSingle();
 
     if (fetchError) {
-      console.error("既存ユーザー確認エラー:", fetchError);
+      logSafeServerError("既存ユーザー確認エラー:", fetchError);
 
       return NextResponse.json(
         { error: "ユーザー情報の確認に失敗しました" },
@@ -272,7 +273,7 @@ export async function POST(request: NextRequest) {
         }
       }
 
-      console.error("ユーザー登録DBエラー:", insertError);
+      logSafeServerError("ユーザー登録DBエラー:", insertError);
 
       return NextResponse.json(
         { error: "ユーザー登録に失敗しました" },
@@ -285,7 +286,7 @@ export async function POST(request: NextRequest) {
       { headers: noStoreHeaders }
     );
   } catch (error) {
-    console.error("ユーザー登録APIエラー:", error);
+    logSafeServerError("ユーザー登録APIエラー:", error);
 
     return NextResponse.json(
       { error: "サーバーエラーが発生しました" },

@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { logSafeServerError } from "@/lib/safe-server-log";
 import { createLazySupabaseClient } from "@/lib/supabase-server";
 import { verifyLineIdToken } from "@/lib/line-auth";
 import { drainLineNotificationOutbox } from "@/lib/line-notification-outbox";
@@ -75,7 +76,7 @@ export async function POST(request: NextRequest) {
       notificationFailed: delivery.retried + delivery.failedToRecord,
     });
   } catch (error) {
-    console.error("退会APIエラー:", error);
+    logSafeServerError("退会APIエラー:", error);
     return NextResponse.json(
       { error: "退会処理中にエラーが発生しました" },
       { status: 500 }

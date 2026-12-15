@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { logSafeServerError } from "@/lib/safe-server-log";
 import { createLazySupabaseClient } from "@/lib/supabase-server";
 import { verifyLineIdToken } from "@/lib/line-auth";
 import { drainLineNotificationOutbox } from "@/lib/line-notification-outbox";
@@ -154,7 +155,7 @@ if (idToken) {
       .maybeSingle();
 
     if (error) {
-      console.error("レッスン募集詳細取得エラー:", error);
+      logSafeServerError("レッスン募集詳細取得エラー:", error);
       return NextResponse.json(
         { error: "レッスン募集の詳細を取得できませんでした" },
         { status: 500 }
@@ -199,7 +200,7 @@ if (idToken) {
       { headers: { "Cache-Control": "no-store, no-cache, must-revalidate" } }
     );
   } catch (error) {
-    console.error("レッスン募集詳細APIエラー:", error);
+    logSafeServerError("レッスン募集詳細APIエラー:", error);
 
     return NextResponse.json(
       { error: "サーバーエラーが発生しました" },
@@ -412,7 +413,7 @@ const performer = await getCurrentPerformer(verified.userId);
     );
 
     if (error) {
-      console.error("レッスン募集更新RPCエラー:", error);
+      logSafeServerError("レッスン募集更新RPCエラー:", error);
 
       return NextResponse.json(
         { error: "募集内容の保存に失敗しました。時間をおいて再度お試しください。" },
@@ -440,7 +441,7 @@ const performer = await getCurrentPerformer(verified.userId);
       required_coins: data.required_coins,
     });
   } catch (error) {
-    console.error("レッスン募集更新APIエラー:", error);
+    logSafeServerError("レッスン募集更新APIエラー:", error);
 
     return NextResponse.json(
       { error: "サーバーエラーが発生しました" },

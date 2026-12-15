@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { logSafeServerError } from "@/lib/safe-server-log";
 import { createLazySupabaseClient } from "@/lib/supabase-server";
 import { verifyLineBearerToken } from "@/lib/line-auth";
 import { getAdminActiveRoleContextForIdentity } from "@/lib/admin-role-context";
@@ -58,7 +59,7 @@ async function getAuthenticatedUser(
     .maybeSingle();
 
   if (userError) {
-    console.error("お気に入りAPIのユーザー取得エラー:", userError.message);
+    logSafeServerError("お気に入りAPIのユーザー取得エラー:", userError);
     return {
       response: NextResponse.json(
         { error: "ユーザー情報の取得に失敗しました" },
@@ -124,10 +125,7 @@ export async function GET(request: NextRequest) {
       .order("created_at", { ascending: false });
 
     if (favoritesError) {
-      console.error(
-        "お気に入り取得エラー:",
-        favoritesError.message
-      );
+      logSafeServerError("お気に入り取得エラー:", favoritesError);
 
       return NextResponse.json(
         { error: "お気に入りの取得に失敗しました" },
@@ -155,10 +153,7 @@ export async function GET(request: NextRequest) {
       .eq("account_status", "active");
 
     if (targetUsersError) {
-      console.error(
-        "お気に入り対象ユーザー取得エラー:",
-        targetUsersError.message
-      );
+      logSafeServerError("お気に入り対象ユーザー取得エラー:", targetUsersError);
 
       return NextResponse.json(
         {
@@ -178,10 +173,7 @@ export async function GET(request: NextRequest) {
       .in("user_id", targetUserIds);
 
     if (performersError) {
-      console.error(
-        "お気に入り演奏者取得エラー:",
-        performersError.message
-      );
+      logSafeServerError("お気に入り演奏者取得エラー:", performersError);
 
       return NextResponse.json(
         {
@@ -203,10 +195,7 @@ export async function GET(request: NextRequest) {
       .in("user_id", targetUserIds);
 
     if (facilitiesError) {
-      console.error(
-        "お気に入り施設取得エラー:",
-        facilitiesError.message
-      );
+      logSafeServerError("お気に入り施設取得エラー:", facilitiesError);
 
       return NextResponse.json(
         {
@@ -282,7 +271,7 @@ export async function GET(request: NextRequest) {
       { headers: { "Cache-Control": "no-store, no-cache, must-revalidate" } }
     );
   } catch (error) {
-    console.error("お気に入りAPIエラー:", error);
+    logSafeServerError("お気に入りAPIエラー:", error);
 
     return NextResponse.json(
       {
@@ -347,7 +336,7 @@ export async function POST(request: NextRequest) {
     }
 
     if (targetProfileError) {
-      console.error("お気に入り対象ユーザー確認エラー:", targetProfileError.message);
+      logSafeServerError("お気に入り対象ユーザー確認エラー:", targetProfileError);
       return NextResponse.json(
         { error: "お気に入り対象ユーザーの確認に失敗しました" },
         { status: 500 }
@@ -397,10 +386,7 @@ export async function POST(request: NextRequest) {
         );
       }
 
-      console.error(
-        "お気に入り登録エラー:",
-        favoriteError.message
-      );
+      logSafeServerError("お気に入り登録エラー:", favoriteError);
 
       return NextResponse.json(
         { error: "お気に入り登録に失敗しました" },
@@ -418,7 +404,7 @@ export async function POST(request: NextRequest) {
       },
     });
   } catch (error) {
-    console.error("お気に入り登録APIエラー:", error);
+    logSafeServerError("お気に入り登録APIエラー:", error);
 
     return NextResponse.json(
       {
@@ -481,7 +467,7 @@ export async function DELETE(request: NextRequest) {
     }
 
     if (targetProfileError) {
-      console.error("お気に入り対象プロフィール取得エラー:", targetProfileError.message);
+      logSafeServerError("お気に入り対象プロフィール取得エラー:", targetProfileError);
       return NextResponse.json(
         { error: "お気に入り対象の確認に失敗しました" },
         { status: 500 }
@@ -509,10 +495,7 @@ export async function DELETE(request: NextRequest) {
       .eq("target_user_id", targetUserId);
 
     if (deleteError) {
-      console.error(
-        "お気に入り解除エラー:",
-        deleteError.message
-      );
+      logSafeServerError("お気に入り解除エラー:", deleteError);
 
       return NextResponse.json(
         { error: "お気に入り解除に失敗しました" },
@@ -522,7 +505,7 @@ export async function DELETE(request: NextRequest) {
 
     return NextResponse.json({ success: true });
   } catch (error) {
-    console.error("お気に入り解除APIエラー:", error);
+    logSafeServerError("お気に入り解除APIエラー:", error);
 
     return NextResponse.json(
       {

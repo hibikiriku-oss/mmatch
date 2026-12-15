@@ -1,5 +1,6 @@
 
 import { NextRequest, NextResponse } from "next/server";
+import { logSafeServerError } from "@/lib/safe-server-log";
 import { createLazySupabaseClient } from "@/lib/supabase-server";
 import { verifyLineIdToken } from "@/lib/line-auth";
 import { drainLineNotificationOutbox } from "@/lib/line-notification-outbox";
@@ -95,7 +96,7 @@ export async function POST(
     );
 
     if (error) {
-      console.error("レッスン募集取り下げRPCエラー:", error);
+      logSafeServerError("レッスン募集取り下げRPCエラー:", error);
 
       return NextResponse.json(
         { error: "レッスン募集の取り下げに失敗しました" },
@@ -122,10 +123,7 @@ export async function POST(
       await drainLineNotificationOutbox(supabase, 20);
     } catch (notificationError) {
       notificationPending = true;
-      console.error(
-        "レッスン募集取り下げ通知配信エラー:",
-        notificationError
-      );
+      logSafeServerError("レッスン募集取り下げ通知配信エラー:", notificationError);
     }
 
     return NextResponse.json({
@@ -135,7 +133,7 @@ export async function POST(
       notificationPending,
     });
   } catch (error) {
-    console.error("レッスン募集取り下げAPIエラー:", error);
+    logSafeServerError("レッスン募集取り下げAPIエラー:", error);
 
     return NextResponse.json(
       { error: "サーバーエラーが発生しました" },

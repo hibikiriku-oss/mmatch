@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { logSafeServerError } from "@/lib/safe-server-log";
 import { createClient } from "@supabase/supabase-js";
 import { verifyLineIdToken } from "@/lib/line-auth";
 import {
@@ -135,7 +136,7 @@ export async function GET(
         .maybeSingle();
 
       if (userError) {
-        console.error("バンド詳細のユーザー取得エラー:", userError);
+        logSafeServerError("バンド詳細のユーザー取得エラー:", userError);
 
         return privateJson(
           { error: "ユーザー情報を取得できませんでした" },
@@ -157,10 +158,7 @@ export async function GET(
         .maybeSingle();
 
       if (performerError) {
-        console.error(
-          "バンド詳細の演奏者取得エラー:",
-          performerError
-        );
+        logSafeServerError("バンド詳細の演奏者取得エラー:", performerError);
 
         return privateJson(
           { error: "演奏者情報を取得できませんでした" },
@@ -185,7 +183,7 @@ export async function GET(
       .maybeSingle();
 
     if (bandError) {
-      console.error("バンド詳細取得エラー:", bandError);
+      logSafeServerError("バンド詳細取得エラー:", bandError);
 
       return privateJson(
         { error: "バンド情報を取得できませんでした" },
@@ -209,7 +207,7 @@ export async function GET(
       .maybeSingle();
 
     if (membershipError) {
-      console.error("バンド所属確認エラー:", membershipError);
+      logSafeServerError("バンド所属確認エラー:", membershipError);
 
       return privateJson(
         { error: "バンドへの所属を確認できませんでした" },
@@ -248,7 +246,7 @@ export async function GET(
       .order("joined_at", { ascending: true });
 
     if (membersError) {
-      console.error("バンドメンバー取得エラー:", membersError);
+      logSafeServerError("バンドメンバー取得エラー:", membersError);
 
       return privateJson(
         { error: "バンドメンバーを取得できませんでした" },
@@ -275,10 +273,7 @@ export async function GET(
           .in("id", memberIds);
 
       if (performersError) {
-        console.error(
-          "バンドメンバープロフィール取得エラー:",
-          performersError
-        );
+        logSafeServerError("バンドメンバープロフィール取得エラー:", performersError);
 
         return privateJson(
           { error: "メンバーのプロフィールを取得できませんでした" },
@@ -322,7 +317,7 @@ export async function GET(
       members,
     });
   } catch (error) {
-    console.error("バンド詳細APIエラー:", error);
+    logSafeServerError("バンド詳細APIエラー:", error);
 
     return privateJson(
       { error: "サーバーエラーが発生しました" },
@@ -695,7 +690,7 @@ export async function DELETE(
       .maybeSingle();
 
     if (userError) {
-      console.error("バンド解散のユーザー取得エラー:", userError);
+      logSafeServerError("バンド解散のユーザー取得エラー:", userError);
 
       return privateJson(
         { error: "ユーザー情報を取得できませんでした" },
@@ -717,7 +712,7 @@ export async function DELETE(
       .maybeSingle();
 
     if (performerError) {
-      console.error("バンド解散の演奏者取得エラー:", performerError);
+      logSafeServerError("バンド解散の演奏者取得エラー:", performerError);
 
       return privateJson(
         { error: "演奏者情報を取得できませんでした" },
@@ -739,7 +734,7 @@ export async function DELETE(
       });
 
     if (disbandError) {
-      console.error("バンド解散処理エラー:", disbandError);
+      logSafeServerError("バンド解散処理エラー:", disbandError);
 
       return privateJson(
         { error: "バンドの解散処理に失敗しました" },
@@ -772,7 +767,7 @@ export async function DELETE(
       message: "バンドを解散しました。",
     });
   } catch (error) {
-    console.error("バンド解散APIエラー:", error);
+    logSafeServerError("バンド解散APIエラー:", error);
 
     return privateJson(
       { error: "サーバーエラーが発生しました" },

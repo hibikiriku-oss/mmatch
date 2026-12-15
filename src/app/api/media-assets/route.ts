@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { logSafeServerError } from "@/lib/safe-server-log";
 import { createClient } from "@supabase/supabase-js";
 import { verifyLineIdToken } from "@/lib/line-auth";
 
@@ -123,7 +124,7 @@ export async function POST(request: NextRequest) {
     const path = `${user.id}/${scope}/${scopeId}/${slot}-${crypto.randomUUID()}.webp`;
     const { error: uploadError } = await db.storage.from(BUCKET).upload(path, bytes, { contentType: "image/webp", upsert: true, cacheControl: "3600" });
     if (uploadError) {
-      console.error("Media storage upload failed:", uploadError.message);
+      logSafeServerError("Media storage upload failed:", uploadError);
       return NextResponse.json({ error: "画像を保存できませんでした" }, { status: 500 });
     }
     const { error: assetError } = await db.from("media_assets").upsert({
@@ -138,11 +139,11 @@ export async function POST(request: NextRequest) {
     }
     if (previousAsset?.storage_path && previousAsset.storage_path !== path) {
       const { error: cleanupError } = await db.storage.from(BUCKET).remove([previousAsset.storage_path]);
-      if (cleanupError) console.error("Previous media object cleanup deferred:", cleanupError.message);
+      if (cleanupError) logSafeServerError("Previous media object cleanup deferred:", cleanupError);
     }
     const { data: signed, error: signedError } = await db.storage.from(BUCKET).createSignedUrl(path, 300);
     if (signedError || !signed?.signedUrl) {
-      console.error("Media preview URL signing failed:", signedError?.message ?? "UNKNOWN");
+      logSafeServerError("Media preview URL signing failed:", signedError);
       return NextResponse.json({ error: "画像URLを発行できませんでした" }, { status: 500 });
     }
     return NextResponse.json({ success: true, slotIndex: slot, url: signed.signedUrl }, { headers: { "Cache-Control": "no-store" } });
@@ -222,7 +223,7 @@ export async function DELETE(request: NextRequest) {
       .eq("id", asset.id).eq("owner_user_id", user.id).eq("storage_path", asset.storage_path);
     if (error) return NextResponse.json({ error: "画像情報を更新できませんでした" }, { status: 500 });
     const { error: removeError } = await db.storage.from(BUCKET).remove([asset.storage_path]);
-    if (removeError) console.error("Media object cleanup deferred:", removeError.message);
+    if (removeError) logSafeServerError("Media object cleanup deferred:", removeError);
     return NextResponse.json({ success: true });
   } catch (error) {
     console.error("Media delete API failed:", error instanceof Error ? error.name : "UNKNOWN");
