@@ -1,5 +1,6 @@
 
 import { NextRequest, NextResponse } from "next/server";
+import { logSafeServerError } from "@/lib/safe-server-log";
 import { createLazySupabaseClient } from "@/lib/supabase-server";
 import { verifyLineIdToken } from "@/lib/line-auth";
 import { getAdminActiveRoleContextForIdentity } from "@/lib/admin-role-context";
@@ -148,7 +149,7 @@ export async function GET(request: NextRequest) {
       .single();
 
     if (error || !facility) {
-      console.error("施設プロフィール取得エラー:", error);
+      logSafeServerError("施設プロフィール取得エラー:", error);
 
       return privateJson(
         { error: "施設プロフィールが見つかりません" },
@@ -180,7 +181,7 @@ export async function GET(request: NextRequest) {
       },
     });
   } catch (error) {
-    console.error("施設プロフィール取得APIエラー:", error);
+    logSafeServerError("施設プロフィール取得APIエラー:", error);
 
     return privateJson(
       { error: "サーバーエラーが発生しました" },
@@ -288,7 +289,7 @@ export async function POST(request: NextRequest) {
       .eq("id", auth.user.id);
 
     if (avatarError) {
-      console.error("プロフィールアイコン保存エラー:", avatarError);
+      logSafeServerError("プロフィールアイコン保存エラー:", avatarError);
 
       return privateJson(
         { error: "プロフィールアイコンの保存に失敗しました" },
@@ -315,7 +316,7 @@ export async function POST(request: NextRequest) {
       .single();
 
     if (error) {
-      console.error("施設登録エラー:", error);
+      logSafeServerError("施設登録エラー:", error);
 
       return privateJson(
         { error: "施設プロフィールの登録に失敗しました" },
@@ -328,7 +329,7 @@ export async function POST(request: NextRequest) {
       facility: data,
     });
   } catch (error) {
-    console.error("施設登録APIエラー:", error);
+    logSafeServerError("施設登録APIエラー:", error);
 
     return privateJson(
       { error: "サーバーエラーが発生しました" },
@@ -431,7 +432,7 @@ export async function PATCH(request: NextRequest) {
       .single();
 
     if (facilityLookupError || !existingFacility) {
-      console.error("施設プロフィール取得エラー:", facilityLookupError);
+      logSafeServerError("施設プロフィール取得エラー:", facilityLookupError);
 
       return privateJson(
         { error: "施設プロフィールが見つかりません" },
@@ -449,7 +450,7 @@ export async function PATCH(request: NextRequest) {
         .maybeSingle();
 
       if (avatarUserError) {
-        console.error("LINEプロフィール画像取得エラー:", avatarUserError);
+        logSafeServerError("LINEプロフィール画像取得エラー:", avatarUserError);
         return privateJson({ error: "プロフィールアイコンを確認できませんでした" }, { status: 500 });
       }
       pictureUrlToRestore = avatarUser?.line_picture_url ?? null;
@@ -461,7 +462,7 @@ export async function PATCH(request: NextRequest) {
         .maybeSingle();
 
       if (avatarUserError) {
-        console.error("プロフィール画像取得エラー:", avatarUserError);
+        logSafeServerError("プロフィール画像取得エラー:", avatarUserError);
         return privateJson({ error: "プロフィールアイコンを確認できませんでした" }, { status: 500 });
       }
 
@@ -481,7 +482,7 @@ export async function PATCH(request: NextRequest) {
         .maybeSingle();
 
       if (selectedAssetError) {
-        console.error("プロフィール画像確認エラー:", selectedAssetError);
+        logSafeServerError("プロフィール画像確認エラー:", selectedAssetError);
         return privateJson({ error: "プロフィール画像を確認できませんでした" }, { status: 500 });
       }
       if (!selectedAsset) {
@@ -522,7 +523,7 @@ export async function PATCH(request: NextRequest) {
       },
     });
   } catch (error) {
-    console.error("施設プロフィール更新APIエラー:", error);
+    logSafeServerError("施設プロフィール更新APIエラー:", error);
 
     return privateJson(
       { error: "サーバーエラーが発生しました" },
