@@ -2,6 +2,8 @@
 
 import { useEffect, useState } from "react";
 import liff from "@line/liff";
+import MediaAssetManager from "@/components/MediaAssetManager";
+import ProfileVideoManager from "@/components/ProfileVideoManager";
 
 const avatarEmojis = [
   "🎸", "🎹", "🎤", "🥁", "🎷",
@@ -21,6 +23,7 @@ export default function FacilityPage() {
   const [avatarEmoji, setAvatarEmoji] = useState("🏢");
 
   const [loading, setLoading] = useState(false);
+  const [createdFacilityId, setCreatedFacilityId] = useState("");
 
   // =========================
   // LINE / LIFF 初期化
@@ -156,9 +159,15 @@ export default function FacilityPage() {
         return;
       }
 
-      alert("施設プロフィールを登録しました！");
+      const facilityId = data.facility?.id;
+      if (typeof facilityId !== "string" || !facilityId) {
+        alert("登録は完了しましたが、プロフィールIDを確認できません。施設ホームから設定を続けてください。");
+        window.location.replace("/facility/home");
+        return;
+      }
 
-      window.location.href = "/facility/home";
+      setCreatedFacilityId(facilityId);
+      alert("基本プロフィールを登録しました。続けて画像・動画を設定できます。");
     } catch (error) {
       console.error("施設プロフィール登録エラー:", error instanceof Error ? error.name : "UnknownError");
       alert("通信エラーが発生しました");
@@ -195,6 +204,7 @@ export default function FacilityPage() {
         </header>
 
         {/* 登録フォーム */}
+        {!createdFacilityId ? (
         <form
           onSubmit={handleSubmit}
           className="bg-white rounded-3xl border border-gray-100 shadow-sm overflow-hidden"
@@ -450,7 +460,7 @@ export default function FacilityPage() {
 
                   <p className="text-xs text-gray-500 leading-5">
                     施設名・施設の種類・住所は必須項目です
-                    登録後は施設ホーム画面からオファーを登録できます
+                    登録後に画像・動画を設定し、その後ホーム画面からオファーを登録できます
                   </p>
                 </div>
               </div>
@@ -472,10 +482,21 @@ export default function FacilityPage() {
             </button>
 
             <p className="text-center text-xs text-gray-400 mt-3">
-              登録後、施設ホーム画面へ移動します。
+              登録後、この画面で画像・動画を設定できます。
             </p>
           </div>
         </form>
+        ) : (
+          <section className="space-y-4">
+            <div className="rounded-2xl border border-green-200 bg-green-50 p-4">
+              <h2 className="font-bold text-gray-900">基本プロフィールの登録が完了しました</h2>
+              <p className="mt-2 text-sm leading-6 text-gray-700">続けて施設紹介画像やプロフィール動画を設定できます。設定は後からプロフィール編集画面でも変更できます。</p>
+            </div>
+            <MediaAssetManager scopeType="facility_profile" scopeId={createdFacilityId} title="施設紹介画像" />
+            <ProfileVideoManager profileType="facility" profileId={createdFacilityId} />
+            <button type="button" onClick={() => window.location.replace("/facility/home")} className="w-full rounded-2xl bg-black py-4 font-bold text-white">設定を終えて施設ホームへ</button>
+          </section>
+        )}
       </div>
     </main>
   );

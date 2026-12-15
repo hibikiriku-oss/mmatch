@@ -6,6 +6,8 @@ import { instrumentOptions, genreOptions } from "@/lib/music-options";
 import { requireLineIdToken } from "@/lib/require-line-id-token";
 import { useEffect, useState } from "react";
 import liff from "@line/liff";
+import MediaAssetManager from "@/components/MediaAssetManager";
+import ProfileVideoManager from "@/components/ProfileVideoManager";
 
 type StatusLevel = "beginner" | "amateur" | "pro";
 
@@ -79,6 +81,7 @@ export default function PerformerPage() {
 
   const [bio, setBio] = useState("");
   const [loading, setLoading] = useState(false);
+  const [createdPerformerId, setCreatedPerformerId] = useState("");
   const [checkingAccount, setCheckingAccount] = useState(true);
   const [accountCheckError, setAccountCheckError] = useState("");
 
@@ -290,8 +293,15 @@ export default function PerformerPage() {
         return;
       }
 
-      alert("プロフィールを登録しました！");
-      window.location.href = "/performer/home";
+      const performerId = data.performer?.id;
+      if (typeof performerId !== "string" || !performerId) {
+        alert("登録は完了しましたが、プロフィールIDを確認できません。演奏者ホームから設定を続けてください。");
+        window.location.replace("/performer/home");
+        return;
+      }
+
+      setCreatedPerformerId(performerId);
+      alert("基本プロフィールを登録しました。続けて画像・動画を設定できます。");
     } catch (error) {
       console.error("登録エラー:", error);
       alert("通信エラーが発生しました");
@@ -334,6 +344,7 @@ export default function PerformerPage() {
           </p>
         </div>
 
+        {!createdPerformerId ? (
         <form
           onSubmit={handleSubmit}
           className="bg-white rounded-3xl border border-gray-100 shadow-sm overflow-hidden"
@@ -656,6 +667,17 @@ export default function PerformerPage() {
             </button>
           </div>
         </form>
+        ) : (
+          <section className="space-y-4">
+            <div className="rounded-2xl border border-green-200 bg-green-50 p-4">
+              <h2 className="font-bold text-gray-900">基本プロフィールの登録が完了しました</h2>
+              <p className="mt-2 text-sm leading-6 text-gray-700">続けてプロフィール画像や動画を設定できます。設定は後からプロフィール編集画面でも変更できます。</p>
+            </div>
+            <MediaAssetManager scopeType="performer_profile" scopeId={createdPerformerId} title="プロフィール画像" />
+            <ProfileVideoManager profileType="performer" profileId={createdPerformerId} />
+            <button type="button" onClick={() => window.location.replace("/performer/home")} className="w-full rounded-2xl bg-black py-4 font-bold text-white">設定を終えて演奏者ホームへ</button>
+          </section>
+        )}
       </div>
     </main>
   );
