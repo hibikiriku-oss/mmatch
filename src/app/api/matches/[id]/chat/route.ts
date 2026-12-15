@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { logSafeServerError } from "@/lib/safe-server-log";
 import { createLazySupabaseClient } from "@/lib/supabase-server";
 import { verifyLineIdToken } from "@/lib/line-auth";
 
@@ -94,7 +95,7 @@ async function getAuthorizedMatch(
       .single();
 
   if (matchError || !match) {
-    console.error("マッチング取得エラー:", matchError);
+    logSafeServerError("マッチング取得エラー:", matchError);
 
     return {
       error: jsonError("マッチングが見つかりません", 404),
@@ -121,7 +122,7 @@ async function getAuthorizedMatch(
       .single();
 
   if (performerError || !performer) {
-    console.error("演奏者取得エラー:", performerError);
+    logSafeServerError("演奏者取得エラー:", performerError);
 
     return {
       error: jsonError("演奏者情報が見つかりません", 404),
@@ -136,7 +137,7 @@ async function getAuthorizedMatch(
       .single();
 
   if (requestError || !performanceRequest) {
-    console.error("演奏依頼取得エラー:", requestError);
+    logSafeServerError("演奏依頼取得エラー:", requestError);
 
     return {
       error: jsonError("演奏依頼が見つかりません", 404),
@@ -151,7 +152,7 @@ async function getAuthorizedMatch(
       .single();
 
   if (facilityError || !facility) {
-    console.error("施設取得エラー:", facilityError);
+    logSafeServerError("施設取得エラー:", facilityError);
 
     return {
       error: jsonError("施設情報が見つかりません", 404),
@@ -174,7 +175,7 @@ async function getAuthorizedMatch(
         .eq("status", "active");
 
     if (leaderError) {
-      console.error("バンドリーダー取得エラー:", leaderError);
+      logSafeServerError("バンドリーダー取得エラー:", leaderError);
 
       return {
         error: jsonError(
@@ -195,10 +196,7 @@ async function getAuthorizedMatch(
           .in("id", leaderPerformerIds);
 
       if (leaderUserError) {
-        console.error(
-          "バンドリーダーユーザー取得エラー:",
-          leaderUserError
-        );
+        logSafeServerError("バンドリーダーユーザー取得エラー:", leaderUserError);
 
         return {
           error: jsonError(
@@ -284,7 +282,7 @@ export async function GET(
       if (errorCode === "not_authorized") {
         return jsonError("このチャットを利用する権限がありません", 403);
       }
-      console.error("チャット取得RPCエラー:", error?.message || errorCode);
+      logSafeServerError("チャット取得RPCエラー:", error ?? { code: errorCode });
       return jsonError("チャット情報の取得に失敗しました", 500);
     }
 
@@ -300,7 +298,7 @@ export async function GET(
       { headers: NO_STORE_HEADERS }
     );
   } catch (error) {
-    console.error("チャット取得APIエラー:", error);
+    logSafeServerError("チャット取得APIエラー:", error);
     return jsonError("チャット情報の取得中にエラーが発生しました", 500);
   }
 }
@@ -384,7 +382,7 @@ export async function POST(
       if (errorCode === "not_authorized") {
         return jsonError("このチャットを利用する権限がありません", 403);
       }
-      console.error("メッセージ送信エラー:", messageError?.message || errorCode);
+      logSafeServerError("メッセージ送信エラー:", messageError ?? { code: errorCode });
       return jsonError("メッセージの送信に失敗しました", 500);
     }
 
@@ -398,7 +396,7 @@ export async function POST(
       { headers: NO_STORE_HEADERS }
     );
   } catch (error) {
-    console.error("チャット送信APIエラー:", error);
+    logSafeServerError("チャット送信APIエラー:", error);
 
     return jsonError(
       "メッセージ送信中にエラーが発生しました",
