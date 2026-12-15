@@ -19,6 +19,8 @@ const FIXED_RATE_FIELDS = [
   "free_lesson_match_fee_coins",
   "coin_purchase_yen_per_coin",
   "profile_video_monthly_fee_coins",
+  "performer_initial_coins",
+  "facility_initial_coins",
 ] as const;
 
 const PERCENT_RATE_FIELDS = [
@@ -98,6 +100,8 @@ export async function GET(request: NextRequest) {
           "lesson_match_fee_percent",
           "coin_purchase_yen_per_coin",
           "profile_video_monthly_fee_coins",
+          "performer_initial_coins",
+          "facility_initial_coins",
           "updated_at",
           "updated_by_line_user_id",
         ].join(", ")
@@ -216,6 +220,8 @@ export async function PUT(request: NextRequest) {
           "lesson_match_fee_percent",
           "coin_purchase_yen_per_coin",
           "profile_video_monthly_fee_coins",
+          "performer_initial_coins",
+          "facility_initial_coins",
           "updated_at",
           "updated_by_line_user_id",
         ].join(", ")
