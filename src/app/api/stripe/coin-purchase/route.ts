@@ -234,7 +234,7 @@ export async function GET(request: NextRequest) {
 
     const [
       { data: monthlyOrders, error: monthlyError },
-      { data: pendingOrder, error: pendingError },
+      { data: pendingOrders, error: pendingError },
     ] = await Promise.all([
       db.from("payment_orders")
         .select("amount_jpy")
@@ -255,8 +255,6 @@ export async function GET(request: NextRequest) {
         .eq("payer_user_id", user.id)
         .eq("payment_type", "coin_purchase")
         .eq("status", "pending")
-        .limit(1)
-        .maybeSingle(),
     ]);
 
     if (monthlyError || pendingError) {
@@ -285,8 +283,10 @@ export async function GET(request: NextRequest) {
           0,
           settings.monthlyLimitYen - monthlyPurchasedYen,
         ),
-        hasPendingOrder: Boolean(pendingOrder),
-        pendingOrderRequiresReconciliation: pendingOrder?.stripe_checkout_attempt_state === "legacy_unknown",
+        hasPendingOrder: (pendingOrders ?? []).length > 0,
+        pendingOrderRequiresReconciliation: (pendingOrders ?? []).some(
+          (order) => order.stripe_checkout_attempt_state === "legacy_unknown",
+        ),
         termsVersion: TERMS_VERSION,
       },
       { headers: noStore },
