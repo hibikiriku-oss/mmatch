@@ -507,7 +507,7 @@ export async function PATCH(request: NextRequest) {
     );
 
     if (updateError || !updateResult?.success || !updateResult?.facility) {
-      console.error("施設プロフィール・アイコン一括更新エラー:", updateError ?? updateResult?.error);
+      logSafeServerError("施設プロフィール・アイコン一括更新エラー:", updateError ?? updateResult?.error);
       return privateJson(
         { error: "施設プロフィールまたはプロフィールアイコンの更新に失敗しました" },
         { status: 500 }
