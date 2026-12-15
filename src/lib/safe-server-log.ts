@@ -6,6 +6,12 @@ type SafeErrorMetadata = {
   name?: unknown;
 };
 
+function safeToken(value: unknown): string | undefined {
+  if (typeof value !== "string") return undefined;
+  const token = value.slice(0, 80);
+  return /^[A-Za-z0-9_.-]+$/.test(token) ? token : undefined;
+}
+
 /**
  * Log only bounded diagnostic metadata. Database/provider messages and
  * arbitrary exception text may contain user identifiers or profile content.
@@ -15,19 +21,21 @@ export function logSafeServerError(context: string, error: unknown): void {
     typeof error === "object" && error !== null
       ? (error as SafeErrorMetadata)
       : null;
+  const name = safeToken(
+    error instanceof Error ? error.name : metadata?.name
+  );
+  const code = safeToken(metadata?.code);
+  const status =
+    typeof metadata?.status === "number" &&
+    Number.isInteger(metadata.status) &&
+    metadata.status >= 100 &&
+    metadata.status <= 599
+      ? metadata.status
+      : undefined;
 
   console.error(context, {
-    name:
-      error instanceof Error
-        ? error.name
-        : typeof metadata?.name === "string"
-          ? metadata.name.slice(0, 80)
-          : "UnknownError",
-    ...(typeof metadata?.code === "string"
-      ? { code: metadata.code.slice(0, 80) }
-      : {}),
-    ...(typeof metadata?.status === "number"
-      ? { status: metadata.status }
-      : {}),
+    name: name ?? "UnknownError",
+    ...(code ? { code } : {}),
+    ...(status !== undefined ? { status } : {}),
   });
 }
