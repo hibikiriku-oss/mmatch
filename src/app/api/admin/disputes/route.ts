@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { logSafeServerError } from "@/lib/safe-server-log";
 import { createLazySupabaseClient } from "@/lib/supabase-server";
 import { requireAdmin } from "@/lib/admin-auth";
 
@@ -94,7 +95,7 @@ export async function GET(request: NextRequest) {
     const { data, error } = await query;
 
     if (error) {
-      console.error("異議申し立て一覧取得エラー:", error.message);
+      logSafeServerError("異議申し立て一覧取得エラー:", error);
 
       return privateJson(
         { error: "異議申し立て一覧を取得できませんでした。" },
@@ -106,7 +107,7 @@ export async function GET(request: NextRequest) {
       disputes: data ?? [],
     });
   } catch (error) {
-    console.error("管理者異議申し立てAPIエラー:", error);
+    logSafeServerError("管理者異議申し立てAPIエラー:", error);
 
     return privateJson(
       { error: "サーバーエラーが発生しました。" },
