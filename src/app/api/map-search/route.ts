@@ -540,7 +540,7 @@ export async function GET(request: NextRequest) {
       { headers: { "Cache-Control": "no-store, no-cache, must-revalidate" } }
     );
   } catch (error) {
-    console.error("地図検索APIエラー:", error);
+    console.error("地図検索APIエラー:", error instanceof Error ? error.name : "UnknownError");
 
     return NextResponse.json(
       {
