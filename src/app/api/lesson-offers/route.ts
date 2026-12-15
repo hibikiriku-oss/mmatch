@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { logSafeServerError } from "@/lib/safe-server-log";
 import { createLazySupabaseClient } from "@/lib/supabase-server";
 import { verifyLineIdToken } from "@/lib/line-auth";
 
@@ -196,7 +197,7 @@ if (idToken) {
     const { data, error } = await query;
 
     if (error) {
-      console.error("レッスン募集一覧取得エラー:", error);
+      logSafeServerError("レッスン募集一覧取得エラー:", error);
 
       return NextResponse.json(
         { error: "レッスン募集の取得に失敗しました" },
@@ -232,7 +233,7 @@ if (idToken) {
       { headers: { "Cache-Control": "no-store, no-cache, must-revalidate" } }
     );
   } catch (error) {
-    console.error("レッスン募集一覧APIエラー:", error);
+    logSafeServerError("レッスン募集一覧APIエラー:", error);
 
     return NextResponse.json(
       { error: "サーバーエラーが発生しました" },
@@ -469,7 +470,7 @@ const performer = await getCurrentPerformer(verified.userId);
     );
 
     if (error) {
-      console.error("レッスン募集登録RPCエラー:", error);
+      logSafeServerError("レッスン募集登録RPCエラー:", error);
 
       return NextResponse.json(
         {
@@ -522,7 +523,7 @@ const performer = await getCurrentPerformer(verified.userId);
       .single();
 
     if (offerError || !offer) {
-      console.error("登録済みレッスン募集の再取得エラー:", offerError);
+      logSafeServerError("登録済みレッスン募集の再取得エラー:", offerError);
 
       // 登録自体は成功しているため、RPC結果から最低限の情報を返します。
       return NextResponse.json({
@@ -546,7 +547,7 @@ const performer = await getCurrentPerformer(verified.userId);
       message: result.message,
     });
   } catch (error) {
-    console.error("レッスン募集登録APIエラー:", error);
+    logSafeServerError("レッスン募集登録APIエラー:", error);
 
     return NextResponse.json(
       { error: "サーバーエラーが発生しました" },
