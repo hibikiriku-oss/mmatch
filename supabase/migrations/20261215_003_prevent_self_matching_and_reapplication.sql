@@ -296,7 +296,8 @@ BEGIN
     RETURN;
   END IF;
 
-  IF v_request.deleted_at IS NOT NULL THEN
+  -- to_jsonb keeps the soft-delete guard compatible with Preview schemas where the optional column may not yet exist.
+  IF NULLIF(to_jsonb(v_request)->>'deleted_at','') IS NOT NULL THEN
     RETURN QUERY SELECT
       false, NULL::uuid, NULL::integer,
       U&'\3053\306E\6848\4EF6\306F\524A\9664\3055\308C\3066\3044\308B\305F\3081\5FDC\52DF\3067\304D\307E\305B\3093'::text,
@@ -1710,6 +1711,8 @@ BEGIN
       IN pg_get_functiondef(to_regprocedure('public.create_facility_invitation_with_coins(uuid,uuid,uuid,text)'))) = 0
      OR position('同じ案件の応募履歴があります'
       IN pg_get_functiondef(to_regprocedure('public.create_facility_invitation_with_coins(uuid,uuid,uuid,text)'))) = 0
+     OR position('to_jsonb(v_request)' IN
+      pg_get_functiondef(to_regprocedure('public.apply_to_performance_request(uuid,uuid,uuid,text,uuid)'))) = 0
      OR position('自分の施設案件に自分で応募することはできません'
       IN pg_get_functiondef(to_regprocedure('public.apply_to_performance_request(uuid,uuid,uuid,text,uuid)'))) = 0
      OR position('直接依頼を受けています'

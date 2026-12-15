@@ -217,8 +217,10 @@ DO $postflight$
 BEGIN
   IF NOT has_function_privilege('service_role',to_regprocedure('public.create_performer_profile_with_avatar(uuid,text,text,text[],text[],text[],text,text,text,text)'),'EXECUTE')
      OR has_function_privilege('authenticated',to_regprocedure('public.create_performer_profile_with_avatar(uuid,text,text,text[],text[],text[],text,text,text,text)'),'EXECUTE')
+     OR has_function_privilege('anon',to_regprocedure('public.create_performer_profile_with_avatar(uuid,text,text,text[],text[],text[],text,text,text,text)'),'EXECUTE')
      OR NOT has_function_privilege('service_role',to_regprocedure('public.create_facility_profile_with_avatar(uuid,text,text,text,text,text,text)'),'EXECUTE')
      OR has_function_privilege('authenticated',to_regprocedure('public.create_facility_profile_with_avatar(uuid,text,text,text,text,text,text)'),'EXECUTE')
+     OR has_function_privilege('anon',to_regprocedure('public.create_facility_profile_with_avatar(uuid,text,text,text,text,text,text)'),'EXECUTE')
      OR position('pg_advisory_xact_lock(2147483000, 20261116)' IN pg_get_functiondef(to_regprocedure('public.update_band_profile(uuid,uuid,text,text)'))) = 0
      OR position('pg_advisory_xact_lock(2147483000, 20261116)' IN pg_get_functiondef(to_regprocedure('public.update_band_profile(uuid,uuid,text,text)'))) >
         position('FOR UPDATE' IN upper(pg_get_functiondef(to_regprocedure('public.update_band_profile(uuid,uuid,text,text)')))) THEN
