@@ -1,5 +1,6 @@
 
 import { NextRequest, NextResponse } from "next/server";
+import { logSafeServerError } from "@/lib/safe-server-log";
 import { createLazySupabaseClient } from "@/lib/supabase-server";
 import { verifyLineIdToken } from "@/lib/line-auth";
 import {
@@ -90,7 +91,7 @@ export async function GET(request: NextRequest) {
         .single();
 
       if (userError || !user) {
-        console.error("ユーザー取得エラー:", userError);
+        logSafeServerError("ユーザー取得エラー:", userError);
         return privateJson(
           { error: "ユーザー情報が見つかりません" },
           { status: 404 }
@@ -111,7 +112,7 @@ export async function GET(request: NextRequest) {
       .single();
 
     if (facilityError || !facility) {
-      console.error("施設取得エラー:", facilityError);
+      logSafeServerError("施設取得エラー:", facilityError);
 
       return privateJson(
         {
@@ -150,7 +151,7 @@ export async function GET(request: NextRequest) {
       });
 
     if (requestsError) {
-      console.error("案件取得エラー:", requestsError);
+      logSafeServerError("案件取得エラー:", requestsError);
 
       return privateJson(
         {
@@ -207,7 +208,7 @@ export async function GET(request: NextRequest) {
         });
 
       if (matchesError) {
-        console.error("マッチング履歴取得エラー:", matchesError);
+        logSafeServerError("マッチング履歴取得エラー:", matchesError);
 
         return privateJson(
           {
@@ -281,7 +282,7 @@ export async function GET(request: NextRequest) {
       requests: enrichedRequests,
     });
   } catch (error) {
-    console.error("施設案件APIエラー:", error);
+    logSafeServerError("施設案件APIエラー:", error);
 
     return privateJson(
       {
