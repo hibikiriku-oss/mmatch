@@ -1,5 +1,6 @@
 
 import { NextRequest, NextResponse } from "next/server";
+import { logSafeServerError } from "@/lib/safe-server-log";
 import { createLazySupabaseClient } from "@/lib/supabase-server";
 import { verifyLineIdToken } from "@/lib/line-auth";
 import { drainLineNotificationOutbox } from "@/lib/line-notification-outbox";
@@ -274,7 +275,7 @@ export async function GET(request: NextRequest) {
         .maybeSingle();
 
     if (applicationError) {
-      console.error("応募状態取得エラー:", applicationError);
+      logSafeServerError("応募状態取得エラー:", applicationError);
       return jsonResponse(
         { error: "応募状態の取得に失敗しました" },
         { status: 500 }
@@ -289,7 +290,7 @@ export async function GET(request: NextRequest) {
       performerStatusLevel: performer.status_level ?? null,
     });
   } catch (error) {
-    console.error("応募状態取得APIエラー:", error);
+    logSafeServerError("応募状態取得APIエラー:", error);
     return jsonResponse(
       { error: "サーバーエラーが発生しました" },
       { status: 500 }
@@ -414,7 +415,7 @@ export async function POST(request: NextRequest) {
         .single();
 
       if (userError || !user) {
-        console.error("ユーザー取得エラー:", userError);
+        logSafeServerError("ユーザー取得エラー:", userError);
 
         return jsonResponse(
           { error: "ユーザー情報が見つかりません" },
@@ -430,7 +431,7 @@ export async function POST(request: NextRequest) {
     } = await getPerformer(userId);
 
     if (performerError || !performer) {
-      console.error("演奏者取得エラー:", performerError);
+      logSafeServerError("演奏者取得エラー:", performerError);
       return jsonResponse(
         { error: "演奏者プロフィールが見つかりません" },
         { status: 404 }
@@ -469,7 +470,7 @@ export async function POST(request: NextRequest) {
       .maybeSingle();
 
     if (requestError) {
-      console.error("案件取得エラー:", requestError);
+      logSafeServerError("案件取得エラー:", requestError);
       return jsonResponse(
         { error: "案件情報の取得に失敗しました" },
         { status: 500 }
@@ -559,10 +560,7 @@ export async function POST(request: NextRequest) {
     });
 
     if (applicationResultError) {
-      console.error(
-        "応募一括処理RPCエラー:",
-        applicationResultError
-      );
+      logSafeServerError("応募一括処理RPCエラー:", applicationResultError);
       return jsonResponse(
         {
           error:
@@ -605,10 +603,7 @@ export async function POST(request: NextRequest) {
       .single();
 
     if (savedApplicationError || !savedApplication) {
-      console.error(
-        "応募データ取得エラー:",
-        savedApplicationError
-      );
+      logSafeServerError("応募データ取得エラー:", savedApplicationError);
     }
 
     const application = savedApplication ?? {
@@ -635,7 +630,7 @@ export async function POST(request: NextRequest) {
       notificationSent,
     });
   } catch (error) {
-    console.error("応募APIエラー:", error);
+    logSafeServerError("応募APIエラー:", error);
     return jsonResponse(
       { error: "サーバーエラーが発生しました" },
       { status: 500 }
