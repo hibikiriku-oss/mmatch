@@ -201,8 +201,7 @@ BEGIN
     v_facility_balance,
     NULL::text;
 END;
-$function$
-
+$function$;
 
 CREATE OR REPLACE FUNCTION public.apply_to_performance_request(p_user_id uuid, p_request_id uuid, p_performer_id uuid, p_message text, p_attempt_id uuid)
  RETURNS TABLE(success boolean, application_id uuid, balance_after integer, error_message text, is_reapply boolean)
@@ -448,8 +447,7 @@ BEGIN
     NULL::text,
     v_is_reapply;
 END;
-$function$
-
+$function$;
 
 CREATE OR REPLACE FUNCTION public.apply_to_performance_request_as_band(p_user_id uuid, p_performer_id uuid, p_band_id uuid, p_request_id uuid, p_message text)
  RETURNS TABLE(success boolean, application_id uuid, balance_after integer, coins_spent integer, error_message text)
@@ -743,8 +741,7 @@ BEGIN
     RETURN;
   END;
 END;
-$function$
-
+$function$;
 
 CREATE OR REPLACE FUNCTION public.accept_application_with_coins_pre_reward_fee_v48(p_request_id uuid, p_application_id uuid, p_facility_user_id uuid)
  RETURNS TABLE(success boolean, match_id uuid, balance_after integer, error_message text)
@@ -1305,8 +1302,7 @@ BEGIN
     NULL::text;
 
 END;
-$function$
-
+$function$;
 
 CREATE OR REPLACE FUNCTION public.accept_direct_invitation_atomic_pre_reward_fee_v48(p_application_id uuid, p_performer_id uuid)
  RETURNS TABLE(success boolean, match_id uuid, error_message text)
@@ -1700,8 +1696,7 @@ BEGIN
     v_match_id,
     NULL::text;
 END;
-$function$
-
+$function$;
 
 DO $postflight$
 BEGIN
