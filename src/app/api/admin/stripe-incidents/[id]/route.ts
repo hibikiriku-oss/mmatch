@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { requireAdmin } from "@/lib/admin-auth";
+import { logSafeServerError } from "@/lib/safe-server-log";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -42,12 +43,12 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
       p_note: note.trim(),
     });
     if (error || !data?.success) {
-      console.error("Stripe incident update error:", error?.message ?? data?.errorMessage ?? "UnknownError");
+      if (error) logSafeServerError("Stripe incident update error", error);
       return NextResponse.json({ error: data?.errorMessage || "決済事故の対応記録を保存できませんでした。" }, { status: 409, headers: noStore });
     }
     return NextResponse.json({ success: true, result: data }, { headers: noStore });
   } catch (error) {
-    console.error("Stripe incident PATCH error:", error instanceof Error ? error.name : "UNKNOWN");
+    logSafeServerError("Stripe incident PATCH error", error);
     return NextResponse.json({ error: "決済事故の対応記録を保存できませんでした。" }, { status: 500, headers: noStore });
   }
 }
