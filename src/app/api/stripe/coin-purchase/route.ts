@@ -251,11 +251,10 @@ export async function GET(request: NextRequest) {
         .lt("created_at", monthEnd),
 
       db.from("payment_orders")
-        .select("id")
+        .select("id,stripe_checkout_attempt_state")
         .eq("payer_user_id", user.id)
         .eq("payment_type", "coin_purchase")
         .eq("status", "pending")
-        .or("stripe_checkout_attempt_state.is.null,stripe_checkout_attempt_state.neq.legacy_unknown")
         .limit(1)
         .maybeSingle(),
     ]);
@@ -287,6 +286,7 @@ export async function GET(request: NextRequest) {
           settings.monthlyLimitYen - monthlyPurchasedYen,
         ),
         hasPendingOrder: Boolean(pendingOrder),
+        pendingOrderRequiresReconciliation: pendingOrder?.stripe_checkout_attempt_state === "legacy_unknown",
         termsVersion: TERMS_VERSION,
       },
       { headers: noStore },
@@ -345,6 +345,31 @@ export async function POST(request: NextRequest) {
           error: "決済内容の確認中のため、コイン購入と利用を一時停止しています。運営へお問い合わせください。",
         },
         { status: 403, headers: noStore },
+      );
+    }
+
+    const {
+      data: legacyUnknownPendingOrder,
+      error: legacyUnknownPendingError,
+    } = await db.from("payment_orders")
+      .select("id")
+      .eq("payer_user_id", user.id)
+      .eq("payment_type", "coin_purchase")
+      .eq("status", "pending")
+      .eq("stripe_checkout_attempt_state", "legacy_unknown")
+      .limit(1)
+      .maybeSingle();
+
+    if (legacyUnknownPendingError) {
+      throw new Error("未照合の購入注文を確認できませんでした。");
+    }
+
+    if (legacyUnknownPendingOrder) {
+      return NextResponse.json(
+        {
+          error: "以前の購入注文がStripe照合待ちです。二重決済防止のため、新しい購入も停止しています。運営へお問い合わせください。",
+        },
+        { status: 409, headers: noStore },
       );
     }
 
