@@ -462,12 +462,7 @@ export async function POST(
     // 11. RPC結果確認
     // ----------------------------------------
     if (!matching?.success) {
-      console.error(
-        "採用API: マッチング失敗",
-        {
-          errorMessage: matching?.error_message ?? null,
-        }
-      );
+      console.error("採用API: マッチング失敗");
 
       const safeError = getSafeMatchingError(
         matching?.error_message
