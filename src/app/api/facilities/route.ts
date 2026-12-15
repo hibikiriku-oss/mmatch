@@ -276,56 +276,35 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    const { error: avatarError } = await supabase
-      .from("users")
-      .update({
-        avatar_type: normalizedAvatarType,
-        avatar_emoji:
-          normalizedAvatarType === "emoji"
-            ? avatarEmoji.trim()
-            : null,
-      })
-      .eq("id", auth.user.id);
+    const { data: profileResult, error: profileError } = await supabase.rpc(
+      "create_facility_profile_with_avatar",
+      {
+        p_user_id: auth.user.id,
+        p_name: name.trim(),
+        p_facility_type: facilityType.trim(),
+        p_address: address.trim(),
+        p_description:
+          typeof description === "string" ? description.trim() : "",
+        p_avatar_type: normalizedAvatarType,
+        p_avatar_emoji:
+          normalizedAvatarType === "emoji" ? avatarEmoji.trim() : null,
+      }
+    );
 
-    if (avatarError) {
-      console.error("プロフィールアイコン保存エラー:", avatarError);
-
-      return privateJson(
-        { error: "プロフィールアイコンの保存に失敗しました" },
-        { status: 500 }
+    if (profileError || !profileResult?.success || !profileResult.facility) {
+      console.error(
+        "施設プロフィール登録エラー:",
+        profileError?.code ?? "RPC_FAILED"
       );
-    }
-
-    const { data, error } = await supabase
-      .from("facilities")
-      .upsert(
-        {
-          user_id: auth.user.id,
-          name: name.trim(),
-          facility_type: facilityType.trim(),
-          address: address.trim(),
-          description:
-            typeof description === "string"
-              ? description.trim()
-              : "",
-        },
-        { onConflict: "user_id" }
-      )
-      .select()
-      .single();
-
-    if (error) {
-      console.error("施設登録エラー:", error);
-
       return privateJson(
-        { error: "施設プロフィールの登録に失敗しました" },
+        { error: profileResult?.error || "施設プロフィールの登録に失敗しました" },
         { status: 500 }
       );
     }
 
     return privateJson({
       success: true,
-      facility: data,
+      facility: profileResult.facility,
     });
   } catch (error) {
     console.error("施設登録APIエラー:", error);

@@ -369,59 +369,37 @@ export async function POST(request: NextRequest) {
       return privateJson({ error: "演奏者プロフィールの新規登録は演奏者アカウントでのみ行えます" }, { status: 403 });
     }
 
-    // usersテーブルにアイコン設定を保存
-    const { error: avatarError } = await supabase
-      .from("users")
-      .update({
-        avatar_type: normalizedAvatarType,
-        avatar_emoji:
-          normalizedAvatarType === "emoji"
-            ? avatarEmoji.trim()
-            : null,
-      })
-      .eq("id", user.id);
+    const { data: profileResult, error: profileError } = await supabase.rpc(
+      "create_performer_profile_with_avatar",
+      {
+        p_user_id: user.id,
+        p_name: name.trim(),
+        p_area: primaryArea,
+        p_areas: normalizedAreas,
+        p_instruments: normalizedInstruments,
+        p_genres: normalizedGenres,
+        p_bio: typeof bio === "string" ? bio : "",
+        p_status_level: status_level,
+        p_avatar_type: normalizedAvatarType,
+        p_avatar_emoji:
+          normalizedAvatarType === "emoji" ? avatarEmoji.trim() : null,
+      }
+    );
 
-    if (avatarError) {
-      console.error("アイコン設定保存エラー:", avatarError);
-
-      return privateJson(
-        { error: "プロフィールアイコンの保存に失敗しました" },
-        { status: 500 }
+    if (profileError || !profileResult?.success || !profileResult.performer) {
+      console.error(
+        "演奏者プロフィール登録エラー:",
+        profileError?.code ?? "RPC_FAILED"
       );
-    }
-
-    const { data, error } = await supabase
-      .from("performers")
-      .upsert(
-        {
-          user_id: user.id,
-          name: name.trim(),
-          area: primaryArea,
-          areas: normalizedAreas,
-          instruments: normalizedInstruments,
-          genres: normalizedGenres,
-          bio: typeof bio === "string" ? bio : "",
-          status_level: status_level || null,
-        },
-        {
-          onConflict: "user_id",
-        }
-      )
-      .select()
-      .single();
-
-    if (error) {
-      console.error("performer登録エラー:", error);
-
       return privateJson(
-        { error: "演奏者プロフィールの登録に失敗しました" },
+        { error: profileResult?.error || "演奏者プロフィールの登録に失敗しました" },
         { status: 500, headers: { "Cache-Control": "no-store" } }
       );
     }
 
     return privateJson({
       success: true,
-      performer: data,
+      performer: profileResult.performer,
     });
   } catch (error) {
     console.error("演奏者登録エラー:", error);
