@@ -303,7 +303,7 @@ export async function GET(request: NextRequest) {
   } catch (error) {
     console.error(
       "Stripe purchase config error:",
-      error instanceof Error ? error.message : "UnknownError",
+      error instanceof Error ? error.name : "UnknownError",
     );
 
     return NextResponse.json(
