@@ -19,6 +19,6 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON public.profile_video_links TO service_ro
 
 CREATE TRIGGER trg_global_mutation_gate
   BEFORE INSERT OR UPDATE OR DELETE ON public.profile_video_links
-  FOR EACH ROW EXECUTE FUNCTION public.acquire_global_mutation_gate_trigger();
+  FOR EACH STATEMENT EXECUTE FUNCTION public.acquire_global_mutation_gate_trigger();
 
 COMMIT;
