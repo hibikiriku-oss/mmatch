@@ -1156,6 +1156,7 @@ type CoinRateDraft = {
   performance_reward_fee_percent: string;
   lesson_match_fee_percent: string;
   coin_purchase_yen_per_coin: string;
+  profile_video_monthly_fee_coins: string;
 };
 
 type CoinRateKey = keyof CoinRateDraft;
@@ -1262,6 +1263,16 @@ const COIN_RATE_FIELDS: CoinRateField[] = [
     step: 1,
     integer: true,
   },
+  {
+    key: "profile_video_monthly_fee_coins",
+    label: "プロフィール動画オプション月額料金",
+    description: "プロフィール動画の掲載開始時と毎月の継続更新時に適用",
+    unit: "コイン / 月",
+    min: 1,
+    max: 1000000,
+    step: 1,
+    integer: true,
+  },
 ];
 
 const DEFAULT_COIN_RATE_DRAFT: CoinRateDraft = {
@@ -1274,6 +1285,7 @@ const DEFAULT_COIN_RATE_DRAFT: CoinRateDraft = {
   performance_reward_fee_percent: "10",
   lesson_match_fee_percent: "10",
   coin_purchase_yen_per_coin: "10",
+  profile_video_monthly_fee_coins: "50",
 };
 
 type CoinRateRecord = CoinRateDraft & {
@@ -1346,6 +1358,12 @@ function CoinRateSettingsPanel({ token: _token }: { token: string }) {
         ),
         coin_purchase_yen_per_coin: String(
           saved.coin_purchase_yen_per_coin ?? 10
+        ),
+        profile_video_monthly_fee_coins: String(
+          saved.profile_video_monthly_fee_coins ?? 50
+        ),
+        profile_video_monthly_fee_coins: String(
+          saved.profile_video_monthly_fee_coins ?? 50
         ),
       });
 
@@ -1420,7 +1438,8 @@ function CoinRateSettingsPanel({ token: _token }: { token: string }) {
         `完了手数料率：${numericRates.completion_fee_percent}%\n` +
         `無料レッスン：${numericRates.free_lesson_match_fee_coins} コイン / 人\n` +
         `有料レッスン：${numericRates.paid_lesson_fee_percent}%\n` +
-        `コイン購入レート：1コイン ${numericRates.coin_purchase_yen_per_coin}円\n\n` +
+        `コイン購入レート：1コイン ${numericRates.coin_purchase_yen_per_coin}円\n` +
+        `プロフィール動画：${numericRates.profile_video_monthly_fee_coins} コイン / 月\n\n` +
         "この内容で保存しますか？"
     );
 
