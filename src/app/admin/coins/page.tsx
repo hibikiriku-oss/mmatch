@@ -1496,6 +1496,9 @@ function CoinRateSettingsPanel({ token: _token }: { token: string }) {
         coin_purchase_yen_per_coin: String(
           saved.coin_purchase_yen_per_coin ?? 10
         ),
+        profile_video_monthly_fee_coins: String(
+          saved.profile_video_monthly_fee_coins ?? 50
+        ),
       });
 
       setUpdatedAt(saved.updated_at || "");
