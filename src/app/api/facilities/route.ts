@@ -103,7 +103,7 @@ async function getFacilityUser(request: NextRequest) {
 
     const { data: adminUser, error: adminUserError } = await adminRole.supabase
       .from("users")
-      .select("id, user_type, avatar_type, avatar_emoji, line_picture_url, account_status")
+      .select("id, user_type, avatar_type, avatar_emoji, account_status")
       .eq("id", adminRole.userId)
       .maybeSingle();
 
