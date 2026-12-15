@@ -77,8 +77,19 @@ async function stripeGet<T extends StripeObject>(path: string): Promise<T> {
     headers: { Authorization: `Bearer ${secret}` },
     cache: "no-store",
   });
-  const payload = await response.json() as T & { error?: { message?: string } };
-  if (!response.ok) throw new Error(payload.error?.message || `Stripe API error (${response.status})`);
+  const payload = await response.json() as T & {
+    error?: { type?: string; code?: string; param?: string };
+  };
+  if (!response.ok) {
+    console.error("Stripe webhook upstream lookup failed:", {
+      status: response.status,
+      type: typeof payload.error?.type === "string" ? payload.error.type.slice(0, 100) : null,
+      code: typeof payload.error?.code === "string" ? payload.error.code.slice(0, 100) : null,
+      param: typeof payload.error?.param === "string" ? payload.error.param.slice(0, 100) : null,
+      requestId: response.headers.get("request-id")?.slice(0, 100) ?? null,
+    });
+    throw new Error(`Stripe API error (${response.status})`);
+  }
   return payload;
 }
 
