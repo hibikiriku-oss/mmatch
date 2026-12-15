@@ -17,7 +17,7 @@ const rows = [
   ["支払方法", "Stripe Checkoutを通じ、購入画面に表示される決済方法をご利用いただけます。"],
   ["支払時期", "選択した決済方法に応じ、Stripe Checkoutで決済手続を完了した時点でお支払いが行われます。"],
   ["提供時期", "Stripeから決済成功の通知を受け、運営者のシステムで決済内容を確認した後、コイン残高へ反映します。システム状況により反映まで時間を要する場合があります。"],
-  ["販売数量・購入上限", "購入数量は整数単位です。1回あたりの購入上限は315,000円です。購入画面に表示される条件が優先します。"],
+  ["販売数量・購入上限", "購入数量は整数単位です。月間購入上限は、管理画面の「Stripeコイン購入設定」で設定された金額です。日本時間の暦月（毎月1日から末日）単位で購入額を集計し、上限に達した場合は当月中の追加購入ができません。1回あたりの購入可能額にも上限があります。最新の購入条件は購入画面に表示される内容をご確認ください。"],
   ["返品・キャンセル", "デジタルコインの性質上、購入手続完了後のお客様都合によるキャンセル・返品・返金は原則としてお受けしていません。ただし、法令上必要な場合、重複決済・誤請求その他当社の責めに帰すべき事由がある場合は、法令および本サービス所定の手続に従って対応します。"],
   ["動作環境", "LINEアプリおよび本サービスが対応するスマートフォン・ブラウザ環境が必要です。"],
 ];
@@ -28,7 +28,7 @@ export default function SpecifiedCommercialTransactionsPage() {
       <header className="mb-8 border-b border-gray-200 pb-5">
         <p className="text-xs font-semibold tracking-widest text-gray-500">MMatch</p>
         <h1 className="mt-2 text-2xl font-bold">特定商取引法に基づく表記</h1>
-        <p className="mt-3 text-sm leading-6 text-gray-600">最終更新日：2026年11月23日</p>
+        <p className="mt-3 text-sm leading-6 text-gray-600">最終更新日：2026年12月16日</p>
       </header>
       <p className="mb-6 text-sm leading-7 text-gray-700">本ページは、MMatchにおける有償コインの販売条件を表示するものです。</p>
       <dl className="divide-y divide-gray-200 border-y border-gray-200">
