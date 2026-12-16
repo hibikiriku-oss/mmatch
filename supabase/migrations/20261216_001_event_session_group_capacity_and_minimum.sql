@@ -353,7 +353,7 @@ BEGIN
         RETURN;
       END IF;
 
-      IF v_active_count + CASE WHEN v_request_type = 'rental' THEN v_participant_count ELSE 1 END > v_max_participants THEN
+      IF v_active_count + (CASE WHEN v_request_type = 'rental' THEN v_participant_count ELSE 1 END) > v_max_participants THEN
         RETURN QUERY SELECT
           false, NULL::uuid, NULL::integer,
           '今回の応募人数では募集定員を超えるため採用できません'::text;
