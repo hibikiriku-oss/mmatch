@@ -12,6 +12,8 @@ import {
 
 import { enforceAdminRoleForRequest } from "@/lib/admin-role-context";
 const supabase = createLazySupabaseClient(undefined);
+const QUERY_BATCH_SIZE = 500;
+const MATCH_BATCH_SIZE = 1000;
 
 function privateJson(body: unknown, init?: ResponseInit) {
   const headers = new Headers(init?.headers);
@@ -122,46 +124,51 @@ export async function GET(request: NextRequest) {
       );
     }
 
-    // 自分の案件を取得
-    const {
-      data: requests,
-      error: requestsError,
-    } = await supabase
-      .from("performance_requests")
-      .select(`
-        id,
-        title,
-        description,
-        performance_date,
-        application_deadline,
-        start_time,
-        end_time,
-        area,
-        instruments,
-        genres,
-        reward,
-        request_type,
-        status,
-        created_at
-      `)
-      .eq("facility_id", facility.id)
-      .is("deleted_at", null)
-      .order("performance_date", {
-        ascending: true,
-      });
+    // 施設案件一覧は画面側で全件を検索・絞り込み・並び替えするため、
+    // Supabaseの1,000行上限を超えても欠落しないよう範囲取得します。
+    const requestRows: Array<Record<string, any>> = [];
 
-    if (requestsError) {
-      logSafeServerError("案件取得エラー:", requestsError);
+    for (let offset = 0; ; offset += QUERY_BATCH_SIZE) {
+      const { data: requestBatch, error: requestsError } = await supabase
+        .from("performance_requests")
+        .select(`
+          id,
+          title,
+          description,
+          performance_date,
+          application_deadline,
+          start_time,
+          end_time,
+          area,
+          instruments,
+          genres,
+          reward,
+          request_type,
+          status,
+          created_at
+        `)
+        .eq("facility_id", facility.id)
+        .is("deleted_at", null)
+        .order("performance_date", { ascending: true })
+        .order("id", { ascending: true })
+        .range(offset, offset + QUERY_BATCH_SIZE - 1);
 
-      return privateJson(
-        {
-          error: "案件一覧の取得に失敗しました",
-        },
-        { status: 500 }
-      );
+      if (requestsError) {
+        logSafeServerError("案件取得エラー:", requestsError);
+
+        return privateJson(
+          { error: "案件一覧の取得に失敗しました" },
+          { status: 500 }
+        );
+      }
+
+      const batch = requestBatch || [];
+      requestRows.push(...batch);
+
+      if (batch.length < QUERY_BATCH_SIZE) break;
     }
 
-    const requestList = (requests || []).map((item) => ({
+    const requestList = requestRows.map((item) => ({
       ...item,
       request_type:
         item.request_type === "festival"
@@ -185,34 +192,41 @@ export async function GET(request: NextRequest) {
       completed_at: string | null;
     }> = [];
 
-    if (requestIds.length > 0) {
-      const {
-        data: matchData,
-        error: matchesError,
-      } = await supabase
-        .from("matches")
-        .select("request_id, performance_status, completed_at")
-        .in("request_id", requestIds)
-        .eq("status", "active");
-
-      if (matchesError) {
-        logSafeServerError("マッチング情報取得エラー:", matchesError);
-
-        return privateJson(
-          {
-            error: "マッチング情報の取得に失敗しました",
-          },
-          { status: 500 }
-        );
-      }
-
-      // 過去のキャンセル履歴は一覧の表示状態に不要です。
-      // NULL の performance_status は従来どおり有効なマッチとして扱います。
-      activeMatches.push(
-        ...(matchData || []).filter(
-          (match) => match.performance_status !== "cancelled"
-        )
+    // request_id のIN条件と返却行数を小さく保ち、履歴が増えても集計を欠落させません。
+    for (let requestOffset = 0; requestOffset < requestIds.length; requestOffset += QUERY_BATCH_SIZE) {
+      const requestIdBatch = requestIds.slice(
+        requestOffset,
+        requestOffset + QUERY_BATCH_SIZE
       );
+
+      for (let matchOffset = 0; ; matchOffset += MATCH_BATCH_SIZE) {
+        const { data: matchData, error: matchesError } = await supabase
+          .from("matches")
+          .select("request_id, performance_status, completed_at")
+          .in("request_id", requestIdBatch)
+          .eq("status", "active")
+          .range(matchOffset, matchOffset + MATCH_BATCH_SIZE - 1);
+
+        if (matchesError) {
+          logSafeServerError("マッチング情報取得エラー:", matchesError);
+
+          return privateJson(
+            { error: "マッチング情報の取得に失敗しました" },
+            { status: 500 }
+          );
+        }
+
+        const batch = matchData || [];
+        // 過去のキャンセル履歴は一覧の表示状態に不要です。
+        // NULL の performance_status は従来どおり有効なマッチとして扱います。
+        activeMatches.push(
+          ...batch.filter(
+            (match) => match.performance_status !== "cancelled"
+          )
+        );
+
+        if (batch.length < MATCH_BATCH_SIZE) break;
+      }
     }
 
     // 案件ごとに有効なマッチ数と完了状態だけを集計します。
