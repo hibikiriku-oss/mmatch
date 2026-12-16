@@ -26,6 +26,7 @@ type PerformanceRequest = {
   reward: number | null;
   request_type: string;
   max_participants: number | null;
+  min_participants: number | null;
   participation_fee: number | null;
   rental_fee: number | null;
   status: string;
@@ -923,12 +924,23 @@ export default function PerformerRequestsPage() {
                         {request.max_participants != null && (
                           <div className="flex items-center justify-between gap-3 text-sm">
                             <span className="text-gray-500">
-                              👥 最大参加人数
+                              👥 {["live", "festival", "session"].includes(request.request_type) ? "最大募集組数" : "最大参加人数"}
                             </span>
                             <span className="font-semibold text-gray-800">
-                              {request.max_participants}人
+                              {request.max_participants}{["live", "festival", "session"].includes(request.request_type) ? "組" : "人"}
                             </span>
                           </div>
+                        )}
+                        {request.min_participants != null && (
+                          <>
+                            <div className="flex items-center justify-between gap-3 text-sm">
+                              <span className="text-gray-500">最低開催組数</span>
+                              <span className="font-semibold text-gray-800">{request.min_participants}組</span>
+                            </div>
+                            <p className="rounded-lg bg-amber-50 px-3 py-2 text-xs leading-5 text-amber-800">
+                              募集期限までに最低開催組数に達しない場合、イベント／セッションは中止となります。
+                            </p>
+                          </>
                         )}
 
                         {["live", "festival", "session"].includes(
