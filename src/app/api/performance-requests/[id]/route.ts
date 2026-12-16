@@ -241,8 +241,26 @@ export async function GET(
         })()
       : facilityRelation;
 
+    const { data: activeMatches, error: activeMatchesError } = await supabase
+      .from("matches")
+      .select("id, performance_status")
+      .eq("request_id", id)
+      .eq("status", "active");
+
+    if (activeMatchesError) {
+      console.error("成立済みマッチング数の取得に失敗しました");
+      return NextResponse.json(
+        { error: "案件のマッチング数を取得できませんでした" },
+        { status: 500, headers: { "Cache-Control": "no-store" } }
+      );
+    }
+
+    const activeMatchCount = (activeMatches || []).filter(
+      (item) => item.performance_status !== "cancelled"
+    ).length;
+
     return NextResponse.json(
-      { request: { ...data, facilities: safeFacility } },
+      { request: { ...data, facilities: safeFacility, active_match_count: activeMatchCount } },
       {
         headers: { "Cache-Control": "no-store" },
       }
