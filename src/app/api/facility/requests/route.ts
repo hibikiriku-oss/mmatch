@@ -179,12 +179,9 @@ export async function GET(request: NextRequest) {
      */
     const requestIds = requestList.map((item) => item.id);
 
-    let matches: Array<{
-      id: string;
+    const activeMatches: Array<{
       request_id: string;
-      status: string;
-      performance_status: string;
-      matched_at: string;
+      performance_status: string | null;
       completed_at: string | null;
     }> = [];
 
@@ -194,21 +191,12 @@ export async function GET(request: NextRequest) {
         error: matchesError,
       } = await supabase
         .from("matches")
-        .select(`
-          id,
-          request_id,
-          status,
-          performance_status,
-          matched_at,
-          completed_at
-        `)
+        .select("request_id, performance_status, completed_at")
         .in("request_id", requestIds)
-        .order("matched_at", {
-          ascending: false,
-        });
+        .eq("status", "active");
 
       if (matchesError) {
-        logSafeServerError("マッチング履歴取得エラー:", matchesError);
+        logSafeServerError("マッチング情報取得エラー:", matchesError);
 
         return privateJson(
           {
@@ -218,63 +206,49 @@ export async function GET(request: NextRequest) {
         );
       }
 
-      matches = matchData || [];
+      // 過去のキャンセル履歴は一覧の表示状態に不要です。
+      // NULL の performance_status は従来どおり有効なマッチとして扱います。
+      activeMatches.push(
+        ...(matchData || []).filter(
+          (match) => match.performance_status !== "cancelled"
+        )
+      );
     }
 
-    /*
-     * 案件ごとに全マッチングを集計する。
-     * イベント・レンタルなど複数の参加者を受け入れる案件では、
-     * 最新の1件がキャンセル済みでも、他に有効なマッチングが
-     * 残っていれば案件全体をキャンセル扱いにしない。
-     */
-    const matchesByRequestId = new Map<
+    // 案件ごとに有効なマッチ数と完了状態だけを集計します。
+    // 全履歴や最新履歴の詳細はこの一覧画面では使用していません。
+    const matchStatusByRequestId = new Map<
       string,
-      (typeof matches)[number][]
+      { count: number; allCompleted: boolean }
     >();
 
-    for (const match of matches) {
-      const requestMatches =
-        matchesByRequestId.get(match.request_id) || [];
+    for (const match of activeMatches) {
+      const current = matchStatusByRequestId.get(match.request_id) || {
+        count: 0,
+        allCompleted: true,
+      };
 
-      requestMatches.push(match);
-      matchesByRequestId.set(match.request_id, requestMatches);
+      current.count += 1;
+      current.allCompleted =
+        current.allCompleted &&
+        (match.performance_status === "completed" ||
+          match.completed_at !== null);
+
+      matchStatusByRequestId.set(match.request_id, current);
     }
 
     const enrichedRequests = requestList.map((item) => {
-      const requestMatches =
-        matchesByRequestId.get(item.id) || [];
-
-      const latestMatch = requestMatches[0];
-
-      const activeMatches = requestMatches.filter(
-        (match) =>
-          match.status === "active" &&
-          match.performance_status !== "cancelled"
-      );
-
-      const allActiveMatchesCompleted =
-        activeMatches.length > 0 &&
-        activeMatches.every(
-          (match) =>
-            match.performance_status === "completed" ||
-            match.completed_at !== null
-        );
-
-      let displayStatus = item.status;
-
-      if (activeMatches.length > 0) {
-        displayStatus = allActiveMatchesCompleted
-          ? "completed"
-          : "matched";
-      }
+      const matchStatus = matchStatusByRequestId.get(item.id);
+      const displayStatus =
+        matchStatus && matchStatus.count > 0
+          ? matchStatus.allCompleted
+            ? "completed"
+            : "matched"
+          : item.status;
 
       return {
         ...item,
         display_status: displayStatus,
-        latest_match_status: latestMatch?.status || null,
-        latest_performance_status:
-          latestMatch?.performance_status || null,
-        latest_match_id: latestMatch?.id || null,
       };
     });
 
