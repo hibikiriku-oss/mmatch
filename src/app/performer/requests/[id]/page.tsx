@@ -795,6 +795,11 @@ export default function PerformerRequestDetailPage() {
 
     if (!request) return;
 
+    if (request.request_type === "session") {
+      alert("セッションは個人名義でのみ応募できます。");
+      return;
+    }
+
     if (isPaidRequest && !isPaidApplicationEligible) {
       alert("謝礼ありの案件はバンドリーダーがアマチュア・プロの場合のみ応募できます。");
       return;
@@ -1272,7 +1277,7 @@ export default function PerformerRequestDetailPage() {
                 この案件に応募する
               </h2>
               <p className="mt-2 text-sm leading-6 text-gray-500">
-                個人名義またはリーダーを務めるバンド名義で応募できます。
+                {request.request_type === "session" ? "セッションは個人名義でのみ応募できます。" : "個人名義またはリーダーを務めるバンド名義で応募できます。"}
               </p>
               {isPaidRequest && (
                 <div className="mt-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm leading-6 text-amber-900">
@@ -1305,18 +1310,20 @@ export default function PerformerRequestDetailPage() {
                   👤 個人で応募
                 </button>
 
-                <button
-                  type="button"
-                  onClick={() => setApplicationMode("band")}
-                  aria-pressed={applicationMode === "band"}
-                  className={`rounded-xl border px-3 py-3 text-sm font-bold transition ${
-                    applicationMode === "band"
-                      ? "border-purple-700 bg-purple-700 text-white"
-                      : "border-gray-200 bg-white text-gray-700"
-                  }`}
-                >
-                  🎸 バンドで応募
-                </button>
+{request.request_type !== "session" && (
+                  <button
+                    type="button"
+                    onClick={() => setApplicationMode("band")}
+                    aria-pressed={applicationMode === "band"}
+                    className={`rounded-xl border px-3 py-3 text-sm font-bold transition ${
+                      applicationMode === "band"
+                        ? "border-purple-700 bg-purple-700 text-white"
+                        : "border-gray-200 bg-white text-gray-700"
+                    }`}
+                  >
+                    🎸 バンドで応募
+                  </button>
+                )}
               </div>
             </div>
 
@@ -1367,7 +1374,7 @@ export default function PerformerRequestDetailPage() {
               </>
             )}
 
-            {applicationMode === "band" && (
+            {request.request_type !== "session" && applicationMode === "band" && (
               <div className="mt-4 rounded-xl border border-purple-100 bg-purple-50 p-4">
                 <label
                   htmlFor="application-band"
