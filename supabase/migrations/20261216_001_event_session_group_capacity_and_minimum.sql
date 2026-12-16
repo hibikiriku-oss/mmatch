@@ -332,7 +332,7 @@ BEGIN
   -- ⑦ イベント・レンタルの定員を参加人数合計で判定
   IF v_event THEN
 
-    SELECT count(*)::bigint
+    SELECT CASE WHEN v_request_type = 'rental' THEN COALESCE(SUM(m.participant_count), 0)::bigint ELSE count(*)::bigint END
     INTO v_active_count
     FROM public.matches m
     WHERE m.request_id = p_request_id
@@ -352,7 +352,7 @@ BEGIN
         RETURN;
       END IF;
 
-      IF v_active_count + 1 > v_max_participants THEN
+      IF v_active_count + CASE WHEN v_request_type = 'rental' THEN v_participant_count ELSE 1 END > v_max_participants THEN
         RETURN QUERY SELECT
           false, NULL::uuid, NULL::integer,
           '今回の応募人数では募集定員を超えるため採用できません'::text;
@@ -422,7 +422,7 @@ BEGIN
   IF v_event THEN
 
     -- ⑨ 採用後の参加人数合計を再計算
-    SELECT count(*)::bigint
+    SELECT CASE WHEN v_request_type = 'rental' THEN COALESCE(SUM(m.participant_count), 0)::bigint ELSE count(*)::bigint END
     INTO v_active_count
     FROM public.matches m
     WHERE m.request_id = p_request_id
@@ -793,7 +793,7 @@ BEGIN
 
   -- イベント・レンタルは定員を確認
   IF v_event THEN
-    SELECT count(*)::bigint
+    SELECT CASE WHEN v_request_type = 'rental' THEN COALESCE(SUM(m.participant_count), 0)::bigint ELSE count(*)::bigint END
     INTO v_active_count
     FROM public.matches m
     WHERE m.request_id = v_request_id
@@ -893,7 +893,7 @@ BEGIN
 
   IF v_event THEN
     -- イベントは定員到達時のみ募集を終了
-    SELECT count(*)::bigint
+    SELECT CASE WHEN v_request_type = 'rental' THEN COALESCE(SUM(m.participant_count), 0)::bigint ELSE count(*)::bigint END
     INTO v_active_count
     FROM public.matches m
     WHERE m.request_id = v_request_id
