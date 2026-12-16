@@ -37,6 +37,7 @@ type PerformanceRequest = {
   request_type: string;
   max_participants: number | null;
   min_participants: number | null;
+  active_match_count: number;
   status: string;
   facilities: Facility | null;
 };
@@ -1116,6 +1117,8 @@ export default function PerformerRequestDetailPage() {
               request.min_participants != null && (
                 <div className="border-t border-amber-100 bg-amber-50 px-4 py-3">
                   <p className="text-sm font-bold text-amber-900">
+                    成立組数：{request.active_match_count} / 最大{request.max_participants ?? "上限なし"}組
+                    <br />
                     最低開催組数：{request.min_participants}組
                   </p>
                   <p className="mt-1 text-xs leading-5 text-amber-800">
