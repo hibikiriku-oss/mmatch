@@ -19,6 +19,7 @@ END;
 $preflight$;
 
 ALTER TABLE public.performance_requests
+  ADD COLUMN IF NOT EXISTS deleted_at timestamptz,
   ADD COLUMN IF NOT EXISTS min_participants integer;
 
 DO $constraint$
