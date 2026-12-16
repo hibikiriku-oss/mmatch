@@ -328,7 +328,7 @@ export default function FacilityRequestPage() {
           maxParticipants:
             isRentalRequest ? 1 : requestType !== "performance" ? Number(maxParticipants) : null,
           minParticipants:
-            requestType === "live" || requestType === "session" ? Number(minParticipants) : null,
+            ["live", "festival", "session"].includes(requestType) ? Number(minParticipants) : null,
           participationFee:
             requestType === "live" ||
             requestType === "festival" ||
