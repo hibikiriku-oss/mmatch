@@ -20,6 +20,9 @@ type PerformanceRequest = {
   reward: number | null;
   status: "open" | "matched" | "closed";
   request_type: "performance" | "live" | "festival" | "session" | "rental";
+  max_participants: number | null;
+  min_participants: number | null;
+  active_match_count: number;
 };
 
 type Match = {
@@ -487,6 +490,23 @@ async function handleCancelEvent() {
                 )}
               </p>
             </div>
+
+            {["live", "festival", "session"].includes(request.request_type) && (
+              <div className="rounded-xl border border-blue-100 bg-blue-50 p-4">
+                <p className="text-xs font-semibold text-blue-800">マッチング成立数（組単位）</p>
+                <p className="mt-1 text-xl font-bold text-blue-900">
+                  {request.active_match_count}組 / 最大{request.max_participants ?? "上限なし"}組
+                </p>
+                {request.min_participants != null && (
+                  <p className="mt-1 text-sm font-semibold text-blue-900">
+                    最低開催：{request.min_participants}組
+                  </p>
+                )}
+                <p className="mt-1 text-xs leading-5 text-blue-800">
+                  個人応募・バンド応募ともに、マッチング成立1件を1組として数えます。募集期限終了時に最低開催組数に達していない場合は中止されます。
+                </p>
+              </div>
+            )}
 
             {/* 演奏時間 */}
             <div>
