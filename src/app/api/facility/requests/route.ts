@@ -168,13 +168,15 @@ export async function GET(request: NextRequest) {
       if (batch.length < QUERY_BATCH_SIZE) break;
     }
 
-    const requestList = requestRows.map((item) => ({
+    const requestList: Array<Record<string, any>> = requestRows.map(
+      (item: Record<string, any>) => ({
       ...item,
       request_type:
         item.request_type === "festival"
           ? "live"
           : item.request_type,
-    }));
+      })
+    );
 
     // 案件に紐づく有効なマッチを全件集計し、表示状態を算出します。
     const requestIds = requestList.map((item) => item.id);
