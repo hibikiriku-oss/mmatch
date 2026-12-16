@@ -186,11 +186,10 @@ export async function GET(request: NextRequest) {
      */
     const requestIds = requestList.map((item) => item.id);
 
-    const activeMatches: Array<{
-      request_id: string;
-      performance_status: string | null;
-      completed_at: string | null;
-    }> = [];
+    const matchStatusByRequestId = new Map<
+      string,
+      { count: number; allCompleted: boolean }
+    >();
 
     // request_id のIN条件と返却行数を小さく保ち、履歴が増えても集計を欠落させません。
     for (let requestOffset = 0; requestOffset < requestIds.length; requestOffset += QUERY_BATCH_SIZE) {
@@ -202,9 +201,10 @@ export async function GET(request: NextRequest) {
       for (let matchOffset = 0; ; matchOffset += MATCH_BATCH_SIZE) {
         const { data: matchData, error: matchesError } = await supabase
           .from("matches")
-          .select("request_id, performance_status, completed_at")
+          .select("id, request_id, performance_status, completed_at")
           .in("request_id", requestIdBatch)
           .eq("status", "active")
+          .order("id", { ascending: true })
           .range(matchOffset, matchOffset + MATCH_BATCH_SIZE - 1);
 
         if (matchesError) {
@@ -219,36 +219,25 @@ export async function GET(request: NextRequest) {
         const batch = matchData || [];
         // 過去のキャンセル履歴は一覧の表示状態に不要です。
         // NULL の performance_status は従来どおり有効なマッチとして扱います。
-        activeMatches.push(
-          ...batch.filter(
-            (match) => match.performance_status !== "cancelled"
-          )
-        );
+        for (const match of batch) {
+          if (match.performance_status === "cancelled") continue;
+
+          const current = matchStatusByRequestId.get(match.request_id) || {
+            count: 0,
+            allCompleted: true,
+          };
+
+          current.count += 1;
+          current.allCompleted =
+            current.allCompleted &&
+            (match.performance_status === "completed" ||
+              match.completed_at !== null);
+
+          matchStatusByRequestId.set(match.request_id, current);
+        }
 
         if (batch.length < MATCH_BATCH_SIZE) break;
       }
-    }
-
-    // 案件ごとに有効なマッチ数と完了状態だけを集計します。
-    // 全履歴や最新履歴の詳細はこの一覧画面では使用していません。
-    const matchStatusByRequestId = new Map<
-      string,
-      { count: number; allCompleted: boolean }
-    >();
-
-    for (const match of activeMatches) {
-      const current = matchStatusByRequestId.get(match.request_id) || {
-        count: 0,
-        allCompleted: true,
-      };
-
-      current.count += 1;
-      current.allCompleted =
-        current.allCompleted &&
-        (match.performance_status === "completed" ||
-          match.completed_at !== null);
-
-      matchStatusByRequestId.set(match.request_id, current);
     }
 
     const enrichedRequests = requestList.map((item) => {
