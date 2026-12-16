@@ -176,14 +176,7 @@ export async function GET(request: NextRequest) {
           : item.request_type,
     }));
 
-    /*
-     * 案件に紐づくマッチング履歴を取得する。
-     *
-     * 同じ案件が
-     * 「マッチング → キャンセル → 再マッチング」
-     * される可能性があるため、
-     * matched_at の新しい順で取得する。
-     */
+    // 案件に紐づく有効なマッチを全件集計し、表示状態を算出します。
     const requestIds = requestList.map((item) => item.id);
 
     const matchStatusByRequestId = new Map<
@@ -192,7 +185,11 @@ export async function GET(request: NextRequest) {
     >();
 
     // request_id のIN条件と返却行数を小さく保ち、履歴が増えても集計を欠落させません。
-    for (let requestOffset = 0; requestOffset < requestIds.length; requestOffset += QUERY_BATCH_SIZE) {
+    for (
+      let requestOffset = 0;
+      requestOffset < requestIds.length;
+      requestOffset += QUERY_BATCH_SIZE
+    ) {
       const requestIdBatch = requestIds.slice(
         requestOffset,
         requestOffset + QUERY_BATCH_SIZE
