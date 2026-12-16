@@ -417,6 +417,7 @@ export default function FacilityRequestPage() {
             </div>
 
             {requestType !== "performance" && !isRentalRequest && (
+              <>
               <div className="mb-5">
                 <label className="font-bold text-sm text-gray-800 mb-2 block">
                   最大募集組数 <span className="text-red-500">＊必須</span>
@@ -454,6 +455,7 @@ export default function FacilityRequestPage() {
                   募集期限終了時にこの組数に達していない場合は、開催中止となり成立済みのマッチングもキャンセルされます。
                 </p>
               </div>
+              </>
             )}
             
             <div className="mb-5">
