@@ -384,6 +384,7 @@ export async function GET(request: NextRequest) {
           reward,
           request_type,
           max_participants,
+          min_participants,
           participation_fee,
           rental_fee,
           target_levels,
@@ -687,6 +688,7 @@ export async function POST(request: NextRequest) {
       targetLevels,
       requestType = "performance",
       maxParticipants,
+      minParticipants,
       participationFee,
       rentalFee,
       venue_address,
@@ -759,6 +761,19 @@ export async function POST(request: NextRequest) {
     ) {
       return NextResponse.json(
         { error: "最大参加人数は1人以上で入力してください" },
+        { status: 400 }
+      );
+    }
+
+    const isGroupRequest = ["live", "festival", "session"].includes(requestType);
+    if (
+      isGroupRequest &&
+      (!Number.isInteger(Number(minParticipants)) ||
+        Number(minParticipants) < 1 ||
+        Number(minParticipants) > Number(maxParticipants))
+    ) {
+      return NextResponse.json(
+        { error: "最低開催組数は1組以上で、最大募集組数以下にしてください" },
         { status: 400 }
       );
     }
@@ -1071,6 +1086,8 @@ export async function POST(request: NextRequest) {
         request_type: requestType === "festival" ? "live" : requestType,
         max_participants:
           requestType === "rental" ? 1 : requestType !== "performance" ? Number(maxParticipants) : null,
+        min_participants:
+          ["live", "festival", "session"].includes(requestType) ? Number(minParticipants) : null,
         participation_fee:
           ["live", "festival", "session"].includes(requestType) &&
           participationFee !== "" &&
