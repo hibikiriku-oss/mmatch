@@ -27,7 +27,7 @@ type DateType = "weekday" | "weekendHoliday" | "";
 function getAreaPrefecture(value: string): string {
   const normalized = value
     .normalize("NFKC")
-    .replace(/[ 　\\t]/g, "")
+    .replace(/[ 　\t]/g, "")
     .trim();
 
   return normalized.match(/^(北海道|東京都|大阪府|京都府|.{2,3}県)/)?.[0] ?? "";
