@@ -165,6 +165,7 @@ export async function GET(
   reward,
   request_type,
   max_participants,
+  min_participants,
   participation_fee,
   rental_fee,
   target_levels,
@@ -308,7 +309,7 @@ export async function PATCH(
       await supabase
         .from("performance_requests")
         .select(
-          "id, facility_id, status, request_type, participation_fee, rental_fee, deleted_at"
+          "id, facility_id, status, request_type, max_participants, min_participants, participation_fee, rental_fee, deleted_at"
         )
         .eq("id", id)
         .is("deleted_at", null)
@@ -457,6 +458,27 @@ export async function PATCH(
         : Number(body.rental_fee);
 
     const requestType = existingRequest.request_type;
+    const isGroupRequest = ["live", "festival", "session"].includes(requestType);
+    const maxParticipants = isGroupRequest
+      ? Number(body.max_participants ?? existingRequest.max_participants)
+      : requestType === "rental" ? 1 : null;
+    const minParticipants = isGroupRequest
+      ? Number(body.min_participants ?? existingRequest.min_participants)
+      : null;
+
+    if (
+      isGroupRequest &&
+      (!Number.isInteger(maxParticipants) ||
+        maxParticipants < 1 ||
+        !Number.isInteger(minParticipants) ||
+        minParticipants < 1 ||
+        minParticipants > maxParticipants)
+    ) {
+      return NextResponse.json(
+        { error: "最低開催組数と最大募集組数を確認してください" },
+        { status: 400 }
+      );
+    }
 
     if (
       participationFee !== null &&
@@ -590,7 +612,8 @@ export async function PATCH(
         genres: requestType === "rental" ? [] : genres,
         reward,
         target_levels: normalizedTargetLevels,
-        ...(requestType === "rental" ? { max_participants: 1 } : {}),
+        max_participants: maxParticipants,
+        min_participants: minParticipants,
         participation_fee:
           ["live", "festival", "session"].includes(requestType)
             ? participationFee
