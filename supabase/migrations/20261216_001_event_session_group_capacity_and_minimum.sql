@@ -1034,7 +1034,6 @@ BEGIN
     WHERE pr.request_type IN ('live', 'festival', 'session')
       AND pr.application_deadline < v_today
       AND pr.status IN ('open', 'matched')
-      AND pr.deleted_at IS NULL
     ORDER BY pr.application_deadline, pr.id
     LIMIT GREATEST(1, LEAST(COALESCE(p_limit, 100), 1000))
     FOR UPDATE OF pr SKIP LOCKED
