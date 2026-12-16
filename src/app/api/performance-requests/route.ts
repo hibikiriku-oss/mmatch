@@ -343,7 +343,11 @@ export async function GET(request: NextRequest) {
         : null;
 
     const escapedKeyword = keyword.replace(/[,%()]/g, " ");
-    const allMatchingRequests: Record<string, any>[] = [];
+    const from = (page - 1) * limit;
+    const matchingPageRequests: Record<string, any>[] = [];
+    let totalMatchingRequests = 0;
+    const holidayDates = new Set<string>();
+    const loadedHolidayYears = new Set<number>();
 
     for (let offset = 0; ; offset += FETCH_BATCH_SIZE) {
       let query = supabase
@@ -488,51 +492,69 @@ export async function GET(request: NextRequest) {
       }
 
       const batch = data || [];
-      allMatchingRequests.push(...batch);
+      let filteredBatch = batch;
+
+      // 取得順はDB側で確定済みなので、後段の厳密な条件もバッチ単位で適用できます。
+      // 全件をメモリに保持せず、要求ページ分だけを残します。
+      if (performerAreas !== null && performerAreas.length > 0) {
+        filteredBatch = filteredBatch.filter((item) => {
+          const requestArea =
+            typeof item.area === "string" ? item.area.trim() : "";
+
+          if (!requestArea) return true;
+
+          return performerAreas.some((performerArea) =>
+            areaMatches(performerArea, requestArea)
+          );
+        });
+      }
+
+      if (dateType && filteredBatch.length > 0) {
+        const years = Array.from(
+          new Set(
+            filteredBatch.map((item) =>
+              Number(String(item.performance_date).slice(0, 4))
+            )
+          )
+        ).filter((year) => Number.isInteger(year) && year > 0);
+        const missingYears = years.filter(
+          (year) => !loadedHolidayYears.has(year)
+        );
+
+        if (missingYears.length > 0) {
+          for (const holidayDate of getJapanHolidayDates(missingYears)) {
+            holidayDates.add(holidayDate);
+          }
+          for (const year of missingYears) {
+            loadedHolidayYears.add(year);
+          }
+        }
+
+        filteredBatch = filteredBatch.filter((item) =>
+          matchesDateType(
+            String(item.performance_date).slice(0, 10),
+            dateType,
+            holidayDates
+          )
+        );
+      }
+
+      for (const item of filteredBatch) {
+        if (
+          totalMatchingRequests >= from &&
+          totalMatchingRequests < from + limit
+        ) {
+          matchingPageRequests.push(item);
+        }
+        totalMatchingRequests += 1;
+      }
 
       if (batch.length < FETCH_BATCH_SIZE) break;
     }
 
-    let filteredRequests = allMatchingRequests;
-
-    // 活動エリアの自動絞り込み。エリア未設定の案件は除外しません。
-    if (performerAreas !== null && performerAreas.length > 0) {
-      filteredRequests = filteredRequests.filter((item) => {
-        const requestArea =
-          typeof item.area === "string" ? item.area.trim() : "";
-
-        if (!requestArea) return true;
-
-        return performerAreas.some((performerArea) =>
-          areaMatches(performerArea, requestArea)
-        );
-      });
-    }
-
-    if (dateType) {
-      const years = filteredRequests.map((item) =>
-        Number(String(item.performance_date).slice(0, 4))
-      );
-
-      const holidayDates = getJapanHolidayDates(years);
-
-      filteredRequests = filteredRequests.filter((item) =>
-        matchesDateType(
-          String(item.performance_date).slice(0, 10),
-          dateType,
-          holidayDates
-        )
-      );
-    }
-
     // 時間帯の絞り込みと並び替えは、取得クエリ側で処理済みです。
-
-    const total = filteredRequests.length;
-    const from = (page - 1) * limit;
-    const selectedRequests = filteredRequests.slice(
-      from,
-      from + limit
-    );
+    const total = totalMatchingRequests;
+    const selectedRequests = matchingPageRequests;
 
     // 未ログイン利用者には施設プロフィール情報を返さない。
     const requests: typeof selectedRequests = selectedRequests.map((item) => {
