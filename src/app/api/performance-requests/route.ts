@@ -127,31 +127,21 @@ async function isPerformerUser(userId: string): Promise<boolean> {
  * areas に有効な値があれば areas を優先し、
  * 空の場合のみ従来の area を使用します。
  */
-async function getPerformerAreas(userId: string): Promise<string[]> {
-  const { data: user, error: userError } = await supabase
-    .from("users")
-    .select("id")
-    .eq("id", userId)
-    .eq("account_status", "active")
-    .maybeSingle();
-
-  if (userError) {
-    throw new Error(`ユーザー取得エラー: ${userError.message}`);
-  }
-
-  if (!user) return [];
-
+async function getPerformerProfile(
+  userId: string
+): Promise<{ id: string; areas: string[] } | null> {
+  // 呼び出し元で有効な演奏者ユーザーを確認済みのため、users の再取得は不要です。
   const { data: performer, error: performerError } = await supabase
     .from("performers")
-    .select("area, areas")
-    .eq("user_id", user.id)
+    .select("id, area, areas")
+    .eq("user_id", userId)
     .maybeSingle();
 
   if (performerError) {
     throw new Error(`演奏者プロフィール取得エラー: ${performerError.message}`);
   }
 
-  if (!performer) return [];
+  if (!performer) return null;
 
   const savedAreas = Array.isArray(performer.areas)
     ? performer.areas
@@ -162,13 +152,13 @@ async function getPerformerAreas(userId: string): Promise<string[]> {
         .map((value) => value.trim())
     : [];
 
-  if (savedAreas.length > 0) {
-    return Array.from(new Set(savedAreas));
-  }
+  const areas = savedAreas.length > 0
+    ? Array.from(new Set(savedAreas))
+    : typeof performer.area === "string" && performer.area.trim()
+      ? [performer.area.trim()]
+      : [];
 
-  return typeof performer.area === "string" && performer.area.trim()
-    ? [performer.area.trim()]
-    : [];
+  return { id: performer.id, areas };
 }
 
 // 演奏依頼一覧取得
@@ -343,9 +333,13 @@ export async function GET(request: NextRequest) {
       canViewPerformerDetails = role.role === "performer";
     }
 
+    const performerProfile =
+      canViewPerformerDetails && userId
+        ? await getPerformerProfile(userId)
+        : null;
     const performerAreas =
       canViewPerformerDetails && userId
-        ? await getPerformerAreas(userId)
+        ? performerProfile?.areas ?? []
         : null;
 
     const escapedKeyword = keyword.replace(/[,%()]/g, " ");
@@ -567,27 +561,18 @@ export async function GET(request: NextRequest) {
       application_status: null as string | null,
     }));
 
-    if (canViewPerformerDetails && userId && requests.length > 0) {
-      const { data: performer, error: performerError } = await supabase
-        .from("performers")
-        .select("id")
-        .eq("user_id", userId)
-        .maybeSingle();
-
-      if (performerError) {
-        throw new Error(
-          `演奏者プロフィール取得エラー: ${performerError.message}`
-        );
-      }
-
-      if (performer) {
+    if (
+      canViewPerformerDetails &&
+      performerProfile &&
+      requests.length > 0
+    ) {
         const requestIds = requests.map((item) => item.id);
 
         const { data: applications, error: applicationsError } =
           await supabase
             .from("applications")
             .select("request_id, status")
-            .eq("performer_id", performer.id)
+            .eq("performer_id", performerProfile.id)
             .in("request_id", requestIds);
 
         if (applicationsError) {
@@ -608,7 +593,6 @@ export async function GET(request: NextRequest) {
           application_status:
             applicationStatusByRequestId.get(item.id) ?? null,
         }));
-      }
     }
 
     return NextResponse.json(
