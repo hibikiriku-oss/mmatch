@@ -331,8 +331,8 @@ export default function FacilityRequestEditPage() {
       return;
     }
 
-    if (applicationDeadline >= performanceDate) {
-      setError("募集期限は開催日の前日までに設定してください");
+    if (isSession ? applicationDeadline > performanceDate : applicationDeadline >= performanceDate) {
+      setError(isSession ? "セッションの募集期限は開催日当日までに設定してください" : "募集期限は開催日の前日までに設定してください");
       return;
     }
 
@@ -629,7 +629,7 @@ export default function FacilityRequestEditPage() {
                         const d = new Date(
                           `${performanceDate}T00:00:00Z`
                         );
-                        d.setUTCDate(d.getUTCDate() - 1);
+                        isSession ? d : d.setUTCDate(d.getUTCDate() - 1);
                         return d.toISOString().slice(0, 10);
                       })()
                     : undefined
@@ -644,7 +644,7 @@ export default function FacilityRequestEditPage() {
                 {formatDate(request.application_deadline) || "未設定"}
               </p>
               <p className="text-xs text-gray-500 mt-1 leading-relaxed">
-                今日以降、開催日の前日までを指定してください。
+                今日以降、{isSession ? "開催日当日まで" : "開催日の前日まで"}を指定してください。
                 募集期限を過ぎると演奏者は応募できなくなります。
               </p>
             </div>
