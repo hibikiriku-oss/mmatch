@@ -34,6 +34,7 @@ type PerformanceRequest = {
   instruments: string[];
   genres: string[];
   reward: number | null;
+  participation_fee: number | null;
   request_type: string;
   max_participants: number | null;
   min_participants: number | null;
@@ -1138,11 +1139,20 @@ export default function PerformerRequestDetailPage() {
               </div>
             )}
 
-            {request.reward !== null && (
+            {request.request_type === "session" ? (
               <div className="border-t border-gray-100 px-4 py-3">
-                <p className="text-xs font-medium text-gray-500">
-                  謝礼
+                <p className="text-xs font-medium text-gray-500">参加費</p>
+                <p className="mt-1 text-lg font-bold text-gray-900">
+                  {request.participation_fee == null
+                    ? "未設定"
+                    : request.participation_fee === 0
+                      ? "無料"
+                      : `🎟️ ${request.participation_fee.toLocaleString()}円`}
                 </p>
+              </div>
+            ) : request.reward !== null && (
+              <div className="border-t border-gray-100 px-4 py-3">
+                <p className="text-xs font-medium text-gray-500">謝礼</p>
                 <p className="mt-1 text-lg font-bold text-gray-900">
                   💰 {request.reward.toLocaleString()}円
                 </p>
