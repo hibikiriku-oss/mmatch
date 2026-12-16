@@ -486,7 +486,9 @@ export async function PATCH(
 
     if (
       isGroupRequest &&
-      (!Number.isInteger(maxParticipants) ||
+      (maxParticipants === null ||
+        minParticipants === null ||
+        !Number.isInteger(maxParticipants) ||
         maxParticipants < 1 ||
         !Number.isInteger(minParticipants) ||
         minParticipants < 1 ||
