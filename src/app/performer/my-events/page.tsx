@@ -379,7 +379,7 @@ export default function PerformerMyEventsPage() {
                           event.performers?.users?.display_name ||
                           "演奏者"}
                         {" ・ "}
-                        参加 {event.participant_count}/{event.capacity}人
+                        参加 {event.participant_count}/{event.capacity}人（最低{event.min_participants}人）
                       </p>
                     )}
                     <button
