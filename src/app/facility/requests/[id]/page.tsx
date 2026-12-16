@@ -18,6 +18,7 @@ type PerformanceRequest = {
   instruments: string[];
   genres: string[];
   reward: number | null;
+  participation_fee: number | null;
   status: "open" | "matched" | "closed";
   request_type: "performance" | "live" | "festival" | "session" | "rental";
   max_participants: number | null;
@@ -546,19 +547,21 @@ async function handleCancelEvent() {
               </div>
             )}
 
-            {/* 謝礼 */}
+            {/* 謝礼・参加費 */}
             <div>
               <p className="text-xs font-medium text-gray-400">
-                謝礼
+                {request.request_type === "session" ? "参加費" : "謝礼"}
               </p>
-
               <p className="mt-1 font-bold text-gray-900">
-                💰{" "}
-                {request.reward !== null &&
-                request.reward !== undefined &&
-                request.reward > 0
-                  ? `${request.reward.toLocaleString()}円`
-                  : "ボランティア"}
+                {request.request_type === "session"
+                  ? request.participation_fee == null
+                    ? "未設定"
+                    : request.participation_fee === 0
+                      ? "無料"
+                      : `🎟️ ${request.participation_fee.toLocaleString()}円`
+                  : `💰 ${request.reward !== null && request.reward !== undefined && request.reward > 0
+                      ? `${request.reward.toLocaleString()}円`
+                      : "ボランティア"}`}
               </p>
             </div>
 
