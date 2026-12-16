@@ -454,9 +454,30 @@ export async function GET(request: NextRequest) {
         query = query.gt("reward", 0);
       }
 
-      query = query
-        .order("created_at", { ascending: false })
-        .range(offset, offset + FETCH_BATCH_SIZE - 1);
+      // 時間帯条件はDB側で先に絞り込み、不要な行をアプリ側へ転送しません。
+      // matchesTimeRange と同じく、募集時間と希望時間の重なりを判定します。
+      if (timeStart && timeEnd) {
+        query = query.lt("start_time", timeEnd).gt("end_time", timeStart);
+      } else if (timeStart) {
+        query = query.gt("end_time", timeStart);
+      } else if (timeEnd) {
+        query = query.lt("start_time", timeEnd);
+      }
+
+      // 並び替えもDB側に寄せ、全件取得後のJavaScriptソートを避けます。
+      // 同時刻の順序を安定させるため、最後にIDをタイブレーカーとして使います。
+      if (sort === "date") {
+        query = query
+          .order("performance_date", { ascending: true })
+          .order("created_at", { ascending: false })
+          .order("id", { ascending: false });
+      } else {
+        query = query
+          .order("created_at", { ascending: false })
+          .order("id", { ascending: false });
+      }
+
+      query = query.range(offset, offset + FETCH_BATCH_SIZE - 1);
 
       const { data, error } = await query;
 
@@ -506,38 +527,7 @@ export async function GET(request: NextRequest) {
       );
     }
 
-    if (timeStart || timeEnd) {
-      filteredRequests = filteredRequests.filter((item) =>
-        matchesTimeRange(
-          item.start_time,
-          item.end_time,
-          timeStart,
-          timeEnd
-        )
-      );
-    }
-
-    if (sort === "date") {
-      filteredRequests.sort((a, b) => {
-        const dateComparison = String(a.performance_date).localeCompare(
-          String(b.performance_date)
-        );
-
-        if (dateComparison !== 0) return dateComparison;
-
-        return String(b.created_at).localeCompare(String(a.created_at));
-      });
-    } else {
-      filteredRequests.sort((a, b) => {
-        const createdComparison = String(b.created_at).localeCompare(
-          String(a.created_at)
-        );
-
-        if (createdComparison !== 0) return createdComparison;
-
-        return String(b.id).localeCompare(String(a.id));
-      });
-    }
+    // 時間帯の絞り込みと並び替えは、取得クエリ側で処理済みです。
 
     const total = filteredRequests.length;
     const from = (page - 1) * limit;
