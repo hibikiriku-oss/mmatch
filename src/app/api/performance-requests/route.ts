@@ -130,7 +130,7 @@ async function isPerformerUser(userId: string): Promise<boolean> {
 async function getPerformerProfile(
   userId: string
 ): Promise<{ id: string; areas: string[] } | null> {
-  // 呼び出し元で有効な演奏者ユーザーを確認済みのため、users の再取得は不要です。
+  // 呼び出し元で閲覧権限を確認済みのため、users の再取得は不要です。
   const { data: performer, error: performerError } = await supabase
     .from("performers")
     .select("id, area, areas")
@@ -566,33 +566,33 @@ export async function GET(request: NextRequest) {
       performerProfile &&
       requests.length > 0
     ) {
-        const requestIds = requests.map((item) => item.id);
+      const requestIds = requests.map((item) => item.id);
 
-        const { data: applications, error: applicationsError } =
-          await supabase
-            .from("applications")
-            .select("request_id, status")
-            .eq("performer_id", performerProfile.id)
-            .in("request_id", requestIds);
+      const { data: applications, error: applicationsError } =
+        await supabase
+          .from("applications")
+          .select("request_id, status")
+          .eq("performer_id", performerProfile.id)
+          .in("request_id", requestIds);
 
-        if (applicationsError) {
-          throw new Error(
-            `応募状況取得エラー: ${applicationsError.message}`
-          );
-        }
-
-        const applicationStatusByRequestId = new Map(
-          (applications || []).map((application) => [
-            application.request_id,
-            application.status,
-          ])
+      if (applicationsError) {
+        throw new Error(
+          `応募状況取得エラー: ${applicationsError.message}`
         );
+      }
 
-        requestsWithApplicationStatus = requests.map((item) => ({
-          ...item,
-          application_status:
-            applicationStatusByRequestId.get(item.id) ?? null,
-        }));
+      const applicationStatusByRequestId = new Map(
+        (applications || []).map((application) => [
+          application.request_id,
+          application.status,
+        ])
+      );
+
+      requestsWithApplicationStatus = requests.map((item) => ({
+        ...item,
+        application_status:
+          applicationStatusByRequestId.get(item.id) ?? null,
+      }));
     }
 
     return NextResponse.json(
