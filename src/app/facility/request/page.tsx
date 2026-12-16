@@ -98,6 +98,7 @@ export default function FacilityRequestPage() {
 
   const [requestType, setRequestType] = useState("performance");
   const [maxParticipants, setMaxParticipants] = useState("");
+  const [minParticipants, setMinParticipants] = useState("");
   const [participationFee, setParticipationFee] = useState("");
   const [rentalFee, setRentalFee] = useState("");
 
@@ -240,6 +241,17 @@ export default function FacilityRequestPage() {
     }
 
     if (
+      requestType !== "performance" && !isRentalRequest &&
+      (!minParticipants ||
+        !Number.isInteger(Number(minParticipants)) ||
+        Number(minParticipants) < 1 ||
+        Number(minParticipants) > Number(maxParticipants))
+    ) {
+      alert("最低開催組数は1組以上で、最大募集組数以下にしてください");
+      return;
+    }
+
+    if (
       participationFee !== "" &&
       (!Number.isInteger(Number(participationFee)) ||
         Number(participationFee) < 0)
@@ -315,6 +327,8 @@ export default function FacilityRequestPage() {
           requestType,
           maxParticipants:
             isRentalRequest ? 1 : requestType !== "performance" ? Number(maxParticipants) : null,
+          minParticipants:
+            requestType === "live" || requestType === "session" ? Number(minParticipants) : null,
           participationFee:
             requestType === "live" ||
             requestType === "festival" ||
@@ -405,7 +419,7 @@ export default function FacilityRequestPage() {
             {requestType !== "performance" && !isRentalRequest && (
               <div className="mb-5">
                 <label className="font-bold text-sm text-gray-800 mb-2 block">
-                  最大参加人数 <span className="text-red-500">＊必須</span>
+                  最大募集組数 <span className="text-red-500">＊必須</span>
                 </label>
                 <input
                   type="number"
@@ -418,7 +432,26 @@ export default function FacilityRequestPage() {
                   required
                 />
                 <p className="text-xs text-gray-500 mt-2">
-                  この募集で受け入れる演奏者の最大人数です
+                  成立したマッチングの上限です。個人応募・バンド応募ともに1件を1組として数えます。
+                </p>
+              </div>
+              <div className="mb-5">
+                <label className="font-bold text-sm text-gray-800 mb-2 block">
+                  最低開催組数 <span className="text-red-500">＊必須</span>
+                </label>
+                <input
+                  type="number"
+                  min="1"
+                  max={maxParticipants || undefined}
+                  step="1"
+                  value={minParticipants}
+                  onChange={(e) => setMinParticipants(e.target.value)}
+                  placeholder="例：3"
+                  className={inputClass}
+                  required
+                />
+                <p className="text-xs text-gray-500 mt-2">
+                  募集期限終了時にこの組数に達していない場合は、開催中止となり成立済みのマッチングもキャンセルされます。
                 </p>
               </div>
             )}
