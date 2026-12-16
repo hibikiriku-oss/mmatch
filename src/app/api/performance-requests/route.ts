@@ -24,10 +24,6 @@ const VALID_TARGET_LEVELS = ["beginner", "amateur", "pro"] as const;
 type TargetLevel = (typeof VALID_TARGET_LEVELS)[number];
 type DateType = "weekday" | "weekendHoliday" | "";
 
-function normalizeTime(value: string | null | undefined) {
-  return value ? value.slice(0, 5) : "";
-}
-
 // 日本時間で今日の日付を YYYY-MM-DD 形式で取得
 function getJapanToday(): string {
   const parts = new Intl.DateTimeFormat("en-CA", {
@@ -97,26 +93,6 @@ function matchesDateType(
   if (dateType === "weekendHoliday") return isWeekend || isHoliday;
 
   return true;
-}
-
-function matchesTimeRange(
-  requestStart: string,
-  requestEnd: string,
-  filterStart: string,
-  filterEnd: string
-) {
-  if (!filterStart && !filterEnd) return true;
-
-  const start = normalizeTime(requestStart);
-  const end = normalizeTime(requestEnd);
-
-  if (filterStart && filterEnd) {
-    return start < filterEnd && end > filterStart;
-  }
-
-  if (filterStart) return end > filterStart;
-
-  return start < filterEnd;
 }
 
 /**
