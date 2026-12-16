@@ -43,6 +43,7 @@ export async function GET(request: NextRequest) {
 
     let checkedCount = 0;
     let cancelledCount = 0;
+    let closedCount = 0;
     let skippedCount = 0;
     let errorCount = 0;
 
@@ -51,9 +52,28 @@ export async function GET(request: NextRequest) {
       const confirmedCount = (event.live_event_participants || [])
         .filter((participant) => participant.status === "confirmed").length;
 
-      // Minimum met: keep the event. Its deadline already prevents new applications.
+      // Minimum met: close the application window in the listing state so this
+      // expired event is removed from future cron batches. The closed event remains
+      // visible in the public list, but join_live_event can no longer accept entries.
       if (confirmedCount >= event.min_participants) {
-        skippedCount++;
+        const { data: closedEvent, error: closeError } = await supabase
+          .from("live_events")
+          .update({ status: "closed" })
+          .eq("id", event.id)
+          .eq("status", "open")
+          .lte("application_deadline", now)
+          .select("id")
+          .maybeSingle();
+
+        if (closeError) {
+          errorCount++;
+          console.error("ライブ募集の締切処理エラー:", closeError.message);
+        } else if (closedEvent) {
+          closedCount++;
+        } else {
+          // Another request may have changed the event after the candidate query.
+          skippedCount++;
+        }
         continue;
       }
 
@@ -86,6 +106,7 @@ export async function GET(request: NextRequest) {
       success: errorCount === 0,
       checkedCount,
       cancelledCount,
+      closedCount,
       skippedCount,
       errorCount,
       checkedAt: now,
