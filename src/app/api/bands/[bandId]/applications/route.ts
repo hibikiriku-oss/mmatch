@@ -471,7 +471,7 @@ export async function POST(
       error: performanceRequestError,
     } = await supabase
       .from("performance_requests")
-      .select("id, status, reward, application_deadline")
+      .select("id, status, request_type, reward, application_deadline")
       .eq("id", input.requestId)
       .maybeSingle();
 
@@ -488,6 +488,13 @@ export async function POST(
       return privateJson(
         { error: "この案件は現在応募できません" },
         { status: 409 }
+      );
+    }
+
+    if (performanceRequest.request_type === "session") {
+      return privateJson(
+        { error: "セッションは個人名義でのみ応募できます" },
+        { status: 400 }
       );
     }
 
