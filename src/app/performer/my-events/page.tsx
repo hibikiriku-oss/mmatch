@@ -13,6 +13,7 @@ type LiveEvent = {
   start_time: string;
   end_time: string | null;
   capacity: number;
+  min_participants: number;
   participant_count: number;
   status: string;
   is_mine: boolean;
