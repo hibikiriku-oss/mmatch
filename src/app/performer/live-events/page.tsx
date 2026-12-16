@@ -72,7 +72,7 @@ export default function LiveEventsPage() {
       const response = await fetch("/api/live-events", { method: "POST", headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" }, body: JSON.stringify({ ...form, capacity: Number(form.capacity), min_participants: Number(form.min_participants), end_time: form.end_time || null, application_deadline: new Date(form.application_deadline).toISOString() }) });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "登録できませんでした");
-      setShowForm(false); setForm({ title: "", description: "", area: "", venue: "", event_date: "", start_time: "19:00", end_time: "", capacity: "5", application_deadline: "" });
+      setShowForm(false); setForm({ title: "", description: "", area: "", venue: "", event_date: "", start_time: "19:00", end_time: "", capacity: "5", min_participants: "1", application_deadline: "" });
       setNotice("ライブ募集を登録しました。"); await load();
     } catch (e) { setError(e instanceof Error ? e.message : "登録できませんでした"); }
     finally { setBusy(""); }
