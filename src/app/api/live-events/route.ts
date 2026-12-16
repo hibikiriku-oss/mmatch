@@ -45,7 +45,7 @@ export async function GET(request: NextRequest) {
     if (auth.response) return auth.response;
     const status = new URL(request.url).searchParams.get("status");
     const scope = new URL(request.url).searchParams.get("scope");
-    let query = supabase.from("live_events").select(`id,host_performer_id,title,description,area,venue,event_date,start_time,end_time,capacity,application_deadline,status,created_at,performers!live_events_host_performer_id_fkey(name,users!inner(display_name,picture_url)),live_event_participants(id,performer_id,status)`)
+    let query = supabase.from("live_events").select(`id,host_performer_id,title,description,area,venue,event_date,start_time,end_time,capacity,min_participants,application_deadline,status,created_at,performers!live_events_host_performer_id_fkey(name,users!inner(display_name,picture_url)),live_event_participants(id,performer_id,status)`)
       .order("event_date", { ascending: true }).order("start_time", { ascending: true }).limit(200);
     if (status === "mine") query = query.eq("host_performer_id", auth.performerId);
     else if (scope !== "personal") query = query.in("status", ["open", "closed"]);
@@ -79,8 +79,8 @@ export async function POST(request: NextRequest) {
     const description = typeof body.description === "string" ? body.description.trim() : null;
     const area = typeof body.area === "string" ? body.area.trim() : "";
     const venue = typeof body.venue === "string" ? body.venue.trim() : null;
-    const capacity = Number(body.capacity);
-    if (!title || title.length > 100 || !area || area.length > 100 || (description && description.length > 3000) || (venue && venue.length > 200) || !isDate(body.event_date) || !isTime(body.start_time) || (body.end_time != null && !isTime(body.end_time)) || !Number.isInteger(capacity) || capacity < 1 || capacity > 500 || typeof body.application_deadline !== "string" || !Number.isFinite(Date.parse(body.application_deadline))) {
+    const capacity = Number(body.capacity);\n    const minParticipants = Number(body.min_participants);
+    if (!title || title.length > 100 || !area || area.length > 100 || (description && description.length > 3000) || (venue && venue.length > 200) || !isDate(body.event_date) || !isTime(body.start_time) || (body.end_time != null && !isTime(body.end_time)) || !Number.isInteger(capacity) || capacity < 1 || capacity > 500 || !Number.isInteger(minParticipants) || minParticipants < 1 || minParticipants > capacity || typeof body.application_deadline !== "string" || !Number.isFinite(Date.parse(body.application_deadline))) {
       return NextResponse.json({ error: "入力内容を確認してください" }, { status: 400 });
     }
     const deadline = new Date(body.application_deadline);
@@ -91,7 +91,7 @@ export async function POST(request: NextRequest) {
     if (body.end_time && body.end_time <= body.start_time) {
       return NextResponse.json({ error: "終了時刻は開始時刻より後に設定してください" }, { status: 400 });
     }
-    const { data, error } = await supabase.from("live_events").insert({ host_performer_id: auth.performerId, title, description, area, venue, event_date: body.event_date, start_time: body.start_time, end_time: body.end_time || null, capacity, application_deadline: deadline.toISOString() }).select("id").single();
+    const { data, error } = await supabase.from("live_events").insert({ host_performer_id: auth.performerId, title, description, area, venue, event_date: body.event_date, start_time: body.start_time, end_time: body.end_time || null, capacity, min_participants: minParticipants, application_deadline: deadline.toISOString() }).select("id").single();
     if (error) throw error;
     return NextResponse.json({ success: true, id: data.id }, { status: 201 });
   } catch (error) {
