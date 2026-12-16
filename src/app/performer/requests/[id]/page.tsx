@@ -34,6 +34,9 @@ type PerformanceRequest = {
   instruments: string[];
   genres: string[];
   reward: number | null;
+  request_type: string;
+  max_participants: number | null;
+  min_participants: number | null;
   status: string;
   facilities: Facility | null;
 };
@@ -1108,6 +1111,18 @@ export default function PerformerRequestDetailPage() {
                   : "期限日の当日中まで応募できます。"}
               </p>
             </div>
+
+            {["live", "festival", "session"].includes(request.request_type) &&
+              request.min_participants != null && (
+                <div className="border-t border-amber-100 bg-amber-50 px-4 py-3">
+                  <p className="text-sm font-bold text-amber-900">
+                    最低開催組数：{request.min_participants}組
+                  </p>
+                  <p className="mt-1 text-xs leading-5 text-amber-800">
+                    個人応募・バンド応募ともに、マッチング成立1件を1組として数えます。募集期限までに最低開催組数に達しない場合は開催中止となります。
+                  </p>
+                </div>
+              )}
 
             {request.area && (
               <div className="border-t border-gray-100 px-4 py-3">
