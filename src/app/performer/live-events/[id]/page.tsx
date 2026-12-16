@@ -14,6 +14,7 @@ type LiveEventDetail = {
   start_time: string;
   end_time: string | null;
   capacity: number;
+  min_participants: number;
   application_deadline: string;
   status: string;
   participant_count: number;
