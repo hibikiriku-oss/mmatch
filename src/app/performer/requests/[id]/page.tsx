@@ -436,6 +436,9 @@ export default function PerformerRequestDetailPage() {
         if (cancelled) return;
 
         setRequest(data.request);
+        if (data.request.request_type === "session") {
+          setApplicationMode("individual");
+        }
         setLoading(false);
 
         const facility = data.request.facilities as Facility | null;
@@ -1296,7 +1299,7 @@ export default function PerformerRequestDetailPage() {
                 応募方法
               </p>
 
-              <div className="mt-2 grid grid-cols-2 gap-2">
+              <div className={`mt-2 grid ${request.request_type === "session" ? "grid-cols-1" : "grid-cols-2"} gap-2`}>
                 <button
                   type="button"
                   onClick={() => setApplicationMode("individual")}
@@ -1310,7 +1313,7 @@ export default function PerformerRequestDetailPage() {
                   👤 個人で応募
                 </button>
 
-{request.request_type !== "session" && (
+                {request.request_type !== "session" && (
                   <button
                     type="button"
                     onClick={() => setApplicationMode("band")}
