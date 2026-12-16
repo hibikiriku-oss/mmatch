@@ -27,9 +27,6 @@ type PerformanceRequest = {
   request_type: RequestType | null;
   status: string;
   display_status: string;
-  latest_match_status: string | null;
-  latest_performance_status: string | null;
-  latest_match_id: string | null;
   created_at: string;
 };
 
