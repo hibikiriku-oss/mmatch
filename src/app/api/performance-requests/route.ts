@@ -24,6 +24,15 @@ const VALID_TARGET_LEVELS = ["beginner", "amateur", "pro"] as const;
 type TargetLevel = (typeof VALID_TARGET_LEVELS)[number];
 type DateType = "weekday" | "weekendHoliday" | "";
 
+function getAreaPrefecture(value: string): string {
+  const normalized = value
+    .normalize("NFKC")
+    .replace(/[ 　\\t]/g, "")
+    .trim();
+
+  return normalized.match(/^(北海道|東京都|大阪府|京都府|.{2,3}県)/)?.[0] ?? "";
+}
+
 // 日本時間で今日の日付を YYYY-MM-DD 形式で取得
 function getJapanToday(): string {
   const parts = new Intl.DateTimeFormat("en-CA", {
@@ -404,6 +413,25 @@ export async function GET(request: NextRequest) {
 
       if (area) {
         query = query.eq("area", area);
+      }
+
+      // 活動エリアの判定は階層関係を含むため、最終判定は既存の areaMatches で行います。
+      // 先に同一都道府県とエリア未設定だけをDBで取得し、候補行数を減らします。
+      if (performerAreas !== null && performerAreas.length > 0) {
+        const prefectures = Array.from(
+          new Set(
+            performerAreas
+              .map(getAreaPrefecture)
+              .filter((value) => value.length > 0)
+          )
+        );
+        const areaConditions = ["area.is.null", "area.eq."];
+        for (const prefecture of prefectures) {
+          // 空白の正規化差を考慮して文字間にワイルドカードを置き、候補を取りこぼさないようにします。
+          const pattern = Array.from(prefecture).join("%");
+          areaConditions.push(`area.ilike.%${pattern}%`);
+        }
+        query = query.or(areaConditions.join(","));
       }
 
       if (instrument) {
