@@ -464,7 +464,6 @@ export default function FacilityRequestsPage() {
       <main className="min-h-screen bg-gray-50">
         <div className="max-w-md mx-auto px-4 py-6">
           <header className="pb-6">
-            <p className="text-sm font-medium text-gray-500">案件管理</p>
             <h1 className="text-2xl font-bold text-gray-900 mt-1">
               📋 自分の依頼
             </h1>
@@ -489,7 +488,6 @@ export default function FacilityRequestsPage() {
       <main className="min-h-screen bg-gray-50">
         <div className="max-w-md mx-auto px-4 py-6">
           <header className="pb-6">
-            <p className="text-sm font-medium text-gray-500">案件管理</p>
             <h1 className="text-2xl font-bold text-gray-900 mt-1">
               📋 自分の依頼
             </h1>
@@ -526,10 +524,6 @@ export default function FacilityRequestsPage() {
           >
             ← ホームに戻る
           </button>
-
-          <p className="text-sm font-medium text-gray-500">
-            案件管理
-          </p>
 
           <div className="flex items-end justify-between gap-3 mt-1">
             <div>
