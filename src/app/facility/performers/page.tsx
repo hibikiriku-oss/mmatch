@@ -478,7 +478,7 @@ export default function FacilityPerformersPage() {
             ← ホームに戻る
           </button>
 
-          <p className="text-sm font-medium text-gray-500">演奏者検索</p>
+          
 
           <div className="flex items-end justify-between gap-3 mt-1">
             <div>

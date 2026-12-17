@@ -529,8 +529,8 @@ export default function PerformerHomePage() {
   return (
     <main className="min-h-screen bg-gray-50">
       <div className="mx-auto min-h-screen max-w-md px-4 py-6">
-        <AnnouncementTicker />
         {isAdminAccount && <button type="button" onClick={() => window.location.assign("/admin/role-select")} className="mb-3 w-full rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-sm font-semibold text-blue-800">管理者ロールを切り替える</button>}
+        <AnnouncementTicker />
 
         <header className="pt-2">
           <div className="flex items-start justify-between gap-3">
@@ -582,18 +582,12 @@ export default function PerformerHomePage() {
               )}
             </div>
 
-            <button
-              type="button"
-              onClick={() => router.push("/coins/history")}
-              className="shrink-0 rounded-full border border-amber-200 bg-white px-3 py-2 text-sm font-bold text-amber-600 shadow-sm active:bg-amber-50"
-              aria-label="コイン履歴を開く"
-            >
-              🪙{" "}
-              {coinLoading
-                ? "..."
-                : (coinBalance ?? 0).toLocaleString()}
-              コイン
-            </button>
+            <div className="flex shrink-0 items-center gap-2">
+              <button type="button" onClick={() => router.push("/coins/history")} className="rounded-full border border-amber-200 bg-white px-3 py-2 text-sm font-bold text-amber-600 shadow-sm active:bg-amber-50" aria-label="コイン履歴を開く">
+                🪙{" "}{coinLoading ? "..." : (coinBalance ?? 0).toLocaleString()}コイン
+              </button>
+              <button type="button" onClick={() => router.push("/information")} className="flex h-10 w-10 items-center justify-center rounded-full border border-blue-200 bg-white text-lg font-bold text-blue-700 shadow-sm active:bg-blue-50" aria-label="インフォメーションを開く" title="インフォメーション">i</button>
+            </div>
           </div>
 
           <p className="mt-3 text-sm leading-6 text-gray-600">

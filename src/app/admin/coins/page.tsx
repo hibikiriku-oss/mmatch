@@ -88,6 +88,7 @@ export default function AdminCoinsPage() {
   const [granting, setGranting] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [switchingRole, setSwitchingRole] = useState(false);
 
   const [keyword, setKeyword] = useState("");
   const [users, setUsers] = useState<AdminUser[]>([]);
@@ -461,6 +462,28 @@ export default function AdminCoinsPage() {
     }
   };
 
+
+  async function switchAdminRole(role: "performer" | "facility") {
+    if (switchingRole) return;
+    setSwitchingRole(true);
+    setError("");
+    try {
+      const headers = await getAuthorizationHeaders();
+      const response = await fetch("/api/admin/account/active-role", {
+        method: "POST",
+        headers: { ...headers, "Content-Type": "application/json" },
+        body: JSON.stringify({ role }),
+        cache: "no-store",
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || "ロールを切り替えられませんでした。");
+      window.location.assign(data.redirectTo || (role === "performer" ? "/performer/home" : "/facility/home"));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "ロールを切り替えられませんでした。");
+      setSwitchingRole(false);
+    }
+  }
+
   async function saveInquiry(inquiry: Inquiry) {
     if (!idToken || savingId) return;
 
@@ -596,9 +619,15 @@ export default function AdminCoinsPage() {
           </h1>
 
           <p className="mt-2 text-sm text-gray-600">
-            コイン付与、問い合わせ、消費コイン設定、お知らせ、異議申し立てを管理できます。
+            コイン付与、問い合わせ、消費コイン設定、お知らせ、インフォメーション、異議申し立てを管理できます。
           </p>
-
+          <div className="mt-4 rounded-xl border border-blue-100 bg-blue-50 p-3">
+            <p className="mb-2 text-sm font-bold text-blue-900">利用するロール</p>
+            <div className="grid grid-cols-2 gap-2">
+              <button type="button" disabled={switchingRole} onClick={() => void switchAdminRole("performer")} className="rounded-lg bg-blue-700 px-3 py-3 text-sm font-bold text-white disabled:opacity-50">{switchingRole ? "切替中…" : "演奏者として利用"}</button>
+              <button type="button" disabled={switchingRole} onClick={() => void switchAdminRole("facility")} className="rounded-lg bg-blue-700 px-3 py-3 text-sm font-bold text-white disabled:opacity-50">{switchingRole ? "切替中…" : "施設として利用"}</button>
+            </div>
+          </div>
           <div className="mt-4 flex flex-wrap gap-3">
             <a
               href="/admin/approvals"
@@ -606,6 +635,7 @@ export default function AdminCoinsPage() {
             >
               新規登録の承認待ちを確認
             </a>
+            <a href="/admin/information" className="inline-flex rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-sm font-bold text-blue-900">インフォメーション管理</a>
 
             <a
               href="/admin/simulator"

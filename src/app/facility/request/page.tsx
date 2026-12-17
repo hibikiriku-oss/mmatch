@@ -386,7 +386,7 @@ export default function FacilityRequestPage() {
           </button>
 
           <h1 className="text-2xl font-bold text-gray-900 mt-1">
-            🎵 オファーを登録
+            🎵 オファーを登録する
           </h1>
 
           <p className="text-sm text-gray-500 mt-2 leading-relaxed">
