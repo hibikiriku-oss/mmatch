@@ -15,6 +15,7 @@ export default function MediaAssetManager({
   const [extraStatus, setExtraStatus] = useState<string | null>(null);
   const [nextChargeAt, setNextChargeAt] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [busyLabel, setBusyLabel] = useState("");
   const [error, setError] = useState("");
   const fileRef = useRef<HTMLInputElement>(null);
   const isProfile = scopeType === "performer_profile" || scopeType === "facility_profile";
@@ -47,7 +48,7 @@ export default function MediaAssetManager({
   useEffect(() => { load().catch((e) => setError(e instanceof Error ? e.message : "画像を取得できませんでした")); }, [load]);
 
   const upload = async (file: File, slotIndex: number) => {
-    setBusy(true); setError("");
+    setBusy(true); setBusyLabel("画像を圧縮・登録中です…"); setError("");
     try {
       const compressed = await compressMediaImage(file);
       const form = new FormData();
@@ -62,13 +63,13 @@ export default function MediaAssetManager({
       if (!response.ok) throw new Error(data.error || "画像を保存できませんでした");
       await load();
     } catch (e) { setError(e instanceof Error ? e.message : "画像を保存できませんでした"); }
-    finally { setBusy(false); if (fileRef.current) fileRef.current.value = ""; }
+    finally { setBusy(false); setBusyLabel(""); if (fileRef.current) fileRef.current.value = ""; }
   };
 
   const remove = async (assetId: string) => {
     if (!window.confirm("この画像を削除しますか？")) return;
     const wasAvatar = items.some((item) => item.id === assetId && item.isAvatar);
-    setBusy(true); setError("");
+    setBusy(true); setBusyLabel("画像を削除中です…"); setError("");
     try {
       const response = await fetch("/api/media-assets", {
         method: "DELETE", headers: { Authorization: `Bearer ${token()}`, "Content-Type": "application/json" },
@@ -79,11 +80,11 @@ export default function MediaAssetManager({
       await load();
       if (wasAvatar) window.dispatchEvent(new CustomEvent("profile-avatar-updated", { detail: { avatarType: "line" } }));
     } catch (e) { setError(e instanceof Error ? e.message : "画像を削除できませんでした"); }
-    finally { setBusy(false); }
+    finally { setBusy(false); setBusyLabel(""); }
   };
 
   const setAvatar = async (action: "set-avatar" | "use-line-avatar", assetId?: string) => {
-    setBusy(true); setError("");
+    setBusy(true); setBusyLabel("プロフィール画像を更新中です…"); setError("");
     try {
       const response = await fetch("/api/media-assets", {
         method: "PATCH",
@@ -95,11 +96,11 @@ export default function MediaAssetManager({
       await load();
       window.dispatchEvent(new CustomEvent("profile-avatar-updated", { detail: { avatarType: data.avatarType } }));
     } catch (e) { setError(e instanceof Error ? e.message : "プロフィールアイコンを変更できませんでした"); }
-    finally { setBusy(false); }
+    finally { setBusy(false); setBusyLabel(""); }
   };
 
   const subscribe = async () => {
-    setBusy(true); setError("");
+    setBusy(true); setBusyLabel("追加画像オプションを更新中です…"); setError("");
     try {
       const response = await fetch("/api/media-options", {
         method: "POST", headers: { Authorization: `Bearer ${token()}`, "Content-Type": "application/json" },
@@ -109,12 +110,12 @@ export default function MediaAssetManager({
       if (!response.ok) throw new Error(data.error || "オプションを開始できませんでした");
       await load();
     } catch (e) { setError(e instanceof Error ? e.message : "オプションを開始できませんでした"); }
-    finally { setBusy(false); }
+    finally { setBusy(false); setBusyLabel(""); }
   };
 
   const cancel = async () => {
     if (!window.confirm("追加画像オプションを次回更新日で終了しますか？")) return;
-    setBusy(true); setError("");
+    setBusy(true); setBusyLabel("解約手続きを処理中です…"); setError("");
     try {
       const response = await fetch("/api/media-options", {
         method: "POST", headers: { Authorization: `Bearer ${token()}`, "Content-Type": "application/json" },
@@ -124,7 +125,7 @@ export default function MediaAssetManager({
       if (!response.ok) throw new Error(data.error || "解約を受け付けられませんでした");
       await load();
     } catch (e) { setError(e instanceof Error ? e.message : "解約を受け付けられませんでした"); }
-    finally { setBusy(false); }
+    finally { setBusy(false); setBusyLabel(""); }
   };
 
   const renewalPending = !canUseExtra && (extraStatus === "active" || extraStatus === "cancel_at_period_end") && Boolean(nextChargeAt && Date.parse(nextChargeAt) <= Date.now());
@@ -170,7 +171,7 @@ export default function MediaAssetManager({
         if (file) void upload(file, slot);
       }} />
       {error && <p role="alert" className="text-xs text-red-600">{error}</p>}
-      {busy && <p className="text-xs text-gray-500">処理中...</p>}
+      {busy && <p role="status" aria-live="polite" className="rounded-lg bg-blue-50 px-3 py-2 text-xs font-semibold text-blue-800">{busyLabel || "処理中です…"} この画面を閉じずにお待ちください。</p>}
     </section>
   );
 }

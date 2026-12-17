@@ -24,8 +24,13 @@ const VALID_TARGET_LEVELS = ["beginner", "amateur", "pro"] as const;
 type TargetLevel = (typeof VALID_TARGET_LEVELS)[number];
 type DateType = "weekday" | "weekendHoliday" | "";
 
-function normalizeTime(value: string | null | undefined) {
-  return value ? value.slice(0, 5) : "";
+function getAreaPrefecture(value: string): string {
+  const normalized = value
+    .normalize("NFKC")
+    .replace(/[ 　\t]/g, "")
+    .trim();
+
+  return normalized.match(/^(北海道|東京都|大阪府|京都府|.{2,3}県)/)?.[0] ?? "";
 }
 
 // 日本時間で今日の日付を YYYY-MM-DD 形式で取得
@@ -99,26 +104,6 @@ function matchesDateType(
   return true;
 }
 
-function matchesTimeRange(
-  requestStart: string,
-  requestEnd: string,
-  filterStart: string,
-  filterEnd: string
-) {
-  if (!filterStart && !filterEnd) return true;
-
-  const start = normalizeTime(requestStart);
-  const end = normalizeTime(requestEnd);
-
-  if (filterStart && filterEnd) {
-    return start < filterEnd && end > filterStart;
-  }
-
-  if (filterStart) return end > filterStart;
-
-  return start < filterEnd;
-}
-
 /**
  * DBユーザーIDから演奏者アカウントかどうかを確認します。
  */
@@ -142,31 +127,21 @@ async function isPerformerUser(userId: string): Promise<boolean> {
  * areas に有効な値があれば areas を優先し、
  * 空の場合のみ従来の area を使用します。
  */
-async function getPerformerAreas(userId: string): Promise<string[]> {
-  const { data: user, error: userError } = await supabase
-    .from("users")
-    .select("id")
-    .eq("id", userId)
-    .eq("account_status", "active")
-    .maybeSingle();
-
-  if (userError) {
-    throw new Error(`ユーザー取得エラー: ${userError.message}`);
-  }
-
-  if (!user) return [];
-
+async function getPerformerProfile(
+  userId: string
+): Promise<{ id: string; areas: string[] } | null> {
+  // 呼び出し元で閲覧権限を確認済みのため、users の再取得は不要です。
   const { data: performer, error: performerError } = await supabase
     .from("performers")
-    .select("area, areas")
-    .eq("user_id", user.id)
+    .select("id, area, areas")
+    .eq("user_id", userId)
     .maybeSingle();
 
   if (performerError) {
     throw new Error(`演奏者プロフィール取得エラー: ${performerError.message}`);
   }
 
-  if (!performer) return [];
+  if (!performer) return null;
 
   const savedAreas = Array.isArray(performer.areas)
     ? performer.areas
@@ -177,13 +152,13 @@ async function getPerformerAreas(userId: string): Promise<string[]> {
         .map((value) => value.trim())
     : [];
 
-  if (savedAreas.length > 0) {
-    return Array.from(new Set(savedAreas));
-  }
+  const areas = savedAreas.length > 0
+    ? Array.from(new Set(savedAreas))
+    : typeof performer.area === "string" && performer.area.trim()
+      ? [performer.area.trim()]
+      : [];
 
-  return typeof performer.area === "string" && performer.area.trim()
-    ? [performer.area.trim()]
-    : [];
+  return { id: performer.id, areas };
 }
 
 // 演奏依頼一覧取得
@@ -358,13 +333,21 @@ export async function GET(request: NextRequest) {
       canViewPerformerDetails = role.role === "performer";
     }
 
+    const performerProfile =
+      canViewPerformerDetails && userId
+        ? await getPerformerProfile(userId)
+        : null;
     const performerAreas =
       canViewPerformerDetails && userId
-        ? await getPerformerAreas(userId)
+        ? performerProfile?.areas ?? []
         : null;
 
     const escapedKeyword = keyword.replace(/[,%()]/g, " ");
-    const allMatchingRequests: Record<string, any>[] = [];
+    const from = (page - 1) * limit;
+    const matchingPageRequests: Record<string, any>[] = [];
+    let totalMatchingRequests = 0;
+    const holidayDates = new Set<string>();
+    const loadedHolidayYears = new Set<number>();
 
     for (let offset = 0; ; offset += FETCH_BATCH_SIZE) {
       let query = supabase
@@ -384,6 +367,7 @@ export async function GET(request: NextRequest) {
           reward,
           request_type,
           max_participants,
+          min_participants,
           participation_fee,
           rental_fee,
           target_levels,
@@ -429,6 +413,25 @@ export async function GET(request: NextRequest) {
         query = query.eq("area", area);
       }
 
+      // 活動エリアの判定は階層関係を含むため、最終判定は既存の areaMatches で行います。
+      // 先に同一都道府県とエリア未設定だけをDBで取得し、候補行数を減らします。
+      if (performerAreas !== null && performerAreas.length > 0) {
+        const prefectures = Array.from(
+          new Set(
+            performerAreas
+              .map(getAreaPrefecture)
+              .filter((value) => value.length > 0)
+          )
+        );
+        const areaConditions = ["area.is.null", "area.eq."];
+        for (const prefecture of prefectures) {
+          // 空白の正規化差を考慮して文字間にワイルドカードを置き、候補を取りこぼさないようにします。
+          const pattern = Array.from(prefecture).join("%");
+          areaConditions.push(`area.ilike.%${pattern}%`);
+        }
+        query = query.or(areaConditions.join(","));
+      }
+
       if (instrument) {
         query = query.contains("instruments", [instrument]);
       }
@@ -453,9 +456,30 @@ export async function GET(request: NextRequest) {
         query = query.gt("reward", 0);
       }
 
-      query = query
-        .order("created_at", { ascending: false })
-        .range(offset, offset + FETCH_BATCH_SIZE - 1);
+      // 時間帯条件はDB側で先に絞り込み、不要な行をアプリ側へ転送しません。
+      // matchesTimeRange と同じく、募集時間と希望時間の重なりを判定します。
+      if (timeStart && timeEnd) {
+        query = query.lt("start_time", timeEnd).gt("end_time", timeStart);
+      } else if (timeStart) {
+        query = query.gt("end_time", timeStart);
+      } else if (timeEnd) {
+        query = query.lt("start_time", timeEnd);
+      }
+
+      // 並び替えもDB側に寄せ、全件取得後のJavaScriptソートを避けます。
+      // 同時刻の順序を安定させるため、最後にIDをタイブレーカーとして使います。
+      if (sort === "date") {
+        query = query
+          .order("performance_date", { ascending: true })
+          .order("created_at", { ascending: false })
+          .order("id", { ascending: false });
+      } else {
+        query = query
+          .order("created_at", { ascending: false })
+          .order("id", { ascending: false });
+      }
+
+      query = query.range(offset, offset + FETCH_BATCH_SIZE - 1);
 
       const { data, error } = await query;
 
@@ -468,82 +492,69 @@ export async function GET(request: NextRequest) {
       }
 
       const batch = data || [];
-      allMatchingRequests.push(...batch);
+      let filteredBatch = batch;
+
+      // 取得順はDB側で確定済みなので、後段の厳密な条件もバッチ単位で適用できます。
+      // 全件をメモリに保持せず、要求ページ分だけを残します。
+      if (performerAreas !== null && performerAreas.length > 0) {
+        filteredBatch = filteredBatch.filter((item) => {
+          const requestArea =
+            typeof item.area === "string" ? item.area.trim() : "";
+
+          if (!requestArea) return true;
+
+          return performerAreas.some((performerArea) =>
+            areaMatches(performerArea, requestArea)
+          );
+        });
+      }
+
+      if (dateType && filteredBatch.length > 0) {
+        const years = Array.from(
+          new Set(
+            filteredBatch.map((item) =>
+              Number(String(item.performance_date).slice(0, 4))
+            )
+          )
+        ).filter((year) => Number.isInteger(year) && year > 0);
+        const missingYears = years.filter(
+          (year) => !loadedHolidayYears.has(year)
+        );
+
+        if (missingYears.length > 0) {
+          for (const holidayDate of getJapanHolidayDates(missingYears)) {
+            holidayDates.add(holidayDate);
+          }
+          for (const year of missingYears) {
+            loadedHolidayYears.add(year);
+          }
+        }
+
+        filteredBatch = filteredBatch.filter((item) =>
+          matchesDateType(
+            String(item.performance_date).slice(0, 10),
+            dateType,
+            holidayDates
+          )
+        );
+      }
+
+      for (const item of filteredBatch) {
+        if (
+          totalMatchingRequests >= from &&
+          totalMatchingRequests < from + limit
+        ) {
+          matchingPageRequests.push(item);
+        }
+        totalMatchingRequests += 1;
+      }
 
       if (batch.length < FETCH_BATCH_SIZE) break;
     }
 
-    let filteredRequests = allMatchingRequests;
-
-    // 活動エリアの自動絞り込み。エリア未設定の案件は除外しません。
-    if (performerAreas !== null && performerAreas.length > 0) {
-      filteredRequests = filteredRequests.filter((item) => {
-        const requestArea =
-          typeof item.area === "string" ? item.area.trim() : "";
-
-        if (!requestArea) return true;
-
-        return performerAreas.some((performerArea) =>
-          areaMatches(performerArea, requestArea)
-        );
-      });
-    }
-
-    if (dateType) {
-      const years = filteredRequests.map((item) =>
-        Number(String(item.performance_date).slice(0, 4))
-      );
-
-      const holidayDates = getJapanHolidayDates(years);
-
-      filteredRequests = filteredRequests.filter((item) =>
-        matchesDateType(
-          String(item.performance_date).slice(0, 10),
-          dateType,
-          holidayDates
-        )
-      );
-    }
-
-    if (timeStart || timeEnd) {
-      filteredRequests = filteredRequests.filter((item) =>
-        matchesTimeRange(
-          item.start_time,
-          item.end_time,
-          timeStart,
-          timeEnd
-        )
-      );
-    }
-
-    if (sort === "date") {
-      filteredRequests.sort((a, b) => {
-        const dateComparison = String(a.performance_date).localeCompare(
-          String(b.performance_date)
-        );
-
-        if (dateComparison !== 0) return dateComparison;
-
-        return String(b.created_at).localeCompare(String(a.created_at));
-      });
-    } else {
-      filteredRequests.sort((a, b) => {
-        const createdComparison = String(b.created_at).localeCompare(
-          String(a.created_at)
-        );
-
-        if (createdComparison !== 0) return createdComparison;
-
-        return String(b.id).localeCompare(String(a.id));
-      });
-    }
-
-    const total = filteredRequests.length;
-    const from = (page - 1) * limit;
-    const selectedRequests = filteredRequests.slice(
-      from,
-      from + limit
-    );
+    // 時間帯の絞り込みと並び替えは、取得クエリ側で処理済みです。
+    const total = totalMatchingRequests;
+    const selectedRequests = matchingPageRequests;
 
     // 未ログイン利用者には施設プロフィール情報を返さない。
     const requests: typeof selectedRequests = selectedRequests.map((item) => {
@@ -572,48 +583,38 @@ export async function GET(request: NextRequest) {
       application_status: null as string | null,
     }));
 
-    if (canViewPerformerDetails && userId && requests.length > 0) {
-      const { data: performer, error: performerError } = await supabase
-        .from("performers")
-        .select("id")
-        .eq("user_id", userId)
-        .maybeSingle();
+    if (
+      canViewPerformerDetails &&
+      performerProfile &&
+      requests.length > 0
+    ) {
+      const requestIds = requests.map((item) => item.id);
 
-      if (performerError) {
+      const { data: applications, error: applicationsError } =
+        await supabase
+          .from("applications")
+          .select("request_id, status")
+          .eq("performer_id", performerProfile.id)
+          .in("request_id", requestIds);
+
+      if (applicationsError) {
         throw new Error(
-          `演奏者プロフィール取得エラー: ${performerError.message}`
+          `応募状況取得エラー: ${applicationsError.message}`
         );
       }
 
-      if (performer) {
-        const requestIds = requests.map((item) => item.id);
+      const applicationStatusByRequestId = new Map(
+        (applications || []).map((application) => [
+          application.request_id,
+          application.status,
+        ])
+      );
 
-        const { data: applications, error: applicationsError } =
-          await supabase
-            .from("applications")
-            .select("request_id, status")
-            .eq("performer_id", performer.id)
-            .in("request_id", requestIds);
-
-        if (applicationsError) {
-          throw new Error(
-            `応募状況取得エラー: ${applicationsError.message}`
-          );
-        }
-
-        const applicationStatusByRequestId = new Map(
-          (applications || []).map((application) => [
-            application.request_id,
-            application.status,
-          ])
-        );
-
-        requestsWithApplicationStatus = requests.map((item) => ({
-          ...item,
-          application_status:
-            applicationStatusByRequestId.get(item.id) ?? null,
-        }));
-      }
+      requestsWithApplicationStatus = requests.map((item) => ({
+        ...item,
+        application_status:
+          applicationStatusByRequestId.get(item.id) ?? null,
+      }));
     }
 
     return NextResponse.json(
@@ -687,6 +688,7 @@ export async function POST(request: NextRequest) {
       targetLevels,
       requestType = "performance",
       maxParticipants,
+      minParticipants,
       participationFee,
       rentalFee,
       venue_address,
@@ -759,6 +761,19 @@ export async function POST(request: NextRequest) {
     ) {
       return NextResponse.json(
         { error: "最大参加人数は1人以上で入力してください" },
+        { status: 400 }
+      );
+    }
+
+    const isGroupRequest = ["live", "festival", "session"].includes(requestType);
+    if (
+      isGroupRequest &&
+      (!Number.isInteger(Number(minParticipants)) ||
+        Number(minParticipants) < 1 ||
+        Number(minParticipants) > Number(maxParticipants))
+    ) {
+      return NextResponse.json(
+        { error: "最低開催組数は1組以上で、最大募集組数以下にしてください" },
         { status: 400 }
       );
     }
@@ -1071,6 +1086,8 @@ export async function POST(request: NextRequest) {
         request_type: requestType === "festival" ? "live" : requestType,
         max_participants:
           requestType === "rental" ? 1 : requestType !== "performance" ? Number(maxParticipants) : null,
+        min_participants:
+          ["live", "festival", "session"].includes(requestType) ? Number(minParticipants) : null,
         participation_fee:
           ["live", "festival", "session"].includes(requestType) &&
           participationFee !== "" &&

@@ -1,4 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
+import { assertSupabaseEnvironment } from "@/lib/supabase-environment";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 /**
@@ -12,7 +13,7 @@ export function createLazySupabaseClient(options?: unknown): SupabaseClient {
   const getClient = (): SupabaseClient => {
     if (client) return client;
 
-    const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+    const url = assertSupabaseEnvironment();
     const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
 
     if (!url || !serviceRoleKey) {

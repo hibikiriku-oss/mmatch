@@ -51,7 +51,7 @@ function webpDimensions(bytes: Uint8Array): { width: number; height: number } | 
 }
 
 async function authenticate(request: NextRequest, db: ReturnType<typeof serviceClient>) {
-  const token = request.headers.get("authorization")?.match(/^Bearer\\s+(.+)$/i)?.[1]?.trim();
+  const token = request.headers.get("authorization")?.match(/^Bearer\s+(.+)$/i)?.[1]?.trim();
   if (!token) return null;
   const identity = await verifyLineIdToken(token);
   if (!identity?.userId) return null;

@@ -1,4 +1,3 @@
-
 {
   "crons": [
     {
@@ -16,6 +15,14 @@
     {
       "path": "/api/cron/media-option-renewals",
       "schedule": "5 15 * * *"
+    },
+    {
+      "path": "/api/cron/finalize-performance-requests",
+      "schedule": "10 15 * * *"
+    },
+    {
+      "path": "/api/cron/finalize-live-events",
+      "schedule": "30 1 * * *"
     }
   ]
 }

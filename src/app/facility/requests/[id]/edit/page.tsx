@@ -21,6 +21,8 @@ type PerformanceRequest = {
   genres: string[];
   reward: number | null;
   request_type: string;
+  max_participants: number | null;
+  min_participants: number | null;
   participation_fee: number | null;
   rental_fee: number | null;
   target_levels: string[] | null;
@@ -105,6 +107,8 @@ export default function FacilityRequestEditPage() {
   const [reward, setReward] = useState("");
   const [participationFee, setParticipationFee] = useState("");
   const [rentalFee, setRentalFee] = useState("");
+  const [maxParticipants, setMaxParticipants] = useState("");
+  const [minParticipants, setMinParticipants] = useState("");
   const [targetLevels, setTargetLevels] = useState<string[]>([
     "beginner",
     "amateur",
@@ -171,6 +175,8 @@ export default function FacilityRequestEditPage() {
         data.request as PerformanceRequest;
 
       setRequest(loadedRequest);
+      setMaxParticipants(loadedRequest.max_participants?.toString() || "");
+      setMinParticipants(loadedRequest.min_participants?.toString() || "1");
 
       try {
         const facilityResponse = await fetch("/api/facilities", {
@@ -325,9 +331,22 @@ export default function FacilityRequestEditPage() {
       return;
     }
 
-    if (applicationDeadline >= performanceDate) {
-      setError("募集期限は開催日の前日までに設定してください");
+    if (isSession ? applicationDeadline > performanceDate : applicationDeadline >= performanceDate) {
+      setError(isSession ? "セッションの募集期限は開催日当日までに設定してください" : "募集期限は開催日の前日までに設定してください");
       return;
+    }
+
+    if (isParticipationType) {
+      const maxGroups = Number(maxParticipants);
+      const minGroups = Number(minParticipants);
+      if (
+        !Number.isInteger(maxGroups) || maxGroups < 1 ||
+        !Number.isInteger(minGroups) || minGroups < 1 ||
+        minGroups > maxGroups
+      ) {
+        setError("最低開催組数と最大募集組数を確認してください");
+        return;
+      }
     }
 
     if (!startTime || !endTime) {
@@ -418,6 +437,8 @@ export default function FacilityRequestEditPage() {
               isRental || isSession || reward.trim() === "" ? null : Number(reward),
             participation_fee: participationFeeNumber,
             rental_fee: rentalFeeNumber,
+            max_participants: isParticipationType ? Number(maxParticipants) : isRental ? 1 : null,
+            min_participants: isParticipationType ? Number(minParticipants) : null,
             target_levels: isRental ? ["beginner", "amateur", "pro"] : targetLevels,
           }),
         }
@@ -531,6 +552,42 @@ export default function FacilityRequestEditPage() {
             <p className="text-xs text-gray-400 mt-1 mb-5">
               オファーの基本的な情報を入力してください。
             </p>
+            
+            {isParticipationType && (
+              <div className="mb-5 rounded-xl border border-blue-100 bg-blue-50 p-4">
+                <label className="block text-sm font-bold text-gray-800">
+                  最大募集組数（必須）
+                </label>
+                <input
+                  type="number"
+                  min="1"
+                  step="1"
+                  value={maxParticipants}
+                  onChange={(e) => setMaxParticipants(e.target.value)}
+                  className={inputClass + " mt-2"}
+                  required
+                />
+                <p className="mt-1 text-xs text-gray-600">
+                  個人応募・バンド応募ともに、成立したマッチング1件を1組として数えます。
+                </p>
+                <label className="mt-4 block text-sm font-bold text-gray-800">
+                  最低開催組数（必須）
+                </label>
+                <input
+                  type="number"
+                  min="1"
+                  max={maxParticipants || undefined}
+                  step="1"
+                  value={minParticipants}
+                  onChange={(e) => setMinParticipants(e.target.value)}
+                  className={inputClass + " mt-2"}
+                  required
+                />
+                <p className="mt-1 text-xs text-gray-600">
+                  募集期限終了時に不足している場合、開催中止となり成立済みマッチングもキャンセルされます。
+                </p>
+              </div>
+            )}
 
             <div>
               <label className="font-bold text-sm text-gray-800 mb-2 block">
@@ -572,7 +629,7 @@ export default function FacilityRequestEditPage() {
                         const d = new Date(
                           `${performanceDate}T00:00:00Z`
                         );
-                        d.setUTCDate(d.getUTCDate() - 1);
+                        isSession ? d : d.setUTCDate(d.getUTCDate() - 1);
                         return d.toISOString().slice(0, 10);
                       })()
                     : undefined
@@ -587,7 +644,7 @@ export default function FacilityRequestEditPage() {
                 {formatDate(request.application_deadline) || "未設定"}
               </p>
               <p className="text-xs text-gray-500 mt-1 leading-relaxed">
-                今日以降、開催日の前日までを指定してください。
+                今日以降、{isSession ? "開催日当日まで" : "開催日の前日まで"}を指定してください。
                 募集期限を過ぎると演奏者は応募できなくなります。
               </p>
             </div>

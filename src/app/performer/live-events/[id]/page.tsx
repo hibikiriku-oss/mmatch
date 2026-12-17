@@ -14,6 +14,7 @@ type LiveEventDetail = {
   start_time: string;
   end_time: string | null;
   capacity: number;
+  min_participants: number;
   application_deadline: string;
   status: string;
   participant_count: number;
@@ -91,11 +92,11 @@ export default function PerformerLiveEventDetailPage() {
             <div><p className="text-gray-500">開催日時</p><p className="font-semibold">{formatDate(event.event_date)} {event.start_time?.slice(0,5)}{event.end_time ? `〜${event.end_time.slice(0,5)}` : "〜"}</p></div>
             <div><p className="text-gray-500">開催エリア・会場</p><p>{event.area}{event.venue ? ` / ${event.venue}` : ""}</p></div>
             <div><p className="text-gray-500">主催</p><p>{event.performers?.name || event.performers?.users?.display_name || "演奏者"}</p></div>
-            <div><p className="text-gray-500">参加人数</p><p>{event.participant_count}/{event.capacity}人</p></div>
+            <div><p className="text-gray-500">観客人数</p><p>{event.participant_count}/{event.capacity}人（最低参加人数：{event.min_participants}人）</p></div>
             <div><p className="text-gray-500">募集締切</p><p>{new Date(event.application_deadline).toLocaleString("ja-JP", { timeZone: "Asia/Tokyo" })}</p></div>
           </section>
           {event.description && <section><h2 className="font-bold">イベント内容</h2><p className="mt-2 whitespace-pre-wrap text-sm leading-6">{event.description}</p></section>}
-          <section><h2 className="font-bold">参加者</h2>{event.participants.length ? <ul className="mt-2 space-y-1 text-sm">{event.participants.map((participant, index) => <li key={index}>{participant.name}</li>)}</ul> : <p className="mt-2 text-sm text-gray-500">参加者はいません</p>}</section>
+          <section><h2 className="font-bold">観客</h2>{event.participants.length ? <ul className="mt-2 space-y-1 text-sm">{event.participants.map((participant, index) => <li key={index}>{participant.name}</li>)}</ul> : <p className="mt-2 text-sm text-gray-500">観客はまだいません</p>}</section>
         </article>
       )}
     </main>

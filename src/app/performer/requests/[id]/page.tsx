@@ -34,6 +34,11 @@ type PerformanceRequest = {
   instruments: string[];
   genres: string[];
   reward: number | null;
+  participation_fee: number | null;
+  request_type: string;
+  max_participants: number | null;
+  min_participants: number | null;
+  active_match_count: number;
   status: string;
   facilities: Facility | null;
 };
@@ -431,6 +436,9 @@ export default function PerformerRequestDetailPage() {
         if (cancelled) return;
 
         setRequest(data.request);
+        if (data.request.request_type === "session") {
+          setApplicationMode("individual");
+        }
         setLoading(false);
 
         const facility = data.request.facilities as Facility | null;
@@ -790,6 +798,11 @@ export default function PerformerRequestDetailPage() {
 
     if (!request) return;
 
+    if (request.request_type === "session") {
+      alert("セッションは個人名義でのみ応募できます。");
+      return;
+    }
+
     if (isPaidRequest && !isPaidApplicationEligible) {
       alert("謝礼ありの案件はバンドリーダーがアマチュア・プロの場合のみ応募できます。");
       return;
@@ -1109,6 +1122,20 @@ export default function PerformerRequestDetailPage() {
               </p>
             </div>
 
+            {["live", "festival", "session"].includes(request.request_type) &&
+              request.min_participants != null && (
+                <div className="border-t border-amber-100 bg-amber-50 px-4 py-3">
+                  <p className="text-sm font-bold text-amber-900">
+                    成立組数：{request.active_match_count} / 最大{request.max_participants ?? "上限なし"}組
+                    <br />
+                    最低開催組数：{request.min_participants}組
+                  </p>
+                  <p className="mt-1 text-xs leading-5 text-amber-800">
+                    個人応募・バンド応募ともに、マッチング成立1件を1組として数えます。募集期限までに最低開催組数に達しない場合は開催中止となります。
+                  </p>
+                </div>
+              )}
+
             {request.area && (
               <div className="border-t border-gray-100 px-4 py-3">
                 <p className="text-xs font-medium text-gray-500">
@@ -1120,11 +1147,20 @@ export default function PerformerRequestDetailPage() {
               </div>
             )}
 
-            {request.reward !== null && (
+            {request.request_type === "session" ? (
               <div className="border-t border-gray-100 px-4 py-3">
-                <p className="text-xs font-medium text-gray-500">
-                  謝礼
+                <p className="text-xs font-medium text-gray-500">参加費</p>
+                <p className="mt-1 text-lg font-bold text-gray-900">
+                  {request.participation_fee == null
+                    ? "未設定"
+                    : request.participation_fee === 0
+                      ? "無料"
+                      : `🎟️ ${request.participation_fee.toLocaleString()}円`}
                 </p>
+              </div>
+            ) : request.reward !== null && (
+              <div className="border-t border-gray-100 px-4 py-3">
+                <p className="text-xs font-medium text-gray-500">謝礼</p>
                 <p className="mt-1 text-lg font-bold text-gray-900">
                   💰 {request.reward.toLocaleString()}円
                 </p>
@@ -1244,7 +1280,7 @@ export default function PerformerRequestDetailPage() {
                 この案件に応募する
               </h2>
               <p className="mt-2 text-sm leading-6 text-gray-500">
-                個人名義またはリーダーを務めるバンド名義で応募できます。
+                {request.request_type === "session" ? "セッションは個人名義でのみ応募できます。" : "個人名義またはリーダーを務めるバンド名義で応募できます。"}
               </p>
               {isPaidRequest && (
                 <div className="mt-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm leading-6 text-amber-900">
@@ -1263,7 +1299,7 @@ export default function PerformerRequestDetailPage() {
                 応募方法
               </p>
 
-              <div className="mt-2 grid grid-cols-2 gap-2">
+              <div className={`mt-2 grid ${request.request_type === "session" ? "grid-cols-1" : "grid-cols-2"} gap-2`}>
                 <button
                   type="button"
                   onClick={() => setApplicationMode("individual")}
@@ -1277,18 +1313,20 @@ export default function PerformerRequestDetailPage() {
                   👤 個人で応募
                 </button>
 
-                <button
-                  type="button"
-                  onClick={() => setApplicationMode("band")}
-                  aria-pressed={applicationMode === "band"}
-                  className={`rounded-xl border px-3 py-3 text-sm font-bold transition ${
-                    applicationMode === "band"
-                      ? "border-purple-700 bg-purple-700 text-white"
-                      : "border-gray-200 bg-white text-gray-700"
-                  }`}
-                >
-                  🎸 バンドで応募
-                </button>
+                {request.request_type !== "session" && (
+                  <button
+                    type="button"
+                    onClick={() => setApplicationMode("band")}
+                    aria-pressed={applicationMode === "band"}
+                    className={`rounded-xl border px-3 py-3 text-sm font-bold transition ${
+                      applicationMode === "band"
+                        ? "border-purple-700 bg-purple-700 text-white"
+                        : "border-gray-200 bg-white text-gray-700"
+                    }`}
+                  >
+                    🎸 バンドで応募
+                  </button>
+                )}
               </div>
             </div>
 
@@ -1339,7 +1377,7 @@ export default function PerformerRequestDetailPage() {
               </>
             )}
 
-            {applicationMode === "band" && (
+            {request.request_type !== "session" && applicationMode === "band" && (
               <div className="mt-4 rounded-xl border border-purple-100 bg-purple-50 p-4">
                 <label
                   htmlFor="application-band"

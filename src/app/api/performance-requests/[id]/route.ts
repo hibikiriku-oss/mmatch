@@ -165,6 +165,7 @@ export async function GET(
   reward,
   request_type,
   max_participants,
+  min_participants,
   participation_fee,
   rental_fee,
   target_levels,
@@ -240,8 +241,26 @@ export async function GET(
         })()
       : facilityRelation;
 
+    const { data: activeMatches, error: activeMatchesError } = await supabase
+      .from("matches")
+      .select("id, performance_status")
+      .eq("request_id", id)
+      .eq("status", "active");
+
+    if (activeMatchesError) {
+      console.error("成立済みマッチング数の取得に失敗しました");
+      return NextResponse.json(
+        { error: "案件のマッチング数を取得できませんでした" },
+        { status: 500, headers: { "Cache-Control": "no-store" } }
+      );
+    }
+
+    const activeMatchCount = (activeMatches || []).filter(
+      (item) => item.performance_status !== "cancelled"
+    ).length;
+
     return NextResponse.json(
-      { request: { ...data, facilities: safeFacility } },
+      { request: { ...data, facilities: safeFacility, active_match_count: activeMatchCount } },
       {
         headers: { "Cache-Control": "no-store" },
       }
@@ -308,7 +327,7 @@ export async function PATCH(
       await supabase
         .from("performance_requests")
         .select(
-          "id, facility_id, status, request_type, participation_fee, rental_fee, deleted_at"
+          "id, facility_id, status, request_type, max_participants, min_participants, participation_fee, rental_fee, deleted_at"
         )
         .eq("id", id)
         .is("deleted_at", null)
@@ -457,6 +476,29 @@ export async function PATCH(
         : Number(body.rental_fee);
 
     const requestType = existingRequest.request_type;
+    const isGroupRequest = ["live", "festival", "session"].includes(requestType);
+    const maxParticipants = isGroupRequest
+      ? Number(body.max_participants ?? existingRequest.max_participants)
+      : requestType === "rental" ? 1 : null;
+    const minParticipants = isGroupRequest
+      ? Number(body.min_participants ?? existingRequest.min_participants)
+      : null;
+
+    if (
+      isGroupRequest &&
+      (maxParticipants === null ||
+        minParticipants === null ||
+        !Number.isInteger(maxParticipants) ||
+        maxParticipants < 1 ||
+        !Number.isInteger(minParticipants) ||
+        minParticipants < 1 ||
+        minParticipants > maxParticipants)
+    ) {
+      return NextResponse.json(
+        { error: "最低開催組数と最大募集組数を確認してください" },
+        { status: 400 }
+      );
+    }
 
     if (
       participationFee !== null &&
@@ -590,7 +632,8 @@ export async function PATCH(
         genres: requestType === "rental" ? [] : genres,
         reward,
         target_levels: normalizedTargetLevels,
-        ...(requestType === "rental" ? { max_participants: 1 } : {}),
+        max_participants: maxParticipants,
+        min_participants: minParticipants,
         participation_fee:
           ["live", "festival", "session"].includes(requestType)
             ? participationFee

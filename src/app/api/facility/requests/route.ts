@@ -12,6 +12,8 @@ import {
 
 import { enforceAdminRoleForRequest } from "@/lib/admin-role-context";
 const supabase = createLazySupabaseClient(undefined);
+const QUERY_BATCH_SIZE = 500;
+const MATCH_BATCH_SIZE = 1000;
 
 function privateJson(body: unknown, init?: ResponseInit) {
   const headers = new Headers(init?.headers);
@@ -122,159 +124,133 @@ export async function GET(request: NextRequest) {
       );
     }
 
-    // 自分の案件を取得
-    const {
-      data: requests,
-      error: requestsError,
-    } = await supabase
-      .from("performance_requests")
-      .select(`
-        id,
-        title,
-        description,
-        performance_date,
-        application_deadline,
-        start_time,
-        end_time,
-        area,
-        instruments,
-        genres,
-        reward,
-        request_type,
-        status,
-        created_at
-      `)
-      .eq("facility_id", facility.id)
-      .is("deleted_at", null)
-      .order("performance_date", {
-        ascending: true,
-      });
+    // 施設案件一覧は画面側で全件を検索・絞り込み・並び替えするため、
+    // Supabaseの1,000行上限を超えても欠落しないよう範囲取得します。
+    const requestRows: Array<Record<string, any>> = [];
 
-    if (requestsError) {
-      logSafeServerError("案件取得エラー:", requestsError);
+    for (let offset = 0; ; offset += QUERY_BATCH_SIZE) {
+      const { data: requestBatch, error: requestsError } = await supabase
+        .from("performance_requests")
+        .select(`
+          id,
+          title,
+          description,
+          performance_date,
+          application_deadline,
+          start_time,
+          end_time,
+          area,
+          instruments,
+          genres,
+          reward,
+          request_type,
+          status,
+          created_at
+        `)
+        .eq("facility_id", facility.id)
+        .is("deleted_at", null)
+        .order("performance_date", { ascending: true })
+        .order("id", { ascending: true })
+        .range(offset, offset + QUERY_BATCH_SIZE - 1);
 
-      return privateJson(
-        {
-          error: "案件一覧の取得に失敗しました",
-        },
-        { status: 500 }
-      );
+      if (requestsError) {
+        logSafeServerError("案件取得エラー:", requestsError);
+
+        return privateJson(
+          { error: "案件一覧の取得に失敗しました" },
+          { status: 500 }
+        );
+      }
+
+      const batch = requestBatch || [];
+      requestRows.push(...batch);
+
+      if (batch.length < QUERY_BATCH_SIZE) break;
     }
 
-    const requestList = (requests || []).map((item) => ({
+    const requestList: Array<Record<string, any>> = requestRows.map(
+      (item: Record<string, any>) => ({
       ...item,
       request_type:
         item.request_type === "festival"
           ? "live"
           : item.request_type,
-    }));
+      })
+    );
 
-    /*
-     * 案件に紐づくマッチング履歴を取得する。
-     *
-     * 同じ案件が
-     * 「マッチング → キャンセル → 再マッチング」
-     * される可能性があるため、
-     * matched_at の新しい順で取得する。
-     */
+    // 案件に紐づく有効なマッチを全件集計し、表示状態を算出します。
     const requestIds = requestList.map((item) => item.id);
 
-    let matches: Array<{
-      id: string;
-      request_id: string;
-      status: string;
-      performance_status: string;
-      matched_at: string;
-      completed_at: string | null;
-    }> = [];
-
-    if (requestIds.length > 0) {
-      const {
-        data: matchData,
-        error: matchesError,
-      } = await supabase
-        .from("matches")
-        .select(`
-          id,
-          request_id,
-          status,
-          performance_status,
-          matched_at,
-          completed_at
-        `)
-        .in("request_id", requestIds)
-        .order("matched_at", {
-          ascending: false,
-        });
-
-      if (matchesError) {
-        logSafeServerError("マッチング履歴取得エラー:", matchesError);
-
-        return privateJson(
-          {
-            error: "マッチング情報の取得に失敗しました",
-          },
-          { status: 500 }
-        );
-      }
-
-      matches = matchData || [];
-    }
-
-    /*
-     * 案件ごとに全マッチングを集計する。
-     * イベント・レンタルなど複数の参加者を受け入れる案件では、
-     * 最新の1件がキャンセル済みでも、他に有効なマッチングが
-     * 残っていれば案件全体をキャンセル扱いにしない。
-     */
-    const matchesByRequestId = new Map<
+    const matchStatusByRequestId = new Map<
       string,
-      (typeof matches)[number][]
+      { count: number; allCompleted: boolean }
     >();
 
-    for (const match of matches) {
-      const requestMatches =
-        matchesByRequestId.get(match.request_id) || [];
+    // request_id のIN条件と返却行数を小さく保ち、履歴が増えても集計を欠落させません。
+    for (
+      let requestOffset = 0;
+      requestOffset < requestIds.length;
+      requestOffset += QUERY_BATCH_SIZE
+    ) {
+      const requestIdBatch = requestIds.slice(
+        requestOffset,
+        requestOffset + QUERY_BATCH_SIZE
+      );
 
-      requestMatches.push(match);
-      matchesByRequestId.set(match.request_id, requestMatches);
+      for (let matchOffset = 0; ; matchOffset += MATCH_BATCH_SIZE) {
+        const { data: matchData, error: matchesError } = await supabase
+          .from("matches")
+          .select("id, request_id, performance_status, completed_at")
+          .in("request_id", requestIdBatch)
+          .eq("status", "active")
+          .order("id", { ascending: true })
+          .range(matchOffset, matchOffset + MATCH_BATCH_SIZE - 1);
+
+        if (matchesError) {
+          logSafeServerError("マッチング情報取得エラー:", matchesError);
+
+          return privateJson(
+            { error: "マッチング情報の取得に失敗しました" },
+            { status: 500 }
+          );
+        }
+
+        const batch = matchData || [];
+        // 過去のキャンセル履歴は一覧の表示状態に不要です。
+        // NULL の performance_status は従来どおり有効なマッチとして扱います。
+        for (const match of batch) {
+          if (match.performance_status === "cancelled") continue;
+
+          const current = matchStatusByRequestId.get(match.request_id) || {
+            count: 0,
+            allCompleted: true,
+          };
+
+          current.count += 1;
+          current.allCompleted =
+            current.allCompleted &&
+            (match.performance_status === "completed" ||
+              match.completed_at !== null);
+
+          matchStatusByRequestId.set(match.request_id, current);
+        }
+
+        if (batch.length < MATCH_BATCH_SIZE) break;
+      }
     }
 
     const enrichedRequests = requestList.map((item) => {
-      const requestMatches =
-        matchesByRequestId.get(item.id) || [];
-
-      const latestMatch = requestMatches[0];
-
-      const activeMatches = requestMatches.filter(
-        (match) =>
-          match.status === "active" &&
-          match.performance_status !== "cancelled"
-      );
-
-      const allActiveMatchesCompleted =
-        activeMatches.length > 0 &&
-        activeMatches.every(
-          (match) =>
-            match.performance_status === "completed" ||
-            match.completed_at !== null
-        );
-
-      let displayStatus = item.status;
-
-      if (activeMatches.length > 0) {
-        displayStatus = allActiveMatchesCompleted
-          ? "completed"
-          : "matched";
-      }
+      const matchStatus = matchStatusByRequestId.get(item.id);
+      const displayStatus =
+        matchStatus && matchStatus.count > 0
+          ? matchStatus.allCompleted
+            ? "completed"
+            : "matched"
+          : item.status;
 
       return {
         ...item,
         display_status: displayStatus,
-        latest_match_status: latestMatch?.status || null,
-        latest_performance_status:
-          latestMatch?.performance_status || null,
-        latest_match_id: latestMatch?.id || null,
       };
     });
 
