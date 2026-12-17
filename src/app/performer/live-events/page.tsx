@@ -9,7 +9,7 @@ type LiveEvent = {
   id: string; host_performer_id: string; title: string; description: string | null;
   area: string; venue: string | null; event_date: string; start_time: string; end_time: string | null;
   capacity: number; min_participants: number; application_deadline: string; status: string; participant_count: number;
-  is_mine: boolean; has_joined: boolean; performers: { name: string | null; users?: { display_name: string | null } | null } | null;
+  is_mine: boolean; has_joined: boolean; performers: { name: string | null; users?: { display_name: string | null; picture_url?: string | null } | null } | null;
 };
 const field = "w-full rounded-xl border border-gray-300 bg-white px-3 py-3 text-gray-900";
 const dateLabel = (value: string) => new Date(`${value}T00:00:00`).toLocaleDateString("ja-JP", { year: "numeric", month: "long", day: "numeric", weekday: "short" });
@@ -18,6 +18,7 @@ export default function LiveEventsPage() {
   const router = useRouter();
   const [token, setToken] = useState("");
   const [events, setEvents] = useState<LiveEvent[]>([]);
+  const [hostMediaByPerformerId, setHostMediaByPerformerId] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
@@ -64,6 +65,24 @@ export default function LiveEventsPage() {
   }, [token]);
   useEffect(() => { void load(); }, [load]);
 
+  useEffect(() => {
+    const ids = [...new Set(events.map((event) => event.host_performer_id).filter(Boolean))].slice(0, 100);
+    if (!ids.length) { setHostMediaByPerformerId({}); return; }
+    let active = true;
+    fetch(`/api/public-media-assets/batch?scopeType=performer_profile&scopeIds=${encodeURIComponent(ids.join(","))}`, { cache: "no-store" })
+      .then((response) => response.ok ? response.json() : { mediaByScopeId: {} })
+      .then((data) => {
+        if (!active) return;
+        const next: Record<string, string> = {};
+        for (const [id, items] of Object.entries(data.mediaByScopeId ?? {}) as [string, { url: string }[]][]) {
+          if (items[0]?.url) next[id] = items[0].url;
+        }
+        setHostMediaByPerformerId(next);
+      })
+      .catch(() => { if (active) setHostMediaByPerformerId({}); });
+    return () => { active = false; };
+  }, [events]);
+
   const visibleEvents = events.filter(event => mode === "discover" ? !event.is_mine && event.status === "open" : mode === "host" ? event.is_mine : true);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -103,7 +122,7 @@ export default function LiveEventsPage() {
       <p className="text-xs text-gray-500">観覧申込は1人ずつ受け付け、申し込みと同時に確定します。締切時点で最低参加人数に満たない場合は募集を中止し、観覧申込もキャンセルします。コインは徴収されません。</p><button disabled={busy === "create"} className="w-full rounded-xl bg-blue-700 px-4 py-3 font-semibold text-white disabled:opacity-50">{busy === "create" ? "登録中…" : "募集を登録する"}</button>
     </form>}
     <h2 className="mb-3 text-lg font-bold">{mode === "host" ? "自分が主催するライブ" : mode === "discover" ? "参加できるライブ" : "募集中のライブ"}</h2>
-    {loading || !modeInitialized ? <p className="py-10 text-center text-gray-500">読み込み中…</p> : visibleEvents.length === 0 ? <p className="rounded-xl bg-gray-50 p-6 text-center text-sm text-gray-600">{mode === "host" ? "主催中のライブ募集はありません。" : mode === "discover" ? "現在、観覧できるライブはありません。" : "現在、ライブ募集はありません。"}</p> : <div className="space-y-3">{visibleEvents.map(event => <article key={event.id} className="rounded-2xl border border-gray-200 p-4 shadow-sm"><div className="mb-2 flex items-start justify-between gap-3"><h3 className="text-lg font-bold">{event.title}</h3><span className={`shrink-0 rounded-full px-2 py-1 text-xs ${event.status === "open" ? "bg-green-100 text-green-800" : "bg-gray-100 text-gray-600"}`}>{event.status === "open" ? "募集中" : event.status === "cancelled" ? "中止" : "受付終了"}</span></div><p className="text-sm text-gray-700">{dateLabel(event.event_date)} {event.start_time}{event.end_time ? `〜${event.end_time}` : "〜"}</p><p className="mt-1 text-sm text-gray-700">📍 {event.area}{event.venue ? ` / ${event.venue}` : ""}</p><p className="mt-1 text-sm text-gray-600">主催：{event.performers?.name || event.performers?.users?.display_name || "演奏者"} ・ 観客 {event.participant_count}/{event.capacity}人（最低{event.min_participants}人）</p>{event.description && <p className="mt-3 whitespace-pre-wrap text-sm text-gray-700">{event.description}</p>}<p className="mt-2 text-xs text-gray-500">募集締切：{new Date(event.application_deadline).toLocaleString("ja-JP", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" })}</p>
+    {loading || !modeInitialized ? <p className="py-10 text-center text-gray-500">読み込み中…</p> : visibleEvents.length === 0 ? <p className="rounded-xl bg-gray-50 p-6 text-center text-sm text-gray-600">{mode === "host" ? "主催中のライブ募集はありません。" : mode === "discover" ? "現在、観覧できるライブはありません。" : "現在、ライブ募集はありません。"}</p> : <div className="space-y-3">{visibleEvents.map(event => <article key={event.id} className="rounded-2xl border border-gray-200 p-4 shadow-sm"><div className="mb-2 flex items-start justify-between gap-3"><div className="flex min-w-0 items-start gap-3">{(hostMediaByPerformerId[event.host_performer_id] || event.performers?.users?.picture_url) && <img src={hostMediaByPerformerId[event.host_performer_id] || event.performers?.users?.picture_url || ""} alt="" loading="lazy" decoding="async" className="h-12 w-12 shrink-0 rounded-xl object-cover bg-gray-100" />}<h3 className="min-w-0 text-lg font-bold">{event.title}</h3></div><span className={`shrink-0 rounded-full px-2 py-1 text-xs ${event.status === "open" ? "bg-green-100 text-green-800" : "bg-gray-100 text-gray-600"}`}>{event.status === "open" ? "募集中" : event.status === "cancelled" ? "中止" : "受付終了"}</span></div><p className="text-sm text-gray-700">{dateLabel(event.event_date)} {event.start_time}{event.end_time ? `〜${event.end_time}` : "〜"}</p><p className="mt-1 text-sm text-gray-700">📍 {event.area}{event.venue ? ` / ${event.venue}` : ""}</p><p className="mt-1 text-sm text-gray-600">主催：{event.performers?.name || event.performers?.users?.display_name || "演奏者"} ・ 観客 {event.participant_count}/{event.capacity}人（最低{event.min_participants}人）</p>{event.description && <p className="mt-3 whitespace-pre-wrap text-sm text-gray-700">{event.description}</p>}<p className="mt-2 text-xs text-gray-500">募集締切：{new Date(event.application_deadline).toLocaleString("ja-JP", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" })}</p>
       <div className="mt-3 flex flex-wrap gap-2">{!event.is_mine && event.status === "open" && !event.has_joined && <button disabled={busy === event.id} onClick={() => act(event.id, "join")} className="rounded-xl bg-blue-700 px-4 py-2 text-sm font-semibold text-white">観覧申込する</button>}{!event.is_mine && event.has_joined && <button disabled={busy === event.id} onClick={() => act(event.id, "cancel_participation")} className="rounded-xl border border-gray-300 px-4 py-2 text-sm">観覧申込をキャンセル</button>}{event.is_mine && ["open", "closed"].includes(event.status) && <button disabled={busy === event.id} onClick={() => { if (window.confirm("募集を中止し、観覧申込が確定した人も一括キャンセルします。よろしいですか？")) void act(event.id, "cancel_event"); }} className="rounded-xl border border-red-300 px-4 py-2 text-sm text-red-700">募集を中止</button>}{event.is_mine && <span className="self-center text-xs text-gray-500">あなたが主催</span>}</div></article>)}</div>}
   </main>;
 }
