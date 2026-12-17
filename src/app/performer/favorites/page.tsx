@@ -332,7 +332,7 @@ export default function PerformerFavoritesPage() {
             <button
               onClick={() =>
                 router.push(
-                  "/performer/home?menu=other"
+                  "/performer/mypage"
                 )
               }
               className="text-sm text-gray-500"
@@ -341,9 +341,6 @@ export default function PerformerFavoritesPage() {
             </button>
 
             <div className="mt-6">
-              <p className="text-sm font-bold text-gray-500">
-                🎸 演奏者ホーム
-              </p>
 
               <h1 className="text-2xl font-bold mt-1">
                 ⭐ お気に入り
@@ -376,7 +373,7 @@ export default function PerformerFavoritesPage() {
           <button
             onClick={() =>
               router.push(
-                "/performer/home?menu=other"
+                "/performer/mypage"
               )
             }
             className="text-sm text-gray-500"
@@ -385,9 +382,6 @@ export default function PerformerFavoritesPage() {
           </button>
 
           <div className="mt-6">
-            <p className="text-sm font-bold text-gray-500">
-              🎸 演奏者ホーム
-            </p>
 
             <h1 className="text-2xl font-bold mt-1">
               ⭐ お気に入り
@@ -425,7 +419,7 @@ export default function PerformerFavoritesPage() {
           <button
             onClick={() =>
               router.push(
-                "/performer/home?menu=other"
+                "/performer/mypage"
               )
             }
             className="text-sm text-gray-500"
@@ -436,9 +430,6 @@ export default function PerformerFavoritesPage() {
           <div className="mt-6">
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-sm font-bold text-gray-500">
-                  🎸 演奏者ホーム
-                </p>
 
                 <h1 className="text-2xl font-bold mt-1">
                   ⭐ お気に入り
