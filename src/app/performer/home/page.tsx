@@ -586,7 +586,7 @@ export default function PerformerHomePage() {
               <button type="button" onClick={() => router.push("/coins/history")} className="rounded-full border border-amber-200 bg-white px-3 py-2 text-sm font-bold text-amber-600 shadow-sm active:bg-amber-50" aria-label="コイン履歴を開く">
                 🪙{" "}{coinLoading ? "..." : (coinBalance ?? 0).toLocaleString()}コイン
               </button>
-              <button type="button" onClick={() => router.push("/information")} className="flex h-10 w-10 items-center justify-center rounded-full border border-blue-200 bg-white text-lg font-bold text-blue-700 shadow-sm active:bg-blue-50" aria-label="インフォメーションを開く" title="インフォメーション">💡</button>
+              <button type="button" onClick={() => router.push("/information")} className="flex h-10 w-10 items-center justify-center rounded-full border border-blue-200 bg-white text-lg font-bold text-blue-700 shadow-sm active:bg-blue-50" aria-label="インフォメーションを開く" title="インフォメーション">ℹ️</button>
             </div>
           </div>
 
