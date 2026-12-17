@@ -78,7 +78,7 @@ async function getFacilityUser(request: NextRequest) {
     };
   }
 
-  const verified = await verifyLineIdToken(idToken);
+  const verified = await verifyLineBearerToken(idToken);
 
   if (!verified?.userId) {
     return {
