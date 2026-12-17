@@ -182,8 +182,7 @@ export default function PerformerInvitationsPage() {
               ← オファーに戻る
             </button>
             <PerformerOfferTabs activeTab="invitations" />
-            <div className="mt-5">
-            <div className="h-4 w-16 bg-gray-200 rounded animate-pulse" />
+            <div className="mt-5 h-4 w-16 bg-gray-200 rounded animate-pulse" />
             <div className="h-7 w-28 bg-gray-200 rounded mt-4 animate-pulse" />
             <div className="h-4 w-56 bg-gray-200 rounded mt-2 animate-pulse" />
           </div>
