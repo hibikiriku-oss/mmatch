@@ -188,7 +188,6 @@ export default function MyPageMenu({ role }: Props) {
         </button>
 
         <header>
-          <p className="text-sm font-medium text-gray-500">演奏マッチング</p>
           <h1 className="mt-1 text-2xl font-bold text-gray-900">{heading}</h1>
           <p className="mt-2 text-sm leading-6 text-gray-600">
             プロフィールやアカウントに関する情報を管理できます。
