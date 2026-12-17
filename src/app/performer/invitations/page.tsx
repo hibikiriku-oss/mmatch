@@ -38,7 +38,6 @@ const PAGE_SIZE = 10;
 export default function PerformerInvitationsPage() {
   const router = useRouter();
 
-  const [lineUserId, setLineUserId] = useState("");
   const [invitations, setInvitations] = useState<Invitation[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -64,9 +63,6 @@ export default function PerformerInvitationsPage() {
           );
         }
 
-        const profile = await liff.getProfile();
-
-        setLineUserId(profile.userId);
         await loadInvitations(idToken);
       } catch (err) {
         console.error(err);
@@ -178,6 +174,15 @@ export default function PerformerInvitationsPage() {
       <main className="min-h-screen bg-gray-50">
         <div className="max-w-md mx-auto px-4 py-6">
           <div className="mb-6">
+            <button
+              type="button"
+              onClick={() => router.push("/performer/home?menu=offers")}
+              className="inline-flex items-center text-sm text-gray-500 hover:text-gray-900 transition"
+            >
+              ← オファーに戻る
+            </button>
+            <PerformerOfferTabs activeTab="invitations" />
+            <div className="mt-5">
             <div className="h-4 w-16 bg-gray-200 rounded animate-pulse" />
             <div className="h-7 w-28 bg-gray-200 rounded mt-4 animate-pulse" />
             <div className="h-4 w-56 bg-gray-200 rounded mt-2 animate-pulse" />
