@@ -162,6 +162,10 @@ const mainMenus: Array<{
 export default function PerformerHomePage() {
   const router = useRouter();
 
+  useEffect(() => {
+    router.prefetch("/performer/matches");
+  }, [router]);
+
   const [menu, setMenu] = useState<MenuKey>("home");
 
   useEffect(() => {
