@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 
 type OfferTab = "requests" | "invitations" | "events";
@@ -12,6 +13,10 @@ const tabs: { key: OfferTab; label: string; href: string }[] = [
 
 export default function PerformerOfferTabs({ activeTab }: { activeTab: OfferTab }) {
   const router = useRouter();
+
+  useEffect(() => {
+    tabs.forEach((tab) => router.prefetch(tab.href));
+  }, [router]);
 
   return (
     <nav className="mt-4 grid grid-cols-3 gap-2" role="tablist" aria-label="オファーの種類">

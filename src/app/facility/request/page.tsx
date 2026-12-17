@@ -385,10 +385,8 @@ export default function FacilityRequestPage() {
             ← 戻る
           </button>
 
-          <p className="text-sm font-medium text-gray-500">案件管理</p>
-
           <h1 className="text-2xl font-bold text-gray-900 mt-1">
-            🎵 オファーを登録
+            🎵 オファーを登録する
           </h1>
 
           <p className="text-sm text-gray-500 mt-2 leading-relaxed">

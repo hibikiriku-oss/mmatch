@@ -1035,7 +1035,7 @@ export default function PerformerRequestDetailPage() {
             )}
             className="w-full mt-5 rounded-2xl bg-white border border-gray-200 px-5 py-4 text-sm font-semibold text-gray-700 shadow-sm active:bg-gray-50"
           >
-            ← 戻る
+            ← 各種オファーに戻る
           </button>
         </div>
       </main>
@@ -1067,7 +1067,7 @@ export default function PerformerRequestDetailPage() {
           )}
           className="inline-flex items-center text-sm font-medium text-gray-500 active:text-gray-800"
         >
-          ← 戻る
+          ← 各種オファーに戻る
         </button>
 
         <section className="mt-4 rounded-2xl bg-white border border-gray-200 p-5 shadow-sm">
@@ -1604,7 +1604,7 @@ export default function PerformerRequestDetailPage() {
           )}
           className="mt-6 w-full rounded-2xl bg-white border border-gray-200 px-5 py-4 text-sm font-semibold text-gray-600 shadow-sm active:bg-gray-50"
         >
-          ← 戻る
+          ← 各種オファーに戻る
         </button>
 
         <p className="pb-5 pt-6 text-center text-xs text-gray-400">
@@ -1613,6 +1613,7 @@ export default function PerformerRequestDetailPage() {
       </div>
 
       {request && <PublicMediaGallery scopeType="performance_request" scopeId={request.id} title="募集画像" />}
+      {request?.facilities?.id && <PublicMediaGallery scopeType="facility_profile" scopeId={request.facilities.id} title="施設プロフィール画像" />}
 
       {showFacilityProfile && request.facilities && (
         <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 p-3 sm:items-center sm:p-6">
@@ -1660,7 +1661,6 @@ export default function PerformerRequestDetailPage() {
                   </p>
                 </div>
               )}
-              <PublicMediaGallery scopeType="facility_profile" scopeId={request.facilities.id} title="施設プロフィール画像" />
               <PublicProfileVideo profileType="facility" profileId={request.facilities.id} />
 
               <div className="mt-5">

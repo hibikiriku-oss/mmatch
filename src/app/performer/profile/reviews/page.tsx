@@ -41,13 +41,7 @@ function renderStars(rating: number) {
 export default function PerformerReviewsPage() {
   const router = useRouter();
 
-  const getReturnPath = () => {
-    if (typeof window === "undefined") return "/performer/profile/edit";
-    const returnTo = new URLSearchParams(window.location.search).get("returnTo");
-    return returnTo === "mypage"
-      ? "/performer/mypage"
-      : `/performer/profile/edit${returnTo ? `?returnTo=${encodeURIComponent(returnTo)}` : ""}`;
-  };
+  const returnToMyPage = () => router.push("/performer/mypage");
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -169,14 +163,14 @@ export default function PerformerReviewsPage() {
       <div className="max-w-md mx-auto px-4 py-6">
         <button
           type="button"
-          onClick={() => router.push(getReturnPath())}
+          onClick={returnToMyPage}
           className="text-sm text-gray-500"
         >
-          ← プロフィール編集へ戻る
+          ← マイページに戻る
         </button>
 
         <header className="mt-6 mb-6">
-          <p className="text-sm font-bold text-gray-500">🎸 演奏者ホーム</p>
+
           <h1 className="text-2xl font-bold mt-1">受け取った評価</h1>
           <p className="text-sm text-gray-500 mt-2">
             施設から受け取った評価とコメントを確認できます。
@@ -192,10 +186,10 @@ export default function PerformerReviewsPage() {
             <p className="text-sm text-red-600">{error}</p>
             <button
               type="button"
-              onClick={() => router.push(getReturnPath())}
+              onClick={returnToMyPage}
               className="mt-4 w-full rounded-xl bg-black text-white p-3 font-bold"
             >
-              プロフィール編集へ戻る
+              マイページに戻る
             </button>
           </section>
         ) : !reviewData || reviewData.review_count === 0 ? (

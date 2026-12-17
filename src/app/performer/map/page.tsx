@@ -579,7 +579,7 @@ export default function PerformerMapPage() {
           cursor: "pointer",
         }}
       >
-        ← オファーに戻る
+        ← 各種オファーに戻る
       </button>
 
       <h1

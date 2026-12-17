@@ -137,6 +137,12 @@ export default function PerformerProfileEditPage() {
       ? "?returnTo=mypage"
       : "";
 
+  const getReturnLabel = () =>
+    typeof window !== "undefined" &&
+    new URLSearchParams(window.location.search).get("returnTo") === "mypage"
+      ? "マイページに戻る"
+      : "その他の機能に戻る";
+
   const [isProxyMode, setIsProxyMode] = useState(false);
 
   const [performerId, setPerformerId] = useState("");
@@ -582,7 +588,7 @@ if (!response.ok || !data.performer) {
     return (
       <main className="min-h-screen bg-gray-50 p-6">
         <button onClick={() => router.push(getReturnPath())}>
-          ← マイページへ戻る
+          ← {getReturnLabel()}
         </button>
         <p className="mt-6 text-red-600">{error}</p>
       </main>
@@ -609,11 +615,11 @@ if (!response.ok || !data.performer) {
           className="text-sm text-gray-500"
           disabled={withdrawing}
         >
-          ← マイページへ戻る
+          ← {getReturnLabel()}
         </button>
 
         <header className="mt-6 mb-6">
-          <p className="text-sm font-bold text-gray-500">🎸 演奏者ホーム</p>
+
           <h1 className="text-2xl font-bold mt-1">プロフィール編集</h1>
           <p className="text-sm text-gray-500 mt-2">
             施設に表示するプロフィールを編集できます

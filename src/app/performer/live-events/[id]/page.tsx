@@ -2,10 +2,12 @@
 
 import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
+import PublicMediaGallery from "@/components/PublicMediaGallery";
 import liff from "@line/liff";
 
 type LiveEventDetail = {
   id: string;
+  host_performer_id: string;
   title: string;
   description: string | null;
   area: string;
@@ -96,6 +98,7 @@ export default function PerformerLiveEventDetailPage() {
             <div><p className="text-gray-500">募集締切</p><p>{new Date(event.application_deadline).toLocaleString("ja-JP", { timeZone: "Asia/Tokyo" })}</p></div>
           </section>
           {event.description && <section><h2 className="font-bold">イベント内容</h2><p className="mt-2 whitespace-pre-wrap text-sm leading-6">{event.description}</p></section>}
+          <PublicMediaGallery scopeType="performer_profile" scopeId={event.host_performer_id} title="主催者プロフィール画像" />
           <section><h2 className="font-bold">観客</h2>{event.participants.length ? <ul className="mt-2 space-y-1 text-sm">{event.participants.map((participant, index) => <li key={index}>{participant.name}</li>)}</ul> : <p className="mt-2 text-sm text-gray-500">観客はまだいません</p>}</section>
         </article>
       )}

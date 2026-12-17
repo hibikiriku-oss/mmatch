@@ -69,6 +69,7 @@ export default function LessonListPage() {
 
   const [lineUserId, setLineUserId] = useState("");
   const [offers, setOffers] = useState<LessonOffer[]>([]);
+  const [mediaByOfferId, setMediaByOfferId] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState("");
   const [keyword, setKeyword] = useState("");
@@ -196,6 +197,24 @@ export default function LessonListPage() {
     }
   }, [lineUserId, searchKey, fetchOffers]);
 
+  useEffect(() => {
+    const ids = [...new Set(offers.map((offer) => offer.id).filter(Boolean))].slice(0, 100);
+    if (!ids.length) { setMediaByOfferId({}); return; }
+    let active = true;
+    fetch(`/api/public-media-assets/batch?scopeType=lesson_offer&scopeIds=${encodeURIComponent(ids.join(","))}`, { cache: "no-store" })
+      .then((response) => response.ok ? response.json() : { mediaByScopeId: {} })
+      .then((data) => {
+        if (!active) return;
+        const next: Record<string, string> = {};
+        for (const [id, items] of Object.entries(data.mediaByScopeId ?? {}) as [string, { url: string }[]][]) {
+          if (items[0]?.url) next[id] = items[0].url;
+        }
+        setMediaByOfferId(next);
+      })
+      .catch(() => { if (active) setMediaByOfferId({}); });
+    return () => { active = false; };
+  }, [offers]);
+
   const filteredOffers = offers.filter((offer) => {
     if (offerFilter === "mine") return offer.is_mine;
     if (offerFilter === "others") return !offer.is_mine;
@@ -291,7 +310,7 @@ export default function LessonListPage() {
             onClick={() => router.push(returnToMyEvents ? "/performer/my-events" : viewMode === "mine" ? "/performer/home?menu=recruit" : "/performer/home?menu=offers")}
             className="text-sm text-gray-500 mb-4"
           >
-            ← {returnToMyEvents ? "マイイベントに戻る" : viewMode === "mine" ? "募集するに戻る" : "オファーに戻る"}
+            ← {returnToMyEvents ? "マイイベントに戻る" : viewMode === "mine" ? "募集するに戻る" : "各種オファーに戻る"}
           </button>
 
           <div className="flex items-start justify-between gap-3">
@@ -507,13 +526,16 @@ export default function LessonListPage() {
                   className="bg-white border border-gray-200 rounded-2xl p-5 shadow-sm"
                 >
                   <div className="flex items-start justify-between gap-3">
-                    <div className="min-w-0">
+                    <div className="flex min-w-0 items-start gap-3">
+                      {(mediaByOfferId[offer.id] || teacher?.users?.picture_url) && <img src={mediaByOfferId[offer.id] || teacher?.users?.picture_url || ""} alt="" loading="lazy" decoding="async" className="h-14 w-14 shrink-0 rounded-xl bg-gray-100 object-cover" />}
+                      <div className="min-w-0">
                       <h3 className="text-lg font-bold text-gray-900 break-words">
                         {offer.title}
                       </h3>
                       <p className="text-sm text-gray-500 mt-1">
                         講師：{teacherName}
                       </p>
+                      </div>
                     </div>
 
                     {offer.is_mine && (

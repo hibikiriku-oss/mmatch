@@ -59,12 +59,6 @@ const menuLinks: Record<AccountRole, MenuLink[]> = {
       href: "/facility/profile/edit",
     },
     {
-      icon: "🪙",
-      title: "コイン履歴",
-      description: "残高とコインの取引履歴を確認できます。",
-      href: "/coins/history",
-    },
-    {
       icon: "💬",
       title: "お問い合わせ",
       description: "質問や不具合をご連絡いただけます。",
@@ -188,7 +182,6 @@ export default function MyPageMenu({ role }: Props) {
         </button>
 
         <header>
-          <p className="text-sm font-medium text-gray-500">演奏マッチング</p>
           <h1 className="mt-1 text-2xl font-bold text-gray-900">{heading}</h1>
           <p className="mt-2 text-sm leading-6 text-gray-600">
             プロフィールやアカウントに関する情報を管理できます。
@@ -205,7 +198,9 @@ export default function MyPageMenu({ role }: Props) {
                   ? "/performer/profile/edit?returnTo=mypage"
                   : role === "performer" && item.href === "/performer/profile/reviews"
                     ? "/performer/profile/reviews?returnTo=mypage"
-                    : item.href;
+                    : item.href === "/inquiry"
+                      ? `/inquiry?returnTo=${role}`
+                      : item.href;
                 router.push(href);
               }}
               className="flex w-full items-center gap-3 rounded-2xl border border-gray-200 bg-white p-4 text-left shadow-sm transition active:bg-gray-50"

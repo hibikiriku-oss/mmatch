@@ -345,9 +345,6 @@ export default function FacilityFavoritesPage() {
           <div className="mt-6">
             <div className="flex items-center justify-between gap-3">
               <div>
-                <p className="text-xs font-bold tracking-wider text-gray-400">
-                  FAVORITES
-                </p>
 
                 <h1 className="mt-1 text-2xl font-bold tracking-tight text-gray-900">
                   ⭐ お気に入り

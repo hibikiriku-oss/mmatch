@@ -189,7 +189,7 @@ export async function GET(request: NextRequest) {
     } = await supabase
       .from("performance_requests")
       .select(
-        "id, facility_id, title, description, performance_date, start_time, end_time, area, venue_address, reward, status"
+        "id, facility_id, title, description, performance_date, start_time, end_time, area, venue_address, reward, status, facilities!inner(id, name, facility_type, description)"
       )
       .in("id", requestIds);
 
@@ -211,48 +211,6 @@ export async function GET(request: NextRequest) {
     );
 
     // ----------------------------------------
-    // 7. 必要な施設IDを重複なく取得
-    // ----------------------------------------
-    const facilityIds = [
-      ...new Set(
-        (performanceRequests || [])
-          .map((item) => item.facility_id)
-          .filter((id): id is string => Boolean(id))
-      ),
-    ];
-
-    // ----------------------------------------
-    // 8. 施設情報をまとめて取得
-    // ----------------------------------------
-    const facilityMap = new Map();
-
-    if (facilityIds.length > 0) {
-      const {
-        data: facilities,
-        error: facilitiesError,
-      } = await supabase
-        .from("facilities")
-        .select("id, name, facility_type, description")
-        .in("id", facilityIds);
-
-      if (facilitiesError) {
-        console.error(
-          "施設取得エラー:",
-          facilitiesError.code ?? "UNKNOWN"
-        );
-
-        return privateJson(
-          { error: "施設情報の取得に失敗しました" },
-          { status: 500 }
-        );
-      }
-
-      for (const facility of facilities || []) {
-        facilityMap.set(facility.id, facility);
-      }
-    }
-
-    // ----------------------------------------
     // 9. 取得済みデータを組み合わせる
     // ----------------------------------------
     const invitations = [];
@@ -264,11 +222,12 @@ export async function GET(request: NextRequest) {
         continue;
       }
 
-      const facility = facilityMap.get(performanceRequest.facility_id);
+      const { facilities: joinedFacility, ...request } = performanceRequest as typeof performanceRequest & {
+        facilities: { id: string; name: string | null; facility_type: string | null; description: string | null } | { id: string; name: string | null; facility_type: string | null; description: string | null }[] | null;
+      };
+      const facility = Array.isArray(joinedFacility) ? joinedFacility[0] : joinedFacility;
 
-      if (!facility) {
-        continue;
-      }
+      if (!facility) continue;
 
       invitations.push({
         id: application.id,
@@ -278,7 +237,7 @@ export async function GET(request: NextRequest) {
         status: application.status,
         source: application.source,
         created_at: application.created_at,
-        request: performanceRequest,
+        request,
         facility,
       });
     }

@@ -189,11 +189,20 @@ export async function GET(request: NextRequest) {
     // ----------------------------------------
     // 現在の所属だけでなく、過去の所属記録も取得する。
     // 解散済みバンドの履歴閲覧に限って過去の所属を利用する。
-    const { data: memberships, error: membershipsError } =
-      await supabase
+    const [
+      { data: memberships, error: membershipsError },
+      { data: personalMatches, error: personalMatchesError },
+    ] = await Promise.all([
+      supabase
         .from("band_members")
         .select("band_id, role, status")
-        .eq("performer_id", performer.id);
+        .eq("performer_id", performer.id),
+      supabase
+        .from("matches")
+        .select(MATCH_SELECT)
+        .eq("performer_id", performer.id)
+        .order("matched_at", { ascending: false }),
+    ]);
 
     if (membershipsError) {
       console.error(
@@ -259,15 +268,6 @@ export async function GET(request: NextRequest) {
     // ----------------------------------------
     // 5. 個人マッチング取得
     // ----------------------------------------
-    const {
-      data: personalMatches,
-      error: personalMatchesError,
-    } = await supabase
-      .from("matches")
-      .select(MATCH_SELECT)
-      .eq("performer_id", performer.id)
-      .order("matched_at", { ascending: false });
-
     if (personalMatchesError) {
       console.error(
         "個人マッチングの取得エラー:",
