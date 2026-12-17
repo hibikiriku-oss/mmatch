@@ -267,9 +267,6 @@ export default function FacilityHomePage() {
         <header className="pt-2 pb-6">
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
-              <p className="text-sm font-medium text-gray-500">
-                演奏マッチング
-              </p>
 
               <h1 className="mt-1 whitespace-nowrap text-xl font-bold text-gray-900">
                 施設ホーム
