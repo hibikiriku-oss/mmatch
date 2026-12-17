@@ -186,7 +186,7 @@ export default function PerformerReviewsPage() {
             <p className="text-sm text-red-600">{error}</p>
             <button
               type="button"
-              onClick={() => router.push(getReturnPath())}
+              onClick={returnToMyPage}
               className="mt-4 w-full rounded-xl bg-black text-white p-3 font-bold"
             >
               マイページに戻る
