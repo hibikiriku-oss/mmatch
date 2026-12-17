@@ -10,7 +10,7 @@ type Facility = {
   facility_type: string;
 };
 
-type RequestType = "performance" | "events" | "event" | "rental";
+type RequestType = "performance" | "event" | "rental";
 
 type PerformanceRequest = {
   id: string;
@@ -413,7 +413,7 @@ export default function PerformerRequestsPage() {
             onClick={() => router.push("/performer/home?menu=offers")}
             className="py-2 text-sm text-gray-500"
           >
-            ← オファーに戻る
+            ← 各種オファーに戻る
           </button>
           {requestType !== "rental" && <PerformerOfferTabs activeTab={requestType === "event" ? "events" : "requests"} />}
           <h1 className="mt-4 text-2xl font-bold text-gray-900">
@@ -439,7 +439,7 @@ export default function PerformerRequestsPage() {
             onClick={() => router.push("/performer/home?menu=offers")}
             className="py-2 text-sm text-gray-500"
           >
-            ← オファーに戻る
+            ← 各種オファーに戻る
           </button>
           {requestType !== "rental" && <PerformerOfferTabs activeTab={requestType === "event" ? "events" : "requests"} />}
           <h1 className="mt-4 text-2xl font-bold text-gray-900">
@@ -460,7 +460,7 @@ export default function PerformerRequestsPage() {
             </button>
             <button
               type="button"
-              onClick={() => changeRequestType("events")}
+              onClick={() => changeRequestType("event")}
               className={`rounded-xl border px-3 py-3 text-sm font-semibold ${
                 requestType === "events"
                   ? "border-blue-600 bg-blue-600 text-white"
@@ -498,7 +498,7 @@ export default function PerformerRequestsPage() {
             onClick={() => router.push("/performer/home?menu=offers")}
             className="py-2 text-sm text-gray-500"
           >
-            ← オファーに戻る
+            ← 各種オファーに戻る
           </button>
           {requestType !== "rental" && <PerformerOfferTabs activeTab={requestType === "event" ? "events" : "requests"} />}
 
@@ -538,7 +538,7 @@ export default function PerformerRequestsPage() {
           </button>
           <button
             type="button"
-            onClick={() => changeRequestType("events")}
+            onClick={() => changeRequestType("event")}
             className={`rounded-xl border px-3 py-3 text-sm font-semibold transition ${
               requestType === "events"
                 ? "border-blue-600 bg-blue-600 text-white"
@@ -1071,7 +1071,7 @@ export default function PerformerRequestsPage() {
           onClick={() => router.push("/performer/home?menu=offers")}
           className="mt-7 w-full rounded-2xl border border-gray-200 bg-white px-5 py-4 text-sm font-semibold text-gray-600 shadow-sm"
         >
-          ← オファーに戻る
+          ← 各種オファーに戻る
         </button>
 
         <p className="pb-4 pt-6 text-center text-xs text-gray-400">
