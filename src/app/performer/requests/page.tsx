@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useRouter } from "next/navigation";
 import liff from "@line/liff";
 import PerformerOfferTabs from "@/components/PerformerOfferTabs";
 
@@ -59,8 +59,6 @@ const REQUEST_TYPE_LABELS: Record<string, string> = {
 
 export default function PerformerRequestsPage() {
   const router = useRouter();
-  const searchParams = useSearchParams();
-  const routeType = searchParams.get("type");
 
   const [requests, setRequests] = useState<PerformanceRequest[]>([]);
   const [filterOptions, setFilterOptions] =
@@ -98,17 +96,36 @@ export default function PerformerRequestsPage() {
   const [totalPages, setTotalPages] = useState(0);
 
   useEffect(() => {
-    if (routeType === "performance" || routeType === "event" || routeType === "rental") {
-      setRequestType(routeType);
-      setFixedType(true);
-      setPage(1);
-      setLoading(true);
-      setError("");
-    } else {
-      setFixedType(false);
-    }
-    setTypeInitialized(true);
-  }, [routeType]);
+    const applyRouteType = (value: string | null) => {
+      if (value === "performance" || value === "event" || value === "rental") {
+        setRequestType(value);
+        setFixedType(true);
+        setPage(1);
+        setLoading(true);
+        setError("");
+      } else {
+        setFixedType(false);
+      }
+      setTypeInitialized(true);
+    };
+
+    applyRouteType(new URLSearchParams(window.location.search).get("type"));
+
+    const handleOfferTabChange = (event: Event) => {
+      const customEvent = event as CustomEvent<{ type: string }>;
+      applyRouteType(customEvent.detail?.type ?? null);
+    };
+    const handlePopState = () => {
+      applyRouteType(new URLSearchParams(window.location.search).get("type"));
+    };
+
+    window.addEventListener("performer-offer-tab-change", handleOfferTabChange);
+    window.addEventListener("popstate", handlePopState);
+    return () => {
+      window.removeEventListener("performer-offer-tab-change", handleOfferTabChange);
+      window.removeEventListener("popstate", handlePopState);
+    };
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
