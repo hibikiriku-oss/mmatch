@@ -204,7 +204,9 @@ export default function MyPageMenu({ role }: Props) {
                   ? "/performer/profile/edit?returnTo=mypage"
                   : role === "performer" && item.href === "/performer/profile/reviews"
                     ? "/performer/profile/reviews?returnTo=mypage"
-                    : item.href;
+                    : item.href === "/inquiry"
+                      ? `/inquiry?returnTo=${role}`
+                      : item.href;
                 router.push(href);
               }}
               className="flex w-full items-center gap-3 rounded-2xl border border-gray-200 bg-white p-4 text-left shadow-sm transition active:bg-gray-50"
