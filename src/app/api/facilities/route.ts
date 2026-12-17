@@ -2,7 +2,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { logSafeServerError } from "@/lib/safe-server-log";
 import { createLazySupabaseClient } from "@/lib/supabase-server";
-import { verifyLineIdToken } from "@/lib/line-auth";
+import { verifyLineBearerToken } from "@/lib/line-auth";
 import { getAdminActiveRoleContextForIdentity } from "@/lib/admin-role-context";
 import {
   PROXY_SESSION_COOKIE,
