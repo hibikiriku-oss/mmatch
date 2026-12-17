@@ -541,10 +541,6 @@ export default function PerformerHomePage() {
                 </button>
               )}
 
-              <p className="text-sm font-medium text-gray-500">
-                演奏マッチング
-              </p>
-
               <div className="mt-2 flex items-center gap-2">
                 <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-full border border-gray-200 bg-white shadow-sm">
                   {avatarEmoji ? (
