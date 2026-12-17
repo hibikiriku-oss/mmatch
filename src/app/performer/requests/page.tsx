@@ -462,7 +462,7 @@ export default function PerformerRequestsPage() {
               type="button"
               onClick={() => changeRequestType("event")}
               className={`rounded-xl border px-3 py-3 text-sm font-semibold ${
-                requestType === "events"
+                requestType === "event"
                   ? "border-blue-600 bg-blue-600 text-white"
                   : "border-gray-200 bg-white text-gray-600"
               }`}
@@ -540,7 +540,7 @@ export default function PerformerRequestsPage() {
             type="button"
             onClick={() => changeRequestType("event")}
             className={`rounded-xl border px-3 py-3 text-sm font-semibold transition ${
-              requestType === "events"
+              requestType === "event"
                 ? "border-blue-600 bg-blue-600 text-white"
                 : "border-gray-200 bg-white text-gray-600"
             }`}
