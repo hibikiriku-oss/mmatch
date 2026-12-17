@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import liff from "@line/liff";
 import PerformerOfferTabs from "@/components/PerformerOfferTabs";
 
@@ -59,6 +59,8 @@ const REQUEST_TYPE_LABELS: Record<string, string> = {
 
 export default function PerformerRequestsPage() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const routeType = searchParams.get("type");
 
   const [requests, setRequests] = useState<PerformanceRequest[]>([]);
   const [filterOptions, setFilterOptions] =
@@ -96,13 +98,17 @@ export default function PerformerRequestsPage() {
   const [totalPages, setTotalPages] = useState(0);
 
   useEffect(() => {
-    const type = new URLSearchParams(window.location.search).get("type");
-    if (type === "performance" || type === "event" || type === "rental") {
-      setRequestType(type);
+    if (routeType === "performance" || routeType === "event" || routeType === "rental") {
+      setRequestType(routeType);
       setFixedType(true);
+      setPage(1);
+      setLoading(true);
+      setError("");
+    } else {
+      setFixedType(false);
     }
     setTypeInitialized(true);
-  }, []);
+  }, [routeType]);
 
   useEffect(() => {
     let cancelled = false;
