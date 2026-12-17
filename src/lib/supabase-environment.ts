@@ -1,5 +1,3 @@
-import "server-only";
-
 const SUPABASE_PROJECTS = {
   preview: "extzbhouezlbwuiicnlz",
   production: "wfsgrtmnrjbachpimdpj",
