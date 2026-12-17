@@ -3,6 +3,7 @@
 
 import { FormEvent, useCallback, useEffect, useState } from "react";
 import liff from "@line/liff";
+import { useRouter } from "next/navigation";
 
 const CATEGORIES = [
   { value: "bug", label: "不具合・エラー" },
@@ -47,6 +48,7 @@ function formatDate(value: string) {
 }
 
 export default function InquiryPage() {
+  const router = useRouter();
   const [ready, setReady] = useState(false);
   const [category, setCategory] = useState("other");
   const [subject, setSubject] = useState("");
@@ -214,10 +216,13 @@ export default function InquiryPage() {
       <div className="max-w-lg mx-auto">
         <button
           type="button"
-          onClick={() => window.history.back()}
+          onClick={() => {
+            const returnTo = new URLSearchParams(window.location.search).get("returnTo");
+            router.push(returnTo === "facility" ? "/facility/mypage" : "/performer/mypage");
+          }}
           className="mb-5 text-sm text-gray-600"
         >
-          ← その他の機能に戻る
+          ← マイページに戻る
         </button>
 
         <h1 className="text-2xl font-bold mb-2">お問い合わせ</h1>
