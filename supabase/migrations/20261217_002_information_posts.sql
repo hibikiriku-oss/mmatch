@@ -28,7 +28,7 @@ REVOKE ALL ON TABLE public.information_posts FROM PUBLIC,anon,authenticated;
 GRANT ALL ON TABLE public.information_posts TO service_role;
 CREATE TRIGGER trg_global_mutation_gate BEFORE INSERT OR UPDATE OR DELETE OR TRUNCATE ON public.information_posts FOR EACH STATEMENT EXECUTE FUNCTION public.acquire_global_mutation_gate_trigger();
 INSERT INTO storage.buckets(id,name,public,file_size_limit,allowed_mime_types)
-VALUES('information-attachments','information-attachments',false,5242880,ARRAY['image/jpeg','image/png','image/webp']::text[])
+VALUES('information-attachments','information-attachments',false,1048576,ARRAY['image/jpeg','image/png','image/webp']::text[])
 ON CONFLICT(id) DO UPDATE SET public=false,file_size_limit=EXCLUDED.file_size_limit,allowed_mime_types=EXCLUDED.allowed_mime_types;
 NOTIFY pgrst,'reload schema';
 COMMIT;
