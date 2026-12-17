@@ -217,7 +217,7 @@ export default function InquiryPage() {
           onClick={() => window.history.back()}
           className="mb-5 text-sm text-gray-600"
         >
-          ← 戻る
+          ← その他の機能に戻る
         </button>
 
         <h1 className="text-2xl font-bold mb-2">お問い合わせ</h1>
