@@ -54,15 +54,24 @@ export async function GET(request: NextRequest) {
       .eq("id", 1)
       .single();
 
-    if (error || !data) {
+    if (error) {
       console.error("Announcement GET error:", {
-        code: error?.code ?? "NO_DATA",
+        code: error.code,
       });
 
       return jsonError("お知らせを取得できませんでした。", 500);
     }
 
-    return jsonResponse({ announcement: data });
+    // 初回設定前は未公開のお知らせとして扱う
+    return jsonResponse({
+      announcement: data ?? {
+        id: 1,
+        message: "",
+        is_active: false,
+        updated_at: null,
+        updated_by_line_user_id: null,
+      },
+    });
   } catch (error) {
     console.error("Announcement GET exception:", {
       name: error instanceof Error ? error.name : "UnknownError",
@@ -113,13 +122,16 @@ export async function PUT(request: NextRequest) {
 
     const { data, error } = await supabase
       .from("admin_announcements")
-      .update({
-        message,
-        is_active: isActive,
-        updated_at: new Date().toISOString(),
-        updated_by_line_user_id: auth.userId,
-      })
-      .eq("id", 1)
+      .upsert(
+        {
+          id: 1,
+          message,
+          is_active: isActive,
+          updated_at: new Date().toISOString(),
+          updated_by_line_user_id: auth.userId,
+        },
+        { onConflict: "id" }
+      )
       .select("id, message, is_active, updated_at, updated_by_line_user_id")
       .single();
 
