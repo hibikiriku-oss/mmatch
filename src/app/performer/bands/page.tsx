@@ -676,7 +676,7 @@ const performerResponse = await fetch("/api/performers", {
           {view === "menu" && (
             <button
               type="button"
-              onClick={() => router.push("/performer/home?menu=other")}
+              onClick={() => router.push("/performer/mypage")}
               className="mb-5 text-sm font-bold text-gray-500"
             >
               ← マイページに戻る
