@@ -176,7 +176,7 @@ export default function PerformerReviewsPage() {
         </button>
 
         <header className="mt-6 mb-6">
-          <p className="text-sm font-bold text-gray-500">🎸 演奏者ホーム</p>
+
           <h1 className="text-2xl font-bold mt-1">受け取った評価</h1>
           <p className="text-sm text-gray-500 mt-2">
             施設から受け取った評価とコメントを確認できます。
