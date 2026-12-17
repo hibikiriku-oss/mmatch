@@ -59,12 +59,6 @@ const menuLinks: Record<AccountRole, MenuLink[]> = {
       href: "/facility/profile/edit",
     },
     {
-      icon: "🪙",
-      title: "コイン履歴",
-      description: "残高とコインの取引履歴を確認できます。",
-      href: "/coins/history",
-    },
-    {
       icon: "💬",
       title: "お問い合わせ",
       description: "質問や不具合をご連絡いただけます。",
