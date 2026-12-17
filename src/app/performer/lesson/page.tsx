@@ -291,7 +291,7 @@ export default function LessonListPage() {
             onClick={() => router.push(returnToMyEvents ? "/performer/my-events" : viewMode === "mine" ? "/performer/home?menu=recruit" : "/performer/home?menu=offers")}
             className="text-sm text-gray-500 mb-4"
           >
-            ← {returnToMyEvents ? "マイイベントに戻る" : viewMode === "mine" ? "募集するに戻る" : "オファーに戻る"}
+            ← {returnToMyEvents ? "マイイベントに戻る" : viewMode === "mine" ? "募集するに戻る" : "各種オファーに戻る"}
           </button>
 
           <div className="flex items-start justify-between gap-3">
