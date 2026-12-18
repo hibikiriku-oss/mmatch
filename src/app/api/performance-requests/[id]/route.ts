@@ -121,17 +121,41 @@ export async function GET(
         );
       }
 
-      viewerType = user.user_type;
-      if (viewerType === "facility") {
-        facility = await getFacilityByLineUserId(request, verified.userId);
-        if (!facility) {
+      if (verified.userId === process.env.ADMIN_LINE_USER_ID?.trim()) {
+        // 管理者はDBの user_type ではなく、署名済みCookieの選択ロールを使う。
+        // 管理者の演奏者/施設プロフィールを共用するため、DB上の user_type と選択ロールは独立している。
+        const adminRole = await getAdminActiveRoleContextForIdentity(request, verified.userId, true);
+        if (!adminRole.ok) return adminRole.response;
+        if (adminRole.userId !== user.id) {
           return NextResponse.json(
-            { error: "施設プロフィールが見つかりません" },
-            {
-              status: 403,
-              headers: { "Cache-Control": "no-store" },
-            }
+            { error: "管理者アカウントを確認できません" },
+            { status: 403, headers: { "Cache-Control": "no-store" } }
           );
+        }
+
+        viewerType = adminRole.role;
+        if (viewerType === "facility") {
+          facility = await getFacilityByUserId(adminRole.userId);
+          if (!facility) {
+            return NextResponse.json(
+              { error: "施設プロフィールが見つかりません" },
+              { status: 403, headers: { "Cache-Control": "no-store" } }
+            );
+          }
+        }
+      } else {
+        viewerType = user.user_type;
+        if (viewerType === "facility") {
+          facility = await getFacilityByLineUserId(request, verified.userId);
+          if (!facility) {
+            return NextResponse.json(
+              { error: "施設プロフィールが見つかりません" },
+              {
+                status: 403,
+                headers: { "Cache-Control": "no-store" },
+              }
+            );
+          }
         }
       }
     }
