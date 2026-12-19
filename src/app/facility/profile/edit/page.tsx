@@ -77,6 +77,7 @@ export default function FacilityProfileEditPage() {
 
   const [avatarType, setAvatarType] =
     useState<AvatarType>("line");
+  const [linePictureUrl, setLinePictureUrl] = useState<string | null>(null);
   const [avatarEmoji, setAvatarEmoji] = useState("🏢");
 
   const [loading, setLoading] = useState(true);
@@ -99,6 +100,13 @@ export default function FacilityProfileEditPage() {
           liffId,
           withLoginOnExternalBrowser: true,
         });
+
+        // LINE画像の保存値が欠落している既存アカウントでも、
+        // LINEから現在のプロフィール画像URLを取得して復元できるようにする。
+        const lineProfile = await liff.getProfile().catch(() => null);
+        setLinePictureUrl(
+          typeof lineProfile?.pictureUrl === "string" ? lineProfile.pictureUrl : null
+        );
 
         if (!liff.isLoggedIn()) {
           liff.login();
@@ -210,6 +218,7 @@ export default function FacilityProfileEditPage() {
           avatarType,
           avatarEmoji:
             avatarType === "emoji" ? avatarEmoji : null,
+          linePictureUrl,
         }),
       });
 
