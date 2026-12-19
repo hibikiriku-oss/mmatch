@@ -78,9 +78,10 @@ export default function PerformerRequestsPage() {
 
   const [keyword, setKeyword] = useState("");
   const [debouncedKeyword, setDebouncedKeyword] = useState("");
-  const [areaFilter, setAreaFilter] = useState("");
   const [instrumentFilter, setInstrumentFilter] = useState("");
   const [genreFilter, setGenreFilter] = useState("");
+  const [minParticipantFilter, setMinParticipantFilter] = useState("");
+  const [maxParticipantFilter, setMaxParticipantFilter] = useState("");
   const [dateFilter, setDateFilter] = useState("");
   const [dateType, setDateType] = useState("");
   const [dateFrom, setDateFrom] = useState("");
@@ -243,9 +244,10 @@ export default function PerformerRequestsPage() {
           sort,
           requestType,
           keyword: debouncedKeyword.trim(),
-          area: areaFilter,
           instrument: instrumentFilter,
           genre: genreFilter,
+          minParticipants: minParticipantFilter,
+          maxParticipants: maxParticipantFilter,
           date: dateFilter,
           dateType,
           dateFrom,
@@ -308,9 +310,10 @@ export default function PerformerRequestsPage() {
     page,
     sort,
     debouncedKeyword,
-    areaFilter,
     instrumentFilter,
     genreFilter,
+    minParticipantFilter,
+    maxParticipantFilter,
     dateFilter,
     dateType,
     dateFrom,
@@ -368,9 +371,10 @@ export default function PerformerRequestsPage() {
   const clearFilters = () => {
     setKeyword("");
     setDebouncedKeyword("");
-    setAreaFilter("");
     setInstrumentFilter("");
     setGenreFilter("");
+    setMinParticipantFilter("");
+    setMaxParticipantFilter("");
     setDateFilter("");
     setDateType("");
     setDateFrom("");
@@ -579,31 +583,33 @@ export default function PerformerRequestsPage() {
                 onChange={(event) =>
                   updateFilter(() => setKeyword(event.target.value))
                 }
-                placeholder="募集名・説明から検索"
+                placeholder={requestType === "rental" ? "説明内容や地域など" : "説明内容や地域など"}
+                aria-describedby={requestType !== "event" ? "offer-keyword-help" : undefined}
                 className="w-full rounded-xl border border-gray-200 bg-gray-50 px-4 py-3 text-sm outline-none focus:border-gray-400 focus:bg-white"
               />
+              {requestType !== "event" && (
+                <p id="offer-keyword-help" className="mt-2 text-xs leading-5 text-gray-500">
+                  スペースで区切ると条件を全て満たす案件、「,」で区切るといずれかの条件を満たす案件を探すことができます。
+                </p>
+              )}
             </div>
 
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <label className="mb-2 block text-xs font-semibold text-gray-600">
-                  地域
-                </label>
-                <select
-                  value={areaFilter}
-                  onChange={(event) =>
-                    updateFilter(() => setAreaFilter(event.target.value))
-                  }
-                  className="w-full rounded-xl border border-gray-200 bg-gray-50 px-3 py-3 text-sm"
-                >
-                  <option value="">すべて</option>
-                  {areas.map((area) => (
-                    <option key={area} value={area}>
-                      {area}
-                    </option>
-                  ))}
-                </select>
+            {requestType === "event" && (
+              <div className="rounded-xl border border-gray-100 bg-gray-50 p-3">
+                <p className="mb-2 text-xs font-semibold text-gray-600">募集組数で絞り込む</p>
+                <div className="grid grid-cols-2 gap-3">
+                  <label className="text-xs text-gray-600">
+                    最大募集組数（以上）
+                    <input type="number" min="1" value={minParticipantFilter} onChange={(event) => updateFilter(() => setMinParticipantFilter(event.target.value))} placeholder="指定なし" className="mt-1 w-full rounded-xl border border-gray-200 bg-white px-3 py-3 text-sm" />
+                  </label>
+                  <label className="text-xs text-gray-600">
+                    最低開催組数（以下）
+                    <input type="number" min="0" value={maxParticipantFilter} onChange={(event) => updateFilter(() => setMaxParticipantFilter(event.target.value))} placeholder="指定なし" className="mt-1 w-full rounded-xl border border-gray-200 bg-white px-3 py-3 text-sm" />
+                  </label>
+                </div>
               </div>
+            )}
+            <div className="grid grid-cols-2 gap-3">
               <div>
                 <label className="mb-2 block text-xs font-semibold text-gray-600">
                   楽器
@@ -649,7 +655,7 @@ export default function PerformerRequestsPage() {
 
             <div className="border-t border-gray-100 pt-4">
               <h3 className="text-sm font-bold text-gray-800">
-                📅 借りたい日
+                📅 希望する日
               </h3>
 
               <label className="mb-2 mt-3 block text-xs font-semibold text-gray-600">
@@ -720,7 +726,7 @@ export default function PerformerRequestsPage() {
 
             <div className="border-t border-gray-100 pt-4">
               <h3 className="text-sm font-bold text-gray-800">
-                🕐 借りたい時間帯
+                🕐 希望する時間帯
               </h3>
               <label className="mb-2 mt-3 block text-xs font-semibold text-gray-600">
                 時間帯

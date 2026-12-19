@@ -54,7 +54,13 @@ export default function FacilityHomePage() {
           if (!coinResponse.ok) throw new Error(coinData.error || "コイン残高を取得できません");
           if (!facilityResponse.ok || !facilityData.facility) throw new Error(facilityData.error || "施設プロフィールを取得できません");
           if (!cancelled) {
-            setProfile(profileData.user as UserProfile);
+            setProfile({
+              ...(profileData.user as UserProfile),
+              display_name: facilityData.facility.name ?? null,
+              picture_url: facilityData.facility.picture_url ?? null,
+              avatar_type: facilityData.facility.avatar_type ?? "line",
+              avatar_emoji: facilityData.facility.avatar_emoji ?? null,
+            });
             setCoinBalance(Number(coinData.coinBalance ?? 0));
             setProxyActive(true);
           }
@@ -84,6 +90,29 @@ export default function FacilityHomePage() {
         const cached = getHomeSession<UserProfile>("facility", idToken);
         if (cached) {
           setProfile(cached.profile);
+          void (async () => {
+            try {
+              const [userResponse, facilityResponse] = await Promise.all([
+                fetch("/api/users", { headers: { Authorization: `Bearer ${idToken}` }, cache: "no-store" }),
+                fetch("/api/facilities", { headers: { Authorization: `Bearer ${idToken}` }, cache: "no-store" }),
+              ]);
+              const [userData, facilityData] = await Promise.all([
+                userResponse.json().catch(() => ({})),
+                facilityResponse.json().catch(() => ({})),
+              ]);
+              if (userResponse.ok && userData.user && facilityResponse.ok && facilityData.facility && !cancelled) {
+                setProfile({
+                  ...(userData.user as UserProfile),
+                  display_name: facilityData.facility.name ?? null,
+                  picture_url: facilityData.facility.picture_url ?? null,
+                  avatar_type: facilityData.facility.avatar_type ?? "line",
+                  avatar_emoji: facilityData.facility.avatar_emoji ?? null,
+                });
+              }
+            } catch (error) {
+              console.error("施設プロフィール表示情報更新エラー:", error);
+            }
+          })();
           setCoinBalance(cached.coinBalance);
           setAuthLoading(false);
           setCoinLoading(false);
@@ -133,11 +162,17 @@ export default function FacilityHomePage() {
           throw new Error("アカウント種別を確認できません");
         }
 
+        const facilityResponse = await fetch("/api/facilities", { headers, cache: "no-store" });
+        const facilityData = await facilityResponse.json().catch(() => ({}));
+        if (!facilityResponse.ok || !facilityData.facility) {
+          throw new Error(facilityData.error || "施設プロフィールを取得できません");
+        }
+
         const normalizedUser: UserProfile = {
-          display_name: user.display_name ?? null,
-          picture_url: user.picture_url ?? null,
-          avatar_type: user.avatar_type ?? "line",
-          avatar_emoji: user.avatar_emoji ?? null,
+          display_name: facilityData.facility.name ?? null,
+          picture_url: facilityData.facility.picture_url ?? user.picture_url ?? null,
+          avatar_type: facilityData.facility.avatar_type ?? user.avatar_type ?? "line",
+          avatar_emoji: facilityData.facility.avatar_emoji ?? user.avatar_emoji ?? null,
           user_type: isAdminFacility ? "facility" : user.user_type,
           account_status: user.account_status,
         };
@@ -267,44 +302,46 @@ export default function FacilityHomePage() {
         <header className="pt-2 pb-6">
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
-
-              <h1 className="mt-1 whitespace-nowrap text-xl font-bold text-gray-900">
-                施設ホーム
-              </h1>
+              <div className="mt-2 flex items-center gap-2">
+                <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-full border border-gray-200 bg-white shadow-sm">
+                  {profile.avatar_type === "emoji" ? (
+                    <span className="text-3xl" aria-label="プロフィールアイコン">
+                      {avatarEmoji}
+                    </span>
+                  ) : profile.picture_url ? (
+                    <img
+                      src={profile.picture_url}
+                      alt="プロフィール画像"
+                      className="h-full w-full object-cover"
+                      onError={(event) => {
+                        event.currentTarget.style.display = "none";
+                      }}
+                    />
+                  ) : (
+                    <span className="text-3xl">🏢</span>
+                  )}
+                </div>
+                <h1 className="whitespace-nowrap text-lg font-bold text-gray-900 sm:text-xl">
+                  施設ホーム
+                </h1>
+              </div>
 
               {profile.display_name && (
-                <p className="text-sm text-gray-600 mt-2">
-                  {profile.display_name}
+                <p className="mt-2 text-sm text-gray-600">
+                  {profile.display_name} さん
                 </p>
               )}
             </div>
 
-            <div className="flex flex-col items-center gap-2 shrink-0">
-              <div className="w-14 h-14 rounded-full bg-white border border-gray-200 shadow-sm flex items-center justify-center overflow-hidden">
-                {profile.avatar_type !== "emoji" &&
-                profile.picture_url ? (
-                  <img
-                    src={profile.picture_url}
-                    alt="プロフィール画像"
-                    className="w-full h-full object-cover"
-                  />
-                ) : (
-                  <span className="text-3xl">
-                    {avatarEmoji}
-                  </span>
-                )}
-              </div>
-
-              <div className="flex items-center gap-2">
-                <button type="button" onClick={() => router.push("/coins/history")} className="rounded-full border border-amber-200 bg-white px-3 py-2 text-sm font-bold text-amber-600 shadow-sm active:bg-amber-50" aria-label="コイン履歴を開く">
-                  🪙{" "}{coinLoading ? "..." : (coinBalance ?? 0).toLocaleString()}コイン
-                </button>
-                <button type="button" onClick={() => router.push("/information")} className="flex h-10 w-10 items-center justify-center rounded-full border border-blue-200 bg-white text-lg font-bold text-blue-700 shadow-sm active:bg-blue-50" aria-label="インフォメーションを開く" title="インフォメーション">ℹ️</button>
-              </div>
+            <div className="flex shrink-0 items-center gap-2">
+              <button type="button" onClick={() => router.push("/coins/history")} className="rounded-full border border-amber-200 bg-white px-3 py-2 text-sm font-bold text-amber-600 shadow-sm active:bg-amber-50" aria-label="コイン履歴を開く">
+                🪙{" "}{coinLoading ? "..." : (coinBalance ?? 0).toLocaleString()}コイン
+              </button>
+              <button type="button" onClick={() => router.push("/information")} className="flex h-10 w-10 items-center justify-center rounded-full border border-blue-200 bg-white text-lg font-bold text-blue-700 shadow-sm active:bg-blue-50" aria-label="インフォメーションを開く" title="インフォメーションを開く">ℹ️</button>
             </div>
           </div>
 
-          <p className="text-sm text-gray-600 mt-3 leading-relaxed">
+          <p className="mt-3 text-sm leading-6 text-gray-600">
             演奏者の検索やオファー、マッチングの管理ができます
           </p>
         </header>

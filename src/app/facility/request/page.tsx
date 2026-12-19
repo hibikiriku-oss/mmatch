@@ -5,19 +5,6 @@ import liff from "@line/liff";
 import MediaAssetManager from "@/components/MediaAssetManager";
 import { instrumentOptions, genreOptions } from "@/lib/music-options";
 
-const prefectures = [
-  "北海道",
-  "青森県", "岩手県", "宮城県", "秋田県", "山形県", "福島県",
-  "茨城県", "栃木県", "群馬県", "埼玉県", "千葉県", "東京都", "神奈川県",
-  "新潟県", "富山県", "石川県", "福井県", "山梨県", "長野県",
-  "岐阜県", "静岡県", "愛知県", "三重県",
-  "滋賀県", "京都府", "大阪府", "兵庫県", "奈良県", "和歌山県",
-  "鳥取県", "島根県", "岡山県", "広島県", "山口県",
-  "徳島県", "香川県", "愛媛県", "高知県",
-  "福岡県", "佐賀県", "長崎県", "熊本県", "大分県", "宮崎県", "鹿児島県",
-  "沖縄県",
-];
-
 
 const statusLevelOptions = [
   { value: "beginner", label: "ビギナー", description: "やったことが無い、または経験の少ない方" },
@@ -78,8 +65,6 @@ export default function FacilityRequestPage() {
   const [startTime, setStartTime] = useState("");
   const [endTime, setEndTime] = useState("");
 
-  const [prefecture, setPrefecture] = useState("愛知県");
-  const [municipality, setMunicipality] = useState("");
   const [venueAddress, setVenueAddress] = useState("");
   const [registeredFacilityAddress, setRegisteredFacilityAddress] = useState("");
 
@@ -242,12 +227,12 @@ export default function FacilityRequestPage() {
 
     if (
       requestType !== "performance" && !isRentalRequest &&
-      (!minParticipants ||
-        !Number.isInteger(Number(minParticipants)) ||
-        Number(minParticipants) < 1 ||
+      minParticipants !== "" &&
+      (!Number.isInteger(Number(minParticipants)) ||
+        Number(minParticipants) < 0 ||
         Number(minParticipants) > Number(maxParticipants))
     ) {
-      alert("最低開催組数は1組以上で、最大募集組数以下にしてください");
+      alert("最低開催組数は0組以上で、最大募集組数以下にしてください");
       return;
     }
 
@@ -284,9 +269,11 @@ export default function FacilityRequestPage() {
       return;
     }
 
-    const area = municipality.trim()
-      ? `${prefecture}${municipality.trim()}`
-      : "";
+    const area = venueAddress.trim();
+    if (!area) {
+      alert("開催場所の住所を入力してください");
+      return;
+    }
 
     const finalInstruments = [
       ...new Set([
@@ -328,7 +315,7 @@ export default function FacilityRequestPage() {
           maxParticipants:
             isRentalRequest ? 1 : requestType !== "performance" ? Number(maxParticipants) : null,
           minParticipants:
-            ["live", "festival", "session"].includes(requestType) ? Number(minParticipants) : null,
+            ["live", "festival", "session"].includes(requestType) && minParticipants.trim() !== "" ? Number(minParticipants) : null,
           participationFee:
             requestType === "live" ||
             requestType === "festival" ||
@@ -436,18 +423,17 @@ export default function FacilityRequestPage() {
               </div>
               <div className="mb-5">
                 <label className="font-bold text-sm text-gray-800 mb-2 block">
-                  最低開催組数 <span className="text-red-500">＊必須</span>
+                  最低開催組数 <span className="text-gray-400">（任意）</span>
                 </label>
                 <input
                   type="number"
-                  min="1"
+                  min="0"
                   max={maxParticipants || undefined}
                   step="1"
                   value={minParticipants}
                   onChange={(e) => setMinParticipants(e.target.value)}
                   placeholder="例：3"
                   className={inputClass}
-                  required
                 />
                 <p className="text-xs text-gray-500 mt-2">
                   募集期限終了時にこの組数に達していない場合は、開催中止となり成立済みのマッチングもキャンセルされます。
@@ -536,47 +522,13 @@ export default function FacilityRequestPage() {
               </div>
             </div>
 
-            {/* 開催エリア */}
             <div className="mt-5">
               <label className="font-bold text-sm text-gray-800 mb-2 block">
-                開催エリア（市区町村）
+                開催場所の住所（必須）
               </label>
-              <p className="text-xs text-gray-500 mb-3">
-                演奏者の活動地域と照合するため、市区町村まで入力してください
+              <p className="text-sm text-black leading-relaxed mb-2">
+                応募者が探しやすいように正確な住所を入力してください
               </p>
-
-              <select
-                value={prefecture}
-                onChange={(e) => setPrefecture(e.target.value)}
-                className={inputClass}
-              >
-                {prefectures.map((item) => (
-                  <option key={item} value={item}>
-                    {item}
-                  </option>
-                ))}
-              </select>
-
-              <input
-                type="text"
-                value={municipality}
-                onChange={(e) => setMunicipality(e.target.value)}
-                placeholder="例：名古屋市千種区、豊田市"
-                className={`${inputClass} mt-3`}
-              />
-
-              <p className="text-xs text-gray-400 mt-2">
-                登録される地域：
-                {municipality.trim()
-                  ? `${prefecture}${municipality.trim()}`
-                  : "市区町村を入力すると表示されます"}
-              </p>
-            </div>
-
-            <div className="mt-5">
-              <label className="font-bold text-sm text-gray-800 mb-2 block">
-                開催場所の住所（任意）
-              </label>
               <p className="text-xs text-amber-700 leading-relaxed mb-3">
                 入力した住所は、募集中の案件を閲覧できる有効な演奏者全員に公開されます。施設登録住所は自動では公開されません。「施設登録住所を開催場所に使用」を押すと、その住所も公開対象になります。公開して問題のない住所だけを入力してください。
               </p>
@@ -596,6 +548,7 @@ export default function FacilityRequestPage() {
                 rows={3}
                 placeholder="例：愛知県名古屋市..."
                 className={`${inputClass} resize-y`}
+                required
               />
               <p className="text-xs text-gray-400 mt-1 text-right">
                 {venueAddress.length}/500文字

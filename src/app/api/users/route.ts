@@ -15,7 +15,7 @@ import {
 const supabase = createLazySupabaseClient(undefined);
 
 const USER_FIELDS =
-  "id, display_name, picture_url, avatar_type, avatar_emoji, user_type, account_status";
+  "id, display_name, picture_url, line_picture_url, avatar_type, avatar_emoji, user_type, account_status";
 
 const noStoreHeaders = {
   "Cache-Control": "no-store, no-cache, must-revalidate",
@@ -48,6 +48,19 @@ export async function GET(request: NextRequest) {
       }
 
       const target = proxyContext.target;
+      const { data: targetAvatar, error: targetAvatarError } = await supabase
+        .from("users")
+        .select("picture_url, line_picture_url")
+        .eq("id", proxyContext.targetUserId)
+        .maybeSingle();
+
+      if (targetAvatarError || !targetAvatar) {
+        logSafeServerError("代理対象プロフィール画像取得エラー:", targetAvatarError);
+        return NextResponse.json(
+          { error: "プロフィール画像を取得できませんでした" },
+          { status: 500, headers: noStoreHeaders }
+        );
+      }
 
       if (
         target.user_type !== proxyContext.targetRole ||
@@ -59,8 +72,12 @@ export async function GET(request: NextRequest) {
       // 代理対象の公開用プロフィール項目だけを返す
       const publicUser = {
         display_name: target.display_name,
-        picture_url: target.picture_url,
-        avatar_type: target.avatar_type,
+        picture_url: (target.avatar_type ?? "line") === "line"
+          ? targetAvatar.line_picture_url
+          : target.avatar_type === "media"
+            ? targetAvatar.picture_url
+            : null,
+        avatar_type: target.avatar_type ?? "line",
         avatar_emoji: target.avatar_emoji,
         user_type: target.user_type,
         account_status: target.account_status,
@@ -127,8 +144,22 @@ export async function GET(request: NextRequest) {
       );
     }
 
+    const publicUser = {
+      id: user.id,
+      display_name: user.display_name,
+      picture_url: (user.avatar_type ?? "line") === "line"
+        ? user.line_picture_url
+        : user.avatar_type === "media"
+          ? user.picture_url
+          : null,
+      avatar_type: user.avatar_type ?? "line",
+      avatar_emoji: user.avatar_emoji,
+      user_type: user.user_type,
+      account_status: user.account_status,
+    };
+
     return NextResponse.json(
-      { user },
+      { user: publicUser },
       { headers: noStoreHeaders }
     );
   } catch (error) {

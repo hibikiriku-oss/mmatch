@@ -9,6 +9,7 @@ import {
 } from "@/lib/admin-liff-auth";
 
 type UserType = "performer" | "facility";
+type SimulatorTab = "approval" | "performer" | "facility";
 type AccountStatus = "unregistered" | "active" | "withdrawn";
 
 type SimAccount = {
@@ -43,8 +44,12 @@ export default function AdminSimulatorPage() {
   const [userType, setUserType] = useState<UserType>("performer");
   const [accounts, setAccounts] = useState(initialAccounts);
   const [message, setMessage] = useState("");
-  const [showRegistrationPreview, setShowRegistrationPreview] =
-    useState(false);
+  const [activeTab, setActiveTab] = useState<SimulatorTab>("approval");
+  const [approvalTitle, setApprovalTitle] = useState("登録申請を受け付けました");
+  const [approvalMessage, setApprovalMessage] = useState("現在、管理者による確認待ちです。承認されると、演奏マッチングの各機能をご利用いただけます");
+  const [approvalNote, setApprovalNote] = useState("承認されるまでは、募集・応募・メッセージなどの通常機能は利用できません。この画面を閉じても申請状態は保持されます");
+  const [savingLobbyContent, setSavingLobbyContent] = useState(false);
+  const [lobbyContentLoaded, setLobbyContentLoaded] = useState(false);
 
 
   useEffect(() => {
@@ -89,6 +94,16 @@ export default function AdminSimulatorPage() {
 
         clearAdminLiffUnauthorizedRecovery();
         setAuthorized(true);
+        const contentResponse = await fetch("/api/lobby-content", { headers, cache: "no-store" });
+        const contentData = await contentResponse.json().catch(() => ({}));
+        if (contentResponse.ok && contentData.content) {
+          setApprovalTitle(contentData.content.title ?? "");
+          setApprovalMessage(contentData.content.message ?? "");
+          setApprovalNote(contentData.content.note ?? "");
+        } else {
+          setError(contentData.error || "承認画面の文言を取得できませんでした。");
+        }
+        setLobbyContentLoaded(true);
         setError("");
       } catch (err) {
         if (!cancelled) {
@@ -113,6 +128,26 @@ export default function AdminSimulatorPage() {
     };
   }, []);
 
+
+  const saveLobbyContent = async () => {
+    setSavingLobbyContent(true);
+    setError("");
+    try {
+      const headers = await getAdminAuthorizationHeaders();
+      const response = await fetch("/api/lobby-content", {
+        method: "PUT",
+        headers: { ...headers, "Content-Type": "application/json" },
+        body: JSON.stringify({ title: approvalTitle, message: approvalMessage, note: approvalNote }),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || "承認画面の文言を保存できませんでした。");
+      setMessage("承認画面の文言を保存しました。実際の /lobby に反映されています。");
+    } catch (err) {
+      setMessage(err instanceof Error ? err.message : "保存に失敗しました。");
+    } finally {
+      setSavingLobbyContent(false);
+    }
+  };
 
   const current = accounts[userType];
 
@@ -221,37 +256,35 @@ export default function AdminSimulatorPage() {
           </p>
         </div>
 
-        <div className="grid grid-cols-2 gap-3 mt-6">
-          <button
-            onClick={() => {
-              setUserType("performer");
-              setMessage("");
-            }}
-            className={`rounded-xl p-4 border font-bold ${
-              userType === "performer"
-                ? "bg-black text-white"
-                : "bg-white"
-            }`}
-          >
-            🎸 演奏者
-          </button>
-
-          <button
-            onClick={() => {
-              setUserType("facility");
-              setMessage("");
-            }}
-            className={`rounded-xl p-4 border font-bold ${
-              userType === "facility"
-                ? "bg-black text-white"
-                : "bg-white"
-            }`}
-          >
-            🏢 施設
-          </button>
+        <div className="grid grid-cols-3 gap-2 mt-6" role="tablist" aria-label="シミュレーター画面">
+          <button type="button" role="tab" aria-selected={activeTab === "approval"} onClick={() => { setActiveTab("approval"); setMessage(""); }} className={activeTab === "approval" ? "rounded-xl p-3 border text-sm font-bold bg-black text-white" : "rounded-xl p-3 border text-sm font-bold bg-white"}>承認画面</button>
+          <button type="button" role="tab" aria-selected={activeTab === "performer"} onClick={() => { setActiveTab("performer"); setUserType("performer"); setMessage(""); }} className={activeTab === "performer" ? "rounded-xl p-3 border text-sm font-bold bg-black text-white" : "rounded-xl p-3 border text-sm font-bold bg-white"}>🎸 演奏者</button>
+          <button type="button" role="tab" aria-selected={activeTab === "facility"} onClick={() => { setActiveTab("facility"); setUserType("facility"); setMessage(""); }} className={activeTab === "facility" ? "rounded-xl p-3 border text-sm font-bold bg-black text-white" : "rounded-xl p-3 border text-sm font-bold bg-white"}>🏢 施設</button>
         </div>
-
-        <section className="bg-white rounded-2xl border p-5 mt-5">
+        {activeTab === "approval" && (
+          <section className="mt-5 rounded-2xl border bg-white p-5">
+            <h2 className="font-bold text-lg">承認待ち画面（/lobby）</h2>
+            <p className="mt-1 text-xs text-gray-500">編集した文言は保存すると実際の /lobby に反映されます。</p>
+            <label className="mt-4 block text-sm font-bold">見出し
+              <input value={approvalTitle} onChange={(event) => setApprovalTitle(event.target.value)} className="mt-1 w-full rounded-xl border p-3 font-normal" />
+            </label>
+            <label className="mt-3 block text-sm font-bold">本文
+              <textarea value={approvalMessage} onChange={(event) => setApprovalMessage(event.target.value)} rows={3} className="mt-1 w-full rounded-xl border p-3 font-normal" />
+            </label>
+            <label className="mt-3 block text-sm font-bold">補足
+              <textarea value={approvalNote} onChange={(event) => setApprovalNote(event.target.value)} rows={3} className="mt-1 w-full rounded-xl border p-3 font-normal" />
+            </label>
+            <button type="button" onClick={saveLobbyContent} disabled={!lobbyContentLoaded || savingLobbyContent} className="mt-4 w-full rounded-xl bg-black p-3 font-bold text-white disabled:opacity-50">{savingLobbyContent ? "保存中…" : "承認画面の文言を保存する"}</button>
+            <div className="mt-5 rounded-3xl border bg-gray-50 p-6 text-center">
+              <div className="text-4xl">🎵</div>
+              <h3 className="mt-4 text-xl font-bold">{approvalTitle || " "}</h3>
+              <p className="mt-4 leading-relaxed text-gray-700 whitespace-pre-wrap">{approvalMessage}</p>
+              <p className="mt-3 text-sm text-gray-500 whitespace-pre-wrap">{approvalNote}</p>
+              <p className="mt-6 rounded-xl bg-gray-200 p-4 text-sm text-gray-600">承認状況を確認するボタン（実際の画面では操作できます）</p>
+            </div>
+          </section>
+        )}
+        {activeTab !== "approval" && <section className="bg-white rounded-2xl border p-5 mt-5">
           <h2 className="font-bold text-lg">
             {userType === "performer" ? "演奏者" : "施設"}
             テストアカウント
@@ -287,16 +320,7 @@ export default function AdminSimulatorPage() {
             </div>
           </div>
 
-          <button
-            onClick={() =>
-              setShowRegistrationPreview((value) => !value)
-            }
-            className="w-full mt-6 rounded-xl border border-blue-300 bg-blue-50 p-3 font-bold text-blue-900"
-          >
-            {showRegistrationPreview
-              ? "登録画面プレビューを閉じる"
-              : "新規登録画面をプレビュー"}
-          </button>
+
 
           <div className="grid grid-cols-1 gap-3 mt-4">
             <button
@@ -324,159 +348,25 @@ export default function AdminSimulatorPage() {
               このテストアカウントを初期化
             </button>
           </div>
-        </section>
-
-        {showRegistrationPreview && (
-          <section className="mt-5 rounded-2xl border bg-white p-5">
-            <h2 className="text-lg font-bold">
-              {userType === "performer"
-                ? "演奏者の新規登録画面"
-                : "施設の新規登録画面"}
-            </h2>
-
-            <p className="mt-2 text-xs text-amber-700">
-              表示確認専用です。入力内容の保存・送信はできません。
-            </p>
-
-            {userType === "performer" ? (
-              <div className="mt-4 space-y-4">
-                <label className="block text-sm font-bold">
-                  お名前
-                  <input
-                    disabled
-                    placeholder="お名前を入力"
-                    className="mt-1 w-full rounded-lg border p-3 font-normal"
-                  />
-                </label>
-
-                <div className="text-sm font-bold">
-                  プロフィール画像
-                  <div className="mt-2 flex gap-2">
-                    <button disabled className="rounded-lg border p-3 text-sm">
-                      LINE画像
-                    </button>
-                    <button disabled className="rounded-lg border p-3 text-sm">
-                      絵文字
-                    </button>
-                  </div>
-                </div>
-
-                <label className="block text-sm font-bold">
-                  活動地域
-                  <input
-                    disabled
-                    placeholder="例：三重県桑名市"
-                    className="mt-1 w-full rounded-lg border p-3 font-normal"
-                  />
-                </label>
-
-                <label className="block text-sm font-bold">
-                  担当楽器
-                  <input
-                    disabled
-                    placeholder="楽器を選択"
-                    className="mt-1 w-full rounded-lg border p-3 font-normal"
-                  />
-                </label>
-
-                <label className="block text-sm font-bold">
-                  演奏ジャンル
-                  <input
-                    disabled
-                    placeholder="ジャンルを選択"
-                    className="mt-1 w-full rounded-lg border p-3 font-normal"
-                  />
-                </label>
-
-                <label className="block text-sm font-bold">
-                  演奏レベル
-                  <select
-                    disabled
-                    className="mt-1 w-full rounded-lg border p-3 font-normal"
-                  >
-                    <option>ビギナー</option>
-                    <option>アマチュア</option>
-                    <option>プロ</option>
-                  </select>
-                </label>
-
-                <label className="block text-sm font-bold">
-                  自己紹介
-                  <textarea
-                    disabled
-                    placeholder="自己紹介を入力"
-                    className="mt-1 w-full rounded-lg border p-3 font-normal"
-                    rows={4}
-                  />
-                </label>
-              </div>
-            ) : (
-              <div className="mt-4 space-y-4">
-                <label className="block text-sm font-bold">
-                  施設名
-                  <input
-                    disabled
-                    placeholder="施設名を入力"
-                    className="mt-1 w-full rounded-lg border p-3 font-normal"
-                  />
-                </label>
-
-                <div className="text-sm font-bold">
-                  プロフィール画像
-                  <div className="mt-2 flex gap-2">
-                    <button disabled className="rounded-lg border p-3 text-sm">
-                      LINE画像
-                    </button>
-                    <button disabled className="rounded-lg border p-3 text-sm">
-                      絵文字
-                    </button>
-                  </div>
-                </div>
-
-                <label className="block text-sm font-bold">
-                  施設の種類
-                  <select
-                    disabled
-                    className="mt-1 w-full rounded-lg border p-3 font-normal"
-                  >
-                    <option>高齢者施設</option>
-                    <option>介護施設</option>
-                    <option>病院</option>
-                    <option>障害者施設</option>
-                    <option>学校</option>
-                    <option>保育園・幼稚園</option>
-                    <option>イベント会場</option>
-                    <option>その他</option>
-                  </select>
-                </label>
-
-                <label className="block text-sm font-bold">
-                  住所
-                  <input
-                    disabled
-                    placeholder="住所を入力"
-                    className="mt-1 w-full rounded-lg border p-3 font-normal"
-                  />
-                </label>
-
-                <label className="block text-sm font-bold">
-                  施設紹介
-                  <textarea
-                    disabled
-                    placeholder="施設の紹介を入力"
-                    className="mt-1 w-full rounded-lg border p-3 font-normal"
-                    rows={4}
-                  />
-                </label>
-              </div>
-            )}
-
-            <p className="mt-4 rounded-lg bg-gray-50 p-3 text-xs text-gray-600">
-              ※ 実際の登録画面の簡易プレビューです。入力・保存・登録処理は行いません。
-            </p>
+        </section>}
+        {activeTab === "performer" && (
+          <section className="mt-5 overflow-hidden rounded-2xl border bg-white">
+            <div className="border-b p-4">
+              <h2 className="font-bold">演奏者の新規登録画面</h2>
+              <p className="mt-1 text-xs text-gray-500">実際の画面です。各項目を操作して動作を確認できます。登録処理のみ無効です。</p>
+            </div>
+            <iframe title="演奏者の新規登録画面" src="/performer?simulatorPreview=1" className="h-[1500px] w-full border-0" />
           </section>
         )}
-
+        {activeTab === "facility" && (
+          <section className="mt-5 overflow-hidden rounded-2xl border bg-white">
+            <div className="border-b p-4">
+              <h2 className="font-bold">施設の新規登録画面</h2>
+              <p className="mt-1 text-xs text-gray-500">実際の画面です。各項目を操作して動作を確認できます。登録処理のみ無効です。</p>
+            </div>
+            <iframe title="施設の新規登録画面" src="/facility?simulatorPreview=1" className="h-[1500px] w-full border-0" />
+          </section>
+        )}
         {message && (
           <div className="mt-4 rounded-xl bg-blue-50 border border-blue-200 p-4 text-sm">
             {message}

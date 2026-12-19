@@ -54,14 +54,27 @@ async function getFacilityUser(request: NextRequest) {
       };
     }
 
+    const { data: targetAvatar, error: targetAvatarError } = await supabase
+      .from("users")
+      .select("picture_url, line_picture_url")
+      .eq("id", proxyContext.targetUserId)
+      .maybeSingle();
+
+    if (targetAvatarError || !targetAvatar) {
+      logSafeServerError("代理対象施設プロフィール画像取得エラー:", targetAvatarError);
+      return { error: "プロフィール画像を取得できませんでした", status: 500, user: null, proxyContext: null };
+    }
+
     return {
       error: null,
       status: 200,
       user: {
         id: proxyContext.targetUserId,
         user_type: proxyContext.target.user_type,
-        avatar_type: proxyContext.target.avatar_type,
+        avatar_type: proxyContext.target.avatar_type ?? "line",
         avatar_emoji: proxyContext.target.avatar_emoji,
+        picture_url: proxyContext.target.avatar_type === "media" ? targetAvatar.picture_url : targetAvatar.line_picture_url,
+        line_picture_url: targetAvatar.line_picture_url,
       },
       proxyContext,
     };
@@ -89,9 +102,37 @@ async function getFacilityUser(request: NextRequest) {
     };
   }
 
+  const adminLineUserId = process.env.ADMIN_LINE_USER_ID?.trim();
+
+  // 管理者は選択中の施設ロールを先に検証する。
+  // 通常ユーザー向けの user_type/account_status 絞り込みで先に失敗しないよう、
+  // 管理者ロールコンテキストが確定した user_id を使って本人情報を取得する。
+  if (verified.userId === adminLineUserId) {
+    const adminRole = await getAdminActiveRoleContextForIdentity(request, verified.userId, false);
+    if (!adminRole.ok) {
+      return { error: "管理者ロールを確認できません。ロール選択画面から再度選択してください", status: adminRole.response.status, user: null, proxyContext: null };
+    }
+    if (adminRole.role !== "facility") {
+      return { error: "施設ロールを選択してください", status: 403, user: null, proxyContext: null };
+    }
+
+    const { data: adminUser, error: adminUserError } = await supabase
+      .from("users")
+      .select("id, user_type, avatar_type, avatar_emoji, picture_url, line_picture_url")
+      .eq("id", adminRole.userId)
+      .maybeSingle();
+
+    if (adminUserError || !adminUser) {
+      logSafeServerError("管理者施設プロフィール利用者取得エラー:", adminUserError);
+      return { error: "管理者アカウントを確認できません", status: 404, user: null, proxyContext: null };
+    }
+
+    return { error: null, status: 200, user: { ...adminUser, user_type: "facility" }, proxyContext: null };
+  }
+
   const { data: user, error } = await supabase
     .from("users")
-    .select("id, user_type, avatar_type, avatar_emoji, line_picture_url")
+    .select("id, user_type, avatar_type, avatar_emoji, picture_url, line_picture_url")
     .eq("line_user_id", verified.userId)
     .eq("account_status", "active")
     .single();
@@ -103,18 +144,6 @@ async function getFacilityUser(request: NextRequest) {
       user: null,
       proxyContext: null,
     };
-  }
-
-  const adminLineUserId = process.env.ADMIN_LINE_USER_ID?.trim();
-  if (verified.userId === adminLineUserId) {
-    const adminRole = await getAdminActiveRoleContextForIdentity(request, verified.userId, false);
-    if (!adminRole.ok) {
-      return { error: "管理者ロールを確認できません。ロール選択画面から再度選択してください", status: adminRole.response.status, user: null, proxyContext: null };
-    }
-    if (adminRole.role !== "facility" || adminRole.userId !== user.id) {
-      return { error: "施設ロールを選択してください", status: 403, user: null, proxyContext: null };
-    }
-    return { error: null, status: 200, user: { ...user, user_type: "facility" }, proxyContext: null };
   }
 
   if (user.user_type !== "facility") {
@@ -178,6 +207,7 @@ export async function GET(request: NextRequest) {
         ...facility,
         avatar_type: auth.user.avatar_type ?? "line",
         avatar_emoji: auth.user.avatar_emoji ?? null,
+        picture_url: auth.user.avatar_type === "media" ? ("picture_url" in auth.user ? auth.user.picture_url ?? null : null) : auth.user.avatar_type === "emoji" ? null : auth.user.line_picture_url ?? ("picture_url" in auth.user ? auth.user.picture_url ?? null : null),
       },
     });
   } catch (error) {
@@ -224,6 +254,7 @@ export async function POST(request: NextRequest) {
       description,
       avatarType,
       avatarEmoji,
+      linePictureUrl,
     } = body;
 
     if (
@@ -363,6 +394,7 @@ export async function PATCH(request: NextRequest) {
         : "";
 
     const avatarType = body.avatarType;
+    const linePictureUrl = body.linePictureUrl;
     const avatarEmoji =
       typeof body.avatarEmoji === "string"
         ? body.avatarEmoji.trim()
@@ -422,6 +454,26 @@ export async function PATCH(request: NextRequest) {
     let pictureUrlToRestore: string | null = null;
     let mediaAssetId: string | null = null;
     if (avatarType !== "media") {
+      // クライアントから受け取るLINE画像URLは、LINE配信ドメインのHTTPS URLだけ保存する。
+      if (typeof linePictureUrl === "string" && linePictureUrl.trim()) {
+        try {
+          const parsedLinePictureUrl = new URL(linePictureUrl);
+          const isLineImageHost = parsedLinePictureUrl.hostname === "profile.line-scdn.net" || parsedLinePictureUrl.hostname.endsWith(".line-scdn.net");
+          if (parsedLinePictureUrl.protocol === "https:" && isLineImageHost) {
+            const { error: linePictureUpdateError } = await supabase
+              .from("users")
+              .update({ line_picture_url: parsedLinePictureUrl.toString() })
+              .eq("id", auth.user.id)
+              .eq("account_status", "active");
+            if (linePictureUpdateError) {
+              logSafeServerError("LINEプロフィール画像保存エラー:", linePictureUpdateError);
+              return privateJson({ error: "LINEプロフィール画像を保存できませんでした" }, { status: 500 });
+            }
+          }
+        } catch {
+          // 不正なURLは採用せず、保存済みのLINE画像URLを使用する。
+        }
+      }
       const { data: avatarUser, error: avatarUserError } = await supabase
         .from("users")
         .select("line_picture_url")

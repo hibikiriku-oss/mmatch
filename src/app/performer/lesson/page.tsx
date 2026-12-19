@@ -73,7 +73,6 @@ export default function LessonListPage() {
   const [loading, setLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState("");
   const [keyword, setKeyword] = useState("");
-  const [area, setArea] = useState("");
   const [instrument, setInstrument] = useState("");
   const [genre, setGenre] = useState("");
   const [searchKey, setSearchKey] = useState(0);
@@ -159,7 +158,6 @@ export default function LessonListPage() {
       const params = new URLSearchParams();
 
       if (keyword.trim()) params.set("keyword", keyword.trim());
-      if (area.trim()) params.set("area", area.trim());
       if (instrument) params.set("instrument", instrument);
       if (genre) params.set("genre", genre);
 
@@ -189,7 +187,7 @@ export default function LessonListPage() {
     } finally {
       setLoading(false);
     }
-  }, [lineUserId, keyword, area, instrument, genre]);
+  }, [lineUserId, keyword, instrument, genre]);
 
   useEffect(() => {
     if (lineUserId) {
@@ -291,7 +289,6 @@ export default function LessonListPage() {
 
   const clearSearch = () => {
     setKeyword("");
-    setArea("");
     setInstrument("");
     setGenre("");
     setSearchKey((value) => value + 1);
@@ -370,17 +367,15 @@ export default function LessonListPage() {
                   setSearchKey((value) => value + 1);
                 }
               }}
-              placeholder="タイトル・レッスン内容"
+              placeholder={viewMode === "others" ? "説明内容や地域など" : "タイトル・レッスン内容・エリア（スペース＝AND、カンマ＝OR）"}
+              aria-describedby={viewMode === "others" ? "lesson-keyword-help" : undefined}
               className={inputClass}
             />
-
-            <input
-              type="text"
-              value={area}
-              onChange={(e) => setArea(e.target.value)}
-              placeholder="エリア（例：愛知県、名古屋市）"
-              className={inputClass}
-            />
+            {viewMode === "others" && (
+              <p id="lesson-keyword-help" className="text-xs leading-5 text-gray-500">
+                スペースで区切ると条件を全て満たす案件、「,」で区切るといずれかの条件を満たす案件を探すことができます。
+              </p>
+            )}
 
             <select
               value={instrument}

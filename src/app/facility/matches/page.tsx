@@ -476,20 +476,33 @@ export default function FacilityMatchesPage() {
           </div>
 
           <div>
-            <label htmlFor="match-status" className="block text-sm font-bold mb-2">
-              ステータス
-            </label>
-            <select
-              id="match-status"
-              value={statusFilter}
-              onChange={(event) => setStatusFilter(event.target.value as StatusFilter)}
-              className="w-full border rounded-xl px-3 py-3 text-sm bg-white"
-            >
-              <option value="all">すべて</option>
-              <option value="scheduled">演奏予定</option>
-              <option value="completed">演奏完了</option>
-              <option value="cancelled">キャンセル済み</option>
-            </select>
+            <p className="block text-sm font-bold mb-2">ステータス</p>
+            <div className="grid grid-cols-4 gap-1" role="tablist" aria-label="マッチングのステータス">
+              {([
+                { value: "all", label: "すべて" },
+                { value: "scheduled", label: "演奏予定" },
+                { value: "completed", label: "演奏完了" },
+                { value: "cancelled", label: "キャンセル済み" },
+              ] as const).map((tab) => {
+                const selected = statusFilter === tab.value;
+                const count = tab.value === "all"
+                  ? matches.length
+                  : matches.filter((match) => getMatchStatus(match) === tab.value).length;
+                return (
+                  <button
+                    key={tab.value}
+                    type="button"
+                    role="tab"
+                    aria-selected={selected}
+                    onClick={() => { setStatusFilter(tab.value); setPage(1); }}
+                    className={`min-w-0 rounded-xl px-1 py-3 text-center transition ${selected ? "bg-black text-white" : "bg-gray-100 text-gray-600"}`}
+                  >
+                    <span className="block text-xs font-bold">{tab.label}</span>
+                    <span className="mt-1 block text-sm font-bold">{count}</span>
+                  </button>
+                );
+              })}
+            </div>
           </div>
 
           <div>

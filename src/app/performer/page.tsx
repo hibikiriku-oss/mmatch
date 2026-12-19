@@ -79,10 +79,12 @@ export default function PerformerPage() {
 
   const [bio, setBio] = useState("");
   const [loading, setLoading] = useState(false);
+  const [isSimulatorPreview, setIsSimulatorPreview] = useState(false);
   const [checkingAccount, setCheckingAccount] = useState(true);
   const [accountCheckError, setAccountCheckError] = useState("");
 
   useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("simulatorPreview") === "1") { setIsSimulatorPreview(true); setCheckingAccount(false); return; }
     async function initLiff() {
       try {
         const liffId = process.env.NEXT_PUBLIC_LIFF_ID;
@@ -334,8 +336,8 @@ export default function PerformerPage() {
           </p>
         </div>
 
-        <form
-          onSubmit={handleSubmit}
+{isSimulatorPreview && <div className="mb-4 rounded-xl border border-blue-200 bg-blue-50 p-3 text-sm text-blue-900">シミュレーションモード：入力・選択項目は実際と同じように操作できます。登録処理とLINE認証は実行されません。</div>}
+        <form onSubmit={(event) => { if (isSimulatorPreview) { event.preventDefault(); return; } void handleSubmit(event); }}
           className="bg-white rounded-3xl border border-gray-100 shadow-sm overflow-hidden"
         >
           <div className="p-5 space-y-6">
@@ -649,10 +651,11 @@ export default function PerformerPage() {
             </div>
             <button
               type="submit"
-              disabled={loading}
-              className="w-full bg-black text-white rounded-2xl py-4 font-bold disabled:opacity-50 disabled:cursor-not-allowed"
+              disabled={loading || isSimulatorPreview}
+              aria-disabled={loading || isSimulatorPreview}
+              className={isSimulatorPreview ? "w-full bg-gray-300 text-gray-500 rounded-2xl py-4 font-bold cursor-not-allowed" : "w-full bg-black text-white rounded-2xl py-4 font-bold disabled:opacity-50 disabled:cursor-not-allowed"}
             >
-              {loading ? "登録中..." : "プロフィールを登録する"}
+              {isSimulatorPreview ? "プロフィールを登録する（シミュレーションでは無効）" : loading ? "登録中..." : "プロフィールを登録する"}
             </button>
           </div>
         </form>

@@ -21,11 +21,13 @@ export default function FacilityPage() {
   const [avatarEmoji, setAvatarEmoji] = useState("🏢");
 
   const [loading, setLoading] = useState(false);
+  const [isSimulatorPreview, setIsSimulatorPreview] = useState(false);
 
   // =========================
   // LINE / LIFF 初期化
   // =========================
   useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("simulatorPreview") === "1") { setIsSimulatorPreview(true); return; }
     async function initLiff() {
       try {
         const liffId = process.env.NEXT_PUBLIC_LIFF_ID;
@@ -195,8 +197,8 @@ export default function FacilityPage() {
         </header>
 
         {/* 登録フォーム */}
-        <form
-          onSubmit={handleSubmit}
+{isSimulatorPreview && <div className="mb-4 rounded-xl border border-blue-200 bg-blue-50 p-3 text-sm text-blue-900">シミュレーションモード：入力・選択項目は実際と同じように操作できます。登録処理とLINE認証は実行されません。</div>}
+        <form onSubmit={(event) => { if (isSimulatorPreview) { event.preventDefault(); return; } void handleSubmit(event); }}
           className="bg-white rounded-3xl border border-gray-100 shadow-sm overflow-hidden"
         >
           <div className="p-5 space-y-6">
@@ -458,17 +460,11 @@ export default function FacilityPage() {
 
             <button
               type="submit"
-              disabled={loading}
-              className="w-full bg-black text-white rounded-2xl py-4 font-bold shadow-sm transition active:scale-[0.99] disabled:opacity-50 disabled:cursor-not-allowed"
+              disabled={loading || isSimulatorPreview}
+              aria-disabled={loading || isSimulatorPreview}
+              className={isSimulatorPreview ? "w-full bg-gray-300 text-gray-500 rounded-2xl py-4 font-bold cursor-not-allowed" : "w-full bg-black text-white rounded-2xl py-4 font-bold shadow-sm transition active:scale-[0.99] disabled:opacity-50 disabled:cursor-not-allowed"}
             >
-              {loading ? (
-                <span className="flex items-center justify-center gap-2">
-                  <span className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                  登録中...
-                </span>
-              ) : (
-                "施設プロフィールを登録する"
-              )}
+              {isSimulatorPreview ? "施設プロフィールを登録する（シミュレーションでは無効）" : loading ? "登録中..." : "施設プロフィールを登録する"}
             </button>
 
             <p className="text-center text-xs text-gray-400 mt-3">
