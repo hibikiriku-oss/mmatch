@@ -78,7 +78,6 @@ export default function PerformerRequestsPage() {
 
   const [keyword, setKeyword] = useState("");
   const [debouncedKeyword, setDebouncedKeyword] = useState("");
-  const [areaFilter, setAreaFilter] = useState("");
   const [instrumentFilter, setInstrumentFilter] = useState("");
   const [genreFilter, setGenreFilter] = useState("");
   const [dateFilter, setDateFilter] = useState("");
@@ -243,7 +242,6 @@ export default function PerformerRequestsPage() {
           sort,
           requestType,
           keyword: debouncedKeyword.trim(),
-          area: areaFilter,
           instrument: instrumentFilter,
           genre: genreFilter,
           date: dateFilter,
@@ -308,7 +306,6 @@ export default function PerformerRequestsPage() {
     page,
     sort,
     debouncedKeyword,
-    areaFilter,
     instrumentFilter,
     genreFilter,
     dateFilter,
@@ -368,7 +365,6 @@ export default function PerformerRequestsPage() {
   const clearFilters = () => {
     setKeyword("");
     setDebouncedKeyword("");
-    setAreaFilter("");
     setInstrumentFilter("");
     setGenreFilter("");
     setDateFilter("");
@@ -579,31 +575,12 @@ export default function PerformerRequestsPage() {
                 onChange={(event) =>
                   updateFilter(() => setKeyword(event.target.value))
                 }
-                placeholder="募集名・説明から検索"
+                placeholder="募集名・説明・地域（スペース＝AND、カンマ＝OR）"
                 className="w-full rounded-xl border border-gray-200 bg-gray-50 px-4 py-3 text-sm outline-none focus:border-gray-400 focus:bg-white"
               />
             </div>
 
             <div className="grid grid-cols-2 gap-3">
-              <div>
-                <label className="mb-2 block text-xs font-semibold text-gray-600">
-                  地域
-                </label>
-                <select
-                  value={areaFilter}
-                  onChange={(event) =>
-                    updateFilter(() => setAreaFilter(event.target.value))
-                  }
-                  className="w-full rounded-xl border border-gray-200 bg-gray-50 px-3 py-3 text-sm"
-                >
-                  <option value="">すべて</option>
-                  {areas.map((area) => (
-                    <option key={area} value={area}>
-                      {area}
-                    </option>
-                  ))}
-                </select>
-              </div>
               <div>
                 <label className="mb-2 block text-xs font-semibold text-gray-600">
                   楽器
@@ -649,7 +626,7 @@ export default function PerformerRequestsPage() {
 
             <div className="border-t border-gray-100 pt-4">
               <h3 className="text-sm font-bold text-gray-800">
-                📅 借りたい日
+                📅 希望する日
               </h3>
 
               <label className="mb-2 mt-3 block text-xs font-semibold text-gray-600">
@@ -720,7 +697,7 @@ export default function PerformerRequestsPage() {
 
             <div className="border-t border-gray-100 pt-4">
               <h3 className="text-sm font-bold text-gray-800">
-                🕐 借りたい時間帯
+                🕐 希望する時間帯
               </h3>
               <label className="mb-2 mt-3 block text-xs font-semibold text-gray-600">
                 時間帯
