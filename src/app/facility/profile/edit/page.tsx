@@ -71,7 +71,7 @@ export default function FacilityProfileEditPage() {
   const [facilityId, setFacilityId] = useState("");
   const [name, setName] = useState("");
   const [facilityType, setFacilityType] = useState("");
-  const [prefecture, setPrefecture] = useState("愛知県");
+  const [prefecture, setPrefecture] = useState("");
   const [addressDetail, setAddressDetail] = useState("");
   const [description, setDescription] = useState("");
 
@@ -136,7 +136,7 @@ export default function FacilityProfileEditPage() {
         setFacilityType(facility.facility_type ?? "");
         const savedAddress = String(facility.address ?? "");
         const matchedPrefecture = prefectures.find((item) => savedAddress.startsWith(item));
-        setPrefecture(matchedPrefecture ?? (savedAddress ? "その他" : "愛知県"));
+        setPrefecture(matchedPrefecture ?? (savedAddress ? "その他" : ""));
         setAddressDetail(matchedPrefecture ? savedAddress.slice(matchedPrefecture.length) : savedAddress);
         setDescription(facility.description ?? "");
 
