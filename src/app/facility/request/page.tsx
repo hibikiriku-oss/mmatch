@@ -78,8 +78,6 @@ export default function FacilityRequestPage() {
   const [startTime, setStartTime] = useState("");
   const [endTime, setEndTime] = useState("");
 
-  const [prefecture, setPrefecture] = useState("愛知県");
-  const [municipality, setMunicipality] = useState("");
   const [venueAddress, setVenueAddress] = useState("");
   const [registeredFacilityAddress, setRegisteredFacilityAddress] = useState("");
 
@@ -284,9 +282,11 @@ export default function FacilityRequestPage() {
       return;
     }
 
-    const area = municipality.trim()
-      ? `${prefecture}${municipality.trim()}`
-      : "";
+    const area = venueAddress.trim();
+    if (!area) {
+      alert("開催場所の住所を入力してください");
+      return;
+    }
 
     const finalInstruments = [
       ...new Set([
@@ -328,7 +328,7 @@ export default function FacilityRequestPage() {
           maxParticipants:
             isRentalRequest ? 1 : requestType !== "performance" ? Number(maxParticipants) : null,
           minParticipants:
-            ["live", "festival", "session"].includes(requestType) ? Number(minParticipants) : null,
+            ["live", "festival", "session"].includes(requestType) && minParticipants.trim() !== "" ? Number(minParticipants) : null,
           participationFee:
             requestType === "live" ||
             requestType === "festival" ||
@@ -436,11 +436,11 @@ export default function FacilityRequestPage() {
               </div>
               <div className="mb-5">
                 <label className="font-bold text-sm text-gray-800 mb-2 block">
-                  最低開催組数 <span className="text-red-500">＊必須</span>
+                  最低開催組数 <span className="text-gray-400">（任意）</span>
                 </label>
                 <input
                   type="number"
-                  min="1"
+                  min="0"
                   max={maxParticipants || undefined}
                   step="1"
                   value={minParticipants}
@@ -536,7 +536,6 @@ export default function FacilityRequestPage() {
               </div>
             </div>
 
-            {/* 開催エリア */}
             <div className="mt-5">
               <label className="font-bold text-sm text-gray-800 mb-2 block">
                 開催エリア（市区町村）
@@ -575,8 +574,11 @@ export default function FacilityRequestPage() {
 
             <div className="mt-5">
               <label className="font-bold text-sm text-gray-800 mb-2 block">
-                開催場所の住所（任意）
+                開催場所の住所（必須）
               </label>
+              <p className="text-sm text-black leading-relaxed mb-2">
+                応募者が探しやすいように正確な住所を入力してください
+              </p>
               <p className="text-xs text-amber-700 leading-relaxed mb-3">
                 入力した住所は、募集中の案件を閲覧できる有効な演奏者全員に公開されます。施設登録住所は自動では公開されません。「施設登録住所を開催場所に使用」を押すと、その住所も公開対象になります。公開して問題のない住所だけを入力してください。
               </p>
@@ -596,6 +598,7 @@ export default function FacilityRequestPage() {
                 rows={3}
                 placeholder="例：愛知県名古屋市..."
                 className={`${inputClass} resize-y`}
+                required
               />
               <p className="text-xs text-gray-400 mt-1 text-right">
                 {venueAddress.length}/500文字
