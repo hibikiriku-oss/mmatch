@@ -262,7 +262,11 @@ export default function PerformerHomePage() {
           }
 
           if (!cancelled) {
-            setProfile({ ...(profileData.user as UserProfile), user_type: "performer" });
+            setProfile({
+              ...(profileData.user as UserProfile),
+              display_name: performerData.performer.name ?? null,
+              user_type: "performer",
+            });
             setCoinBalance(Number(coinData.coinBalance ?? 0));
           }
 
@@ -312,6 +316,28 @@ export default function PerformerHomePage() {
             setAuthLoading(false);
             setCoinLoading(false);
           }
+
+          void (async () => {
+            try {
+              const [userResponse, performerResponse] = await Promise.all([
+                fetch("/api/users", { headers: { Authorization: `Bearer ${accessToken}` }, cache: "no-store" }),
+                fetch("/api/performers/profile", { headers: { Authorization: `Bearer ${accessToken}` }, cache: "no-store" }),
+              ]);
+              const [userData, performerData] = await Promise.all([
+                userResponse.json().catch(() => ({})),
+                performerResponse.json().catch(() => ({})),
+              ]);
+              if (userResponse.ok && userData.user && performerResponse.ok && performerData.performer && !cancelled) {
+                setProfile({
+                  ...(userData.user as UserProfile),
+                  display_name: performerData.performer.name ?? null,
+                  user_type: "performer",
+                });
+              }
+            } catch (error) {
+              console.error("演奏者プロフィール表示情報更新エラー:", error);
+            }
+          })();
 
           const refreshBalance = async () => {
             try {
@@ -415,7 +441,11 @@ export default function PerformerHomePage() {
           );
         }
 
-        const user = { ...(profileData.user as UserProfile), user_type: isAdminPerformer ? "performer" as const : profileData.user.user_type };
+        const user = {
+          ...(profileData.user as UserProfile),
+          display_name: performerData.performer?.name ?? null,
+          user_type: isAdminPerformer ? "performer" as const : profileData.user.user_type,
+        };
 
         if (!cancelled) {
           setProfile(user);
