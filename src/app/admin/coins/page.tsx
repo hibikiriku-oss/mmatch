@@ -1182,7 +1182,6 @@ type CoinRateDraft = {
   match_fee_coins: string;
   completion_fee_percent: string;
   free_lesson_match_fee_coins: string;
-  paid_lesson_fee_percent: string;
   performance_reward_fee_percent: string;
   lesson_match_fee_percent: string;
   coin_purchase_yen_per_coin: string;
@@ -1205,7 +1204,7 @@ const COIN_RATE_FIELDS: CoinRateField[] = [
   {
     key: "application_fee_coins",
     label: "演奏案件への応募料",
-    description: "個人での応募・バンドでの応募に適用",
+    description: "個人・バンド応募に適用。応募時は残高確認のみ行い、マッチング成立時に応募者から徴収", 
     unit: "コイン",
     min: 1,
     max: 1000000,
@@ -1224,8 +1223,8 @@ const COIN_RATE_FIELDS: CoinRateField[] = [
   },
   {
     key: "match_fee_coins",
-    label: "マッチング成立手数料",
-    description: "通常案件のマッチング成立時に適用",
+    label: "施設側マッチング成立手数料",
+    description: "マッチング成立時に施設から徴収。演奏者の応募料とは別の手数料", 
     unit: "コイン",
     min: 1,
     max: 1000000,
@@ -1251,16 +1250,6 @@ const COIN_RATE_FIELDS: CoinRateField[] = [
     max: 1000000,
     step: 1,
     integer: true,
-  },
-  {
-    key: "paid_lesson_fee_percent",
-    label: "有料レッスンの成立手数料",
-    description: "レッスン料金に対する割合。計算結果は切り上げ",
-    unit: "%",
-    min: 0,
-    max: 100,
-    step: 0.01,
-    integer: false,
   },
   {
     key: "performance_reward_fee_percent",
@@ -1300,7 +1289,6 @@ const DEFAULT_COIN_RATE_DRAFT: CoinRateDraft = {
   match_fee_coins: "100",
   completion_fee_percent: "1",
   free_lesson_match_fee_coins: "5",
-  paid_lesson_fee_percent: "1",
   performance_reward_fee_percent: "10",
   lesson_match_fee_percent: "10",
   coin_purchase_yen_per_coin: "10",
@@ -1364,9 +1352,6 @@ function CoinRateSettingsPanel({ token: _token }: { token: string }) {
         completion_fee_percent: String(saved.completion_fee_percent),
         free_lesson_match_fee_coins: String(
           saved.free_lesson_match_fee_coins
-        ),
-        paid_lesson_fee_percent: String(
-          saved.paid_lesson_fee_percent
         ),
         performance_reward_fee_percent: String(
           saved.performance_reward_fee_percent ?? 10
@@ -1449,7 +1434,7 @@ function CoinRateSettingsPanel({ token: _token }: { token: string }) {
         `成立手数料：${numericRates.match_fee_coins} コイン\n` +
         `完了手数料率：${numericRates.completion_fee_percent}%\n` +
         `無料レッスン：${numericRates.free_lesson_match_fee_coins} コイン / 人\n` +
-        `有料レッスン：${numericRates.paid_lesson_fee_percent}%\n` +
+        `レッスン講師手数料：${numericRates.lesson_match_fee_percent}%\n` +
         `コイン購入レート：1コイン ${numericRates.coin_purchase_yen_per_coin}円\n\n` +
         "この内容で保存しますか？"
     );
@@ -1497,9 +1482,6 @@ function CoinRateSettingsPanel({ token: _token }: { token: string }) {
         completion_fee_percent: String(saved.completion_fee_percent),
         free_lesson_match_fee_coins: String(
           saved.free_lesson_match_fee_coins
-        ),
-        paid_lesson_fee_percent: String(
-          saved.paid_lesson_fee_percent
         ),
         performance_reward_fee_percent: String(
           saved.performance_reward_fee_percent ?? 10
