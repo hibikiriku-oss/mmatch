@@ -692,9 +692,13 @@ const response = await fetch(`/api/lesson-offers/${offerId}`, {
                   ? String(coinRates.free_lesson_match_fee_coins)
                   : String(
                       Math.ceil(
-                        Math.ceil((Number(lessonFee) * coinRates.lesson_match_fee_percent) / 100) / coinRates.coin_purchase_yen_per_coin
+                        Math.ceil(
+                          (Number(lessonFee) * coinRates.lesson_match_fee_percent) /
+                            100
+                        ) / coinRates.coin_purchase_yen_per_coin
                       )
-                    )}                枚です。変更後の必要コイン目安は保存時に再計算されます。
+                    )}
+                枚です。変更後の必要コイン目安は保存時に再計算されます。
               </p>
             )}
         </section>
