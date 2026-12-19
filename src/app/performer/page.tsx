@@ -336,8 +336,8 @@ export default function PerformerPage() {
           </p>
         </div>
 
-{isSimulatorPreview && <div className="mb-4 rounded-xl border border-blue-200 bg-blue-50 p-3 text-sm text-blue-900">管理者向け表示プレビューです。入力・登録・LINE認証は行われません。</div>}
-        <form inert={isSimulatorPreview} onSubmit={(event) => { if (isSimulatorPreview) { event.preventDefault(); return; } void handleSubmit(event); }}
+{isSimulatorPreview && <div className="mb-4 rounded-xl border border-blue-200 bg-blue-50 p-3 text-sm text-blue-900">シミュレーションモード：入力・選択項目は実際と同じように操作できます。登録処理とLINE認証は実行されません。</div>}
+        <form onSubmit={(event) => { if (isSimulatorPreview) { event.preventDefault(); return; } void handleSubmit(event); }}
           className="bg-white rounded-3xl border border-gray-100 shadow-sm overflow-hidden"
         >
           <div className="p-5 space-y-6">
@@ -649,13 +649,14 @@ export default function PerformerPage() {
                 活動エリア・楽器・音楽ジャンル・演奏レベルは、施設が演奏者を探す際の条件として利用できるようにします。
               </p>
             </div>
-            {!isSimulatorPreview && <button
+            <button
               type="submit"
-              disabled={loading}
-              className="w-full bg-black text-white rounded-2xl py-4 font-bold disabled:opacity-50 disabled:cursor-not-allowed"
+              disabled={loading || isSimulatorPreview}
+              aria-disabled={loading || isSimulatorPreview}
+              className={isSimulatorPreview ? "w-full bg-gray-300 text-gray-500 rounded-2xl py-4 font-bold cursor-not-allowed" : "w-full bg-black text-white rounded-2xl py-4 font-bold disabled:opacity-50 disabled:cursor-not-allowed"}
             >
-              {loading ? "登録中..." : "プロフィールを登録する"}
-            </button>}
+              {isSimulatorPreview ? "プロフィールを登録する（シミュレーションでは無効）" : loading ? "登録中..." : "プロフィールを登録する"}
+            </button>
           </div>
         </form>
       </div>

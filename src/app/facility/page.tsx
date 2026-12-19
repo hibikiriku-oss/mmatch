@@ -197,8 +197,8 @@ export default function FacilityPage() {
         </header>
 
         {/* 登録フォーム */}
-{isSimulatorPreview && <div className="mb-4 rounded-xl border border-blue-200 bg-blue-50 p-3 text-sm text-blue-900">管理者向け表示プレビューです。入力・登録・LINE認証は行われません。</div>}
-        <form inert={isSimulatorPreview} onSubmit={(event) => { if (isSimulatorPreview) { event.preventDefault(); return; } void handleSubmit(event); }}
+{isSimulatorPreview && <div className="mb-4 rounded-xl border border-blue-200 bg-blue-50 p-3 text-sm text-blue-900">シミュレーションモード：入力・選択項目は実際と同じように操作できます。登録処理とLINE認証は実行されません。</div>}
+        <form onSubmit={(event) => { if (isSimulatorPreview) { event.preventDefault(); return; } void handleSubmit(event); }}
           className="bg-white rounded-3xl border border-gray-100 shadow-sm overflow-hidden"
         >
           <div className="p-5 space-y-6">
@@ -458,20 +458,14 @@ export default function FacilityPage() {
               </div>
             </div>
 
-            {!isSimulatorPreview && <button
+            <button
               type="submit"
-              disabled={loading}
-              className="w-full bg-black text-white rounded-2xl py-4 font-bold shadow-sm transition active:scale-[0.99] disabled:opacity-50 disabled:cursor-not-allowed"
+              disabled={loading || isSimulatorPreview}
+              aria-disabled={loading || isSimulatorPreview}
+              className={isSimulatorPreview ? "w-full bg-gray-300 text-gray-500 rounded-2xl py-4 font-bold cursor-not-allowed" : "w-full bg-black text-white rounded-2xl py-4 font-bold shadow-sm transition active:scale-[0.99] disabled:opacity-50 disabled:cursor-not-allowed"}
             >
-              {loading ? (
-                <span className="flex items-center justify-center gap-2">
-                  <span className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                  登録中...
-                </span>
-              ) : (
-                "施設プロフィールを登録する"
-              )}
-            </button>}
+              {isSimulatorPreview ? "施設プロフィールを登録する（シミュレーションでは無効）" : loading ? "登録中..." : "施設プロフィールを登録する"}
+            </button>
 
             <p className="text-center text-xs text-gray-400 mt-3">
               登録後、施設ホーム画面へ移動します。

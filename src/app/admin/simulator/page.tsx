@@ -149,35 +149,6 @@ export default function AdminSimulatorPage() {
     }
   };
 
-  const activateRegistrationPreview = (
-    event: React.SyntheticEvent<HTMLIFrameElement>,
-    label: string
-  ) => {
-    const frameDocument = event.currentTarget.contentDocument;
-    const form = frameDocument?.querySelector("form") as HTMLFormElement | null;
-    if (!frameDocument || !form) return;
-
-    form.removeAttribute("inert");
-    form.addEventListener("submit", (submitEvent) => submitEvent.preventDefault(), true);
-
-    const previewNotice = Array.from(frameDocument.querySelectorAll("div")).find(
-      (element) => element.textContent?.trim() === "管理者向け表示プレビューです。入力・登録・LINE認証は行われません。"
-    );
-    previewNotice?.remove();
-
-    let submitButton = form.querySelector<HTMLButtonElement>(`button[type="submit"]`);
-    if (!submitButton) {
-      submitButton = frameDocument.createElement("button");
-      submitButton.type = "submit";
-      form.lastElementChild?.appendChild(submitButton);
-    }
-    submitButton.disabled = true;
-    submitButton.textContent = label;
-    submitButton.className =
-      "w-full rounded-2xl bg-gray-300 py-4 font-bold text-gray-500 cursor-not-allowed";
-    submitButton.setAttribute("aria-disabled", "true");
-  };
-
   const current = accounts[userType];
 
   const updateAccount = (next: SimAccount, text: string) => {
@@ -290,7 +261,8 @@ export default function AdminSimulatorPage() {
           <button type="button" role="tab" aria-selected={activeTab === "performer"} onClick={() => { setActiveTab("performer"); setUserType("performer"); setMessage(""); }} className={activeTab === "performer" ? "rounded-xl p-3 border text-sm font-bold bg-black text-white" : "rounded-xl p-3 border text-sm font-bold bg-white"}>🎸 演奏者</button>
           <button type="button" role="tab" aria-selected={activeTab === "facility"} onClick={() => { setActiveTab("facility"); setUserType("facility"); setMessage(""); }} className={activeTab === "facility" ? "rounded-xl p-3 border text-sm font-bold bg-black text-white" : "rounded-xl p-3 border text-sm font-bold bg-white"}>🏢 施設</button>
         </div>
-        <section className="mt-5 rounded-2xl border bg-white p-5">
+        {activeTab === "approval" && (
+          <section className="mt-5 rounded-2xl border bg-white p-5">
             <h2 className="font-bold text-lg">承認待ち画面（/lobby）</h2>
             <p className="mt-1 text-xs text-gray-500">編集した文言は保存すると実際の /lobby に反映されます。</p>
             <label className="mt-4 block text-sm font-bold">見出し
@@ -311,6 +283,7 @@ export default function AdminSimulatorPage() {
               <p className="mt-6 rounded-xl bg-gray-200 p-4 text-sm text-gray-600">承認状況を確認するボタン（実際の画面では操作できます）</p>
             </div>
           </section>
+        )}
         {activeTab !== "approval" && <section className="bg-white rounded-2xl border p-5 mt-5">
           <h2 className="font-bold text-lg">
             {userType === "performer" ? "演奏者" : "施設"}
@@ -376,30 +349,24 @@ export default function AdminSimulatorPage() {
             </button>
           </div>
         </section>}
-        <section className="mt-5 overflow-hidden rounded-2xl border bg-white">
-          <div className="border-b p-4">
-            <h2 className="font-bold">演奏者の新規登録画面</h2>
-            <p className="mt-1 text-xs text-gray-500">実際の画面です。各項目は操作できますが、登録ボタンは無効です。</p>
-          </div>
-          <iframe
-            title="演奏者の新規登録画面"
-            src="/performer?simulatorPreview=1"
-            onLoad={(event) => activateRegistrationPreview(event, "プロフィールを登録する（テスト不可）")}
-            className="h-[1100px] w-full border-0"
-          />
-        </section>
-        <section className="mt-5 overflow-hidden rounded-2xl border bg-white">
-          <div className="border-b p-4">
-            <h2 className="font-bold">施設の新規登録画面</h2>
-            <p className="mt-1 text-xs text-gray-500">実際の画面です。各項目は操作できますが、登録ボタンは無効です。</p>
-          </div>
-          <iframe
-            title="施設の新規登録画面"
-            src="/facility?simulatorPreview=1"
-            onLoad={(event) => activateRegistrationPreview(event, "施設プロフィールを登録する（テスト不可）")}
-            className="h-[1100px] w-full border-0"
-          />
-        </section>
+        {activeTab === "performer" && (
+          <section className="mt-5 overflow-hidden rounded-2xl border bg-white">
+            <div className="border-b p-4">
+              <h2 className="font-bold">演奏者の新規登録画面</h2>
+              <p className="mt-1 text-xs text-gray-500">実際の画面です。各項目を操作して動作を確認できます。登録処理のみ無効です。</p>
+            </div>
+            <iframe title="演奏者の新規登録画面" src="/performer?simulatorPreview=1" className="h-[1500px] w-full border-0" />
+          </section>
+        )}
+        {activeTab === "facility" && (
+          <section className="mt-5 overflow-hidden rounded-2xl border bg-white">
+            <div className="border-b p-4">
+              <h2 className="font-bold">施設の新規登録画面</h2>
+              <p className="mt-1 text-xs text-gray-500">実際の画面です。各項目を操作して動作を確認できます。登録処理のみ無効です。</p>
+            </div>
+            <iframe title="施設の新規登録画面" src="/facility?simulatorPreview=1" className="h-[1500px] w-full border-0" />
+          </section>
+        )}
         {message && (
           <div className="mt-4 rounded-xl bg-blue-50 border border-blue-200 p-4 text-sm">
             {message}
