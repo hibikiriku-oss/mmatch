@@ -54,7 +54,13 @@ export default function FacilityHomePage() {
           if (!coinResponse.ok) throw new Error(coinData.error || "コイン残高を取得できません");
           if (!facilityResponse.ok || !facilityData.facility) throw new Error(facilityData.error || "施設プロフィールを取得できません");
           if (!cancelled) {
-            setProfile(profileData.user as UserProfile);
+            setProfile({
+              ...(profileData.user as UserProfile),
+              display_name: facilityData.facility.name ?? null,
+              picture_url: facilityData.facility.picture_url ?? null,
+              avatar_type: facilityData.facility.avatar_type ?? "line",
+              avatar_emoji: facilityData.facility.avatar_emoji ?? null,
+            });
             setCoinBalance(Number(coinData.coinBalance ?? 0));
             setProxyActive(true);
           }
@@ -84,6 +90,29 @@ export default function FacilityHomePage() {
         const cached = getHomeSession<UserProfile>("facility", idToken);
         if (cached) {
           setProfile(cached.profile);
+          void (async () => {
+            try {
+              const [userResponse, facilityResponse] = await Promise.all([
+                fetch("/api/users", { headers: { Authorization: `Bearer ${idToken}` }, cache: "no-store" }),
+                fetch("/api/facilities", { headers: { Authorization: `Bearer ${idToken}` }, cache: "no-store" }),
+              ]);
+              const [userData, facilityData] = await Promise.all([
+                userResponse.json().catch(() => ({})),
+                facilityResponse.json().catch(() => ({})),
+              ]);
+              if (userResponse.ok && userData.user && facilityResponse.ok && facilityData.facility && !cancelled) {
+                setProfile({
+                  ...(userData.user as UserProfile),
+                  display_name: facilityData.facility.name ?? null,
+                  picture_url: facilityData.facility.picture_url ?? null,
+                  avatar_type: facilityData.facility.avatar_type ?? "line",
+                  avatar_emoji: facilityData.facility.avatar_emoji ?? null,
+                });
+              }
+            } catch (error) {
+              console.error("施設プロフィール表示情報更新エラー:", error);
+            }
+          })();
           setCoinBalance(cached.coinBalance);
           setAuthLoading(false);
           setCoinLoading(false);
@@ -133,11 +162,17 @@ export default function FacilityHomePage() {
           throw new Error("アカウント種別を確認できません");
         }
 
+        const facilityResponse = await fetch("/api/facilities", { headers, cache: "no-store" });
+        const facilityData = await facilityResponse.json().catch(() => ({}));
+        if (!facilityResponse.ok || !facilityData.facility) {
+          throw new Error(facilityData.error || "施設プロフィールを取得できません");
+        }
+
         const normalizedUser: UserProfile = {
-          display_name: user.display_name ?? null,
-          picture_url: user.picture_url ?? null,
-          avatar_type: user.avatar_type ?? "line",
-          avatar_emoji: user.avatar_emoji ?? null,
+          display_name: facilityData.facility.name ?? null,
+          picture_url: facilityData.facility.picture_url ?? user.picture_url ?? null,
+          avatar_type: facilityData.facility.avatar_type ?? user.avatar_type ?? "line",
+          avatar_emoji: facilityData.facility.avatar_emoji ?? user.avatar_emoji ?? null,
           user_type: isAdminFacility ? "facility" : user.user_type,
           account_status: user.account_status,
         };
