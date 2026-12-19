@@ -583,9 +583,15 @@ export default function PerformerRequestsPage() {
                 onChange={(event) =>
                   updateFilter(() => setKeyword(event.target.value))
                 }
-                placeholder="募集名・説明・地域（スペース＝AND、カンマ＝OR）"
+                placeholder={requestType === "rental" ? "説明内容や地域など" : "説明内容や地域など"}
+                aria-describedby={requestType !== "event" ? "offer-keyword-help" : undefined}
                 className="w-full rounded-xl border border-gray-200 bg-gray-50 px-4 py-3 text-sm outline-none focus:border-gray-400 focus:bg-white"
               />
+              {requestType !== "event" && (
+                <p id="offer-keyword-help" className="mt-2 text-xs leading-5 text-gray-500">
+                  スペースで区切ると条件を全て満たす案件、「,」で区切るといずれかの条件を満たす案件を探すことができます。
+                </p>
+              )}
             </div>
 
             {requestType === "event" && (

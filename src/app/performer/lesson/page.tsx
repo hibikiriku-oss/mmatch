@@ -367,9 +367,15 @@ export default function LessonListPage() {
                   setSearchKey((value) => value + 1);
                 }
               }}
-              placeholder="タイトル・レッスン内容・エリア（スペース＝AND、カンマ＝OR）"
+              placeholder={viewMode === "others" ? "説明内容や地域など" : "タイトル・レッスン内容・エリア（スペース＝AND、カンマ＝OR）"}
+              aria-describedby={viewMode === "others" ? "lesson-keyword-help" : undefined}
               className={inputClass}
             />
+            {viewMode === "others" && (
+              <p id="lesson-keyword-help" className="text-xs leading-5 text-gray-500">
+                スペースで区切ると条件を全て満たす案件、「,」で区切るといずれかの条件を満たす案件を探すことができます。
+              </p>
+            )}
 
             <select
               value={instrument}
