@@ -89,6 +89,34 @@ async function getFacilityUser(request: NextRequest) {
     };
   }
 
+  const adminLineUserId = process.env.ADMIN_LINE_USER_ID?.trim();
+
+  // 管理者は選択中の施設ロールを先に検証する。
+  // 通常ユーザー向けの user_type/account_status 絞り込みで先に失敗しないよう、
+  // 管理者ロールコンテキストが確定した user_id を使って本人情報を取得する。
+  if (verified.userId === adminLineUserId) {
+    const adminRole = await getAdminActiveRoleContextForIdentity(request, verified.userId, false);
+    if (!adminRole.ok) {
+      return { error: "管理者ロールを確認できません。ロール選択画面から再度選択してください", status: adminRole.response.status, user: null, proxyContext: null };
+    }
+    if (adminRole.role !== "facility") {
+      return { error: "施設ロールを選択してください", status: 403, user: null, proxyContext: null };
+    }
+
+    const { data: adminUser, error: adminUserError } = await supabase
+      .from("users")
+      .select("id, user_type, avatar_type, avatar_emoji, line_picture_url")
+      .eq("id", adminRole.userId)
+      .maybeSingle();
+
+    if (adminUserError || !adminUser) {
+      logSafeServerError("管理者施設プロフィール利用者取得エラー:", adminUserError);
+      return { error: "管理者アカウントを確認できません", status: 404, user: null, proxyContext: null };
+    }
+
+    return { error: null, status: 200, user: { ...adminUser, user_type: "facility" }, proxyContext: null };
+  }
+
   const { data: user, error } = await supabase
     .from("users")
     .select("id, user_type, avatar_type, avatar_emoji, line_picture_url")
@@ -103,18 +131,6 @@ async function getFacilityUser(request: NextRequest) {
       user: null,
       proxyContext: null,
     };
-  }
-
-  const adminLineUserId = process.env.ADMIN_LINE_USER_ID?.trim();
-  if (verified.userId === adminLineUserId) {
-    const adminRole = await getAdminActiveRoleContextForIdentity(request, verified.userId, false);
-    if (!adminRole.ok) {
-      return { error: "管理者ロールを確認できません。ロール選択画面から再度選択してください", status: adminRole.response.status, user: null, proxyContext: null };
-    }
-    if (adminRole.role !== "facility" || adminRole.userId !== user.id) {
-      return { error: "施設ロールを選択してください", status: 403, user: null, proxyContext: null };
-    }
-    return { error: null, status: 200, user: { ...user, user_type: "facility" }, proxyContext: null };
   }
 
   if (user.user_type !== "facility") {
