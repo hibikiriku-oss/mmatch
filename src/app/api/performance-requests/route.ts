@@ -768,12 +768,13 @@ export async function POST(request: NextRequest) {
     const isGroupRequest = ["live", "festival", "session"].includes(requestType);
     if (
       isGroupRequest &&
+      minParticipants != null && minParticipants !== "" &&
       (!Number.isInteger(Number(minParticipants)) ||
-        Number(minParticipants) < 1 ||
+        Number(minParticipants) < 0 ||
         Number(minParticipants) > Number(maxParticipants))
     ) {
       return NextResponse.json(
-        { error: "最低開催組数は1組以上で、最大募集組数以下にしてください" },
+        { error: "最低開催組数は0組以上で、最大募集組数以下にしてください" },
         { status: 400 }
       );
     }
@@ -1087,7 +1088,7 @@ export async function POST(request: NextRequest) {
         max_participants:
           requestType === "rental" ? 1 : requestType !== "performance" ? Number(maxParticipants) : null,
         min_participants:
-          ["live", "festival", "session"].includes(requestType) ? Number(minParticipants) : null,
+          ["live", "festival", "session"].includes(requestType) && minParticipants != null && minParticipants !== "" ? Number(minParticipants) : null,
         participation_fee:
           ["live", "festival", "session"].includes(requestType) &&
           participationFee !== "" &&
