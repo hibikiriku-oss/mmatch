@@ -132,7 +132,7 @@ async function getFacilityUser(request: NextRequest) {
 
   const { data: user, error } = await supabase
     .from("users")
-    .select("id, user_type, avatar_type, avatar_emoji, line_picture_url")
+    .select("id, user_type, avatar_type, avatar_emoji, picture_url, line_picture_url")
     .eq("line_user_id", verified.userId)
     .eq("account_status", "active")
     .single();
