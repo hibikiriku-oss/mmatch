@@ -89,6 +89,31 @@ async function getFacilityUser(request: NextRequest) {
     };
   }
 
+  const adminLineUserId = process.env.ADMIN_LINE_USER_ID?.trim();
+  if (verified.userId === adminLineUserId) {
+    // 管理者ロールは通常ユーザー種別より優先して解決する。
+    // 管理者の users.user_type が performer でも、施設ロールの新規プロフィール作成を許可する。
+    const adminRole = await getAdminActiveRoleContextForIdentity(request, verified.userId, false);
+    if (!adminRole.ok) {
+      return { error: "管理者ロールを確認できません。ロール選択画面から再度選択してください", status: adminRole.response.status, user: null, proxyContext: null };
+    }
+    if (adminRole.role !== "facility") {
+      return { error: "施設ロールを選択してください", status: 403, user: null, proxyContext: null };
+    }
+
+    const { data: adminUser, error: adminUserError } = await adminRole.supabase
+      .from("users")
+      .select("id, user_type, avatar_type, avatar_emoji, account_status")
+      .eq("id", adminRole.userId)
+      .maybeSingle();
+
+    if (adminUserError || !adminUser || adminUser.account_status !== "active") {
+      return { error: "管理者アカウントを確認できません", status: 404, user: null, proxyContext: null };
+    }
+
+    return { error: null, status: 200, user: { ...adminUser, user_type: "facility" }, proxyContext: null };
+  }
+
   const { data: user, error } = await supabase
     .from("users")
     .select("id, user_type, avatar_type, avatar_emoji, line_picture_url")
@@ -103,18 +128,6 @@ async function getFacilityUser(request: NextRequest) {
       user: null,
       proxyContext: null,
     };
-  }
-
-  const adminLineUserId = process.env.ADMIN_LINE_USER_ID?.trim();
-  if (verified.userId === adminLineUserId) {
-    const adminRole = await getAdminActiveRoleContextForIdentity(request, verified.userId, false);
-    if (!adminRole.ok) {
-      return { error: "管理者ロールを確認できません。ロール選択画面から再度選択してください", status: adminRole.response.status, user: null, proxyContext: null };
-    }
-    if (adminRole.role !== "facility" || adminRole.userId !== user.id) {
-      return { error: "施設ロールを選択してください", status: 403, user: null, proxyContext: null };
-    }
-    return { error: null, status: 200, user: { ...user, user_type: "facility" }, proxyContext: null };
   }
 
   if (user.user_type !== "facility") {
