@@ -72,12 +72,12 @@ export async function GET(request: NextRequest) {
       // 代理対象の公開用プロフィール項目だけを返す
       const publicUser = {
         display_name: target.display_name,
-        picture_url: target.avatar_type === "line"
+        picture_url: (target.avatar_type ?? "line") === "line"
           ? targetAvatar.line_picture_url
           : target.avatar_type === "media"
             ? targetAvatar.picture_url
             : null,
-        avatar_type: target.avatar_type,
+        avatar_type: target.avatar_type ?? "line",
         avatar_emoji: target.avatar_emoji,
         user_type: target.user_type,
         account_status: target.account_status,
@@ -147,7 +147,7 @@ export async function GET(request: NextRequest) {
     const publicUser = {
       id: user.id,
       display_name: user.display_name,
-      picture_url: user.avatar_type === "line"
+      picture_url: (user.avatar_type ?? "line") === "line"
         ? user.line_picture_url
         : user.avatar_type === "media"
           ? user.picture_url
