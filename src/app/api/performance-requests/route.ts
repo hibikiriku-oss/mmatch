@@ -213,6 +213,15 @@ export async function GET(request: NextRequest) {
     const rewardOnly = searchParams.get("rewardOnly") === "true";
     const sort = searchParams.get("sort") || "newest";
     const requestType = searchParams.get("requestType") || "performance";
+    const minParticipantsFilter = searchParams.get("minParticipants") || "";
+    const maxParticipantsFilter = searchParams.get("maxParticipants") || "";
+
+    if (
+      (minParticipantsFilter && (!Number.isInteger(Number(minParticipantsFilter)) || Number(minParticipantsFilter) < 1)) ||
+      (maxParticipantsFilter && (!Number.isInteger(Number(maxParticipantsFilter)) || Number(maxParticipantsFilter) < 0))
+    ) {
+      return NextResponse.json({ error: "参加組数の指定が正しくありません" }, { status: 400 });
+    }
 
     if (!["performance", "events", "event", "rental"].includes(requestType)) {
       return NextResponse.json(
@@ -504,6 +513,16 @@ export async function GET(request: NextRequest) {
 
       // 取得順はDB側で確定済みなので、後段の厳密な条件もバッチ単位で適用できます。
       // 全件をメモリに保持せず、要求ページ分だけを残します。
+      if (requestType === "event" && (minParticipantsFilter || maxParticipantsFilter)) {
+        filteredBatch = filteredBatch.filter((item) => {
+          const maximum = Number(item.max_participants ?? 0);
+          const minimum = Number(item.min_participants ?? 0);
+          if (minParticipantsFilter && maximum < Number(minParticipantsFilter)) return false;
+          if (maxParticipantsFilter && item.min_participants != null && minimum > Number(maxParticipantsFilter)) return false;
+          return true;
+        });
+      }
+
       if (performerAreas !== null && performerAreas.length > 0) {
         filteredBatch = filteredBatch.filter((item) => {
           const requestArea =
@@ -724,7 +743,8 @@ export async function POST(request: NextRequest) {
       !performanceDate ||
       !applicationDeadline ||
       !startTime ||
-      !endTime
+      !endTime ||
+      !venueAddress
     ) {
       return NextResponse.json(
         { error: "必須項目が入力されていません" },
@@ -1096,7 +1116,7 @@ export async function POST(request: NextRequest) {
         max_participants:
           requestType === "rental" ? 1 : requestType !== "performance" ? Number(maxParticipants) : null,
         min_participants:
-          ["live", "festival", "session"].includes(requestType) && minParticipants != null && minParticipants !== "" ? Number(minParticipants) : null,
+          ["live", "festival", "session"].includes(requestType) && minParticipants != null && minParticipants !== "" && Number(minParticipants) > 0 ? Number(minParticipants) : null,
         participation_fee:
           ["live", "festival", "session"].includes(requestType) &&
           participationFee !== "" &&

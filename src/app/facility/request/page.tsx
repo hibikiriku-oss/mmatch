@@ -227,12 +227,12 @@ export default function FacilityRequestPage() {
 
     if (
       requestType !== "performance" && !isRentalRequest &&
-      (!minParticipants ||
-        !Number.isInteger(Number(minParticipants)) ||
-        Number(minParticipants) < 1 ||
+      minParticipants !== "" &&
+      (!Number.isInteger(Number(minParticipants)) ||
+        Number(minParticipants) < 0 ||
         Number(minParticipants) > Number(maxParticipants))
     ) {
-      alert("最低開催組数は1組以上で、最大募集組数以下にしてください");
+      alert("最低開催組数は0組以上で、最大募集組数以下にしてください");
       return;
     }
 
@@ -434,7 +434,6 @@ export default function FacilityRequestPage() {
                   onChange={(e) => setMinParticipants(e.target.value)}
                   placeholder="例：3"
                   className={inputClass}
-                  required
                 />
                 <p className="text-xs text-gray-500 mt-2">
                   募集期限終了時にこの組数に達していない場合は、開催中止となり成立済みのマッチングもキャンセルされます。

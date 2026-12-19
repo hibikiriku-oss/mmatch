@@ -80,6 +80,8 @@ export default function PerformerRequestsPage() {
   const [debouncedKeyword, setDebouncedKeyword] = useState("");
   const [instrumentFilter, setInstrumentFilter] = useState("");
   const [genreFilter, setGenreFilter] = useState("");
+  const [minParticipantFilter, setMinParticipantFilter] = useState("");
+  const [maxParticipantFilter, setMaxParticipantFilter] = useState("");
   const [dateFilter, setDateFilter] = useState("");
   const [dateType, setDateType] = useState("");
   const [dateFrom, setDateFrom] = useState("");
@@ -244,6 +246,8 @@ export default function PerformerRequestsPage() {
           keyword: debouncedKeyword.trim(),
           instrument: instrumentFilter,
           genre: genreFilter,
+          minParticipants: minParticipantFilter,
+          maxParticipants: maxParticipantFilter,
           date: dateFilter,
           dateType,
           dateFrom,
@@ -308,6 +312,8 @@ export default function PerformerRequestsPage() {
     debouncedKeyword,
     instrumentFilter,
     genreFilter,
+    minParticipantFilter,
+    maxParticipantFilter,
     dateFilter,
     dateType,
     dateFrom,
@@ -367,6 +373,8 @@ export default function PerformerRequestsPage() {
     setDebouncedKeyword("");
     setInstrumentFilter("");
     setGenreFilter("");
+    setMinParticipantFilter("");
+    setMaxParticipantFilter("");
     setDateFilter("");
     setDateType("");
     setDateFrom("");
@@ -580,6 +588,21 @@ export default function PerformerRequestsPage() {
               />
             </div>
 
+            {requestType === "event" && (
+              <div className="rounded-xl border border-gray-100 bg-gray-50 p-3">
+                <p className="mb-2 text-xs font-semibold text-gray-600">募集組数で絞り込む</p>
+                <div className="grid grid-cols-2 gap-3">
+                  <label className="text-xs text-gray-600">
+                    最大募集組数（以上）
+                    <input type="number" min="1" value={minParticipantFilter} onChange={(event) => updateFilter(() => setMinParticipantFilter(event.target.value))} placeholder="指定なし" className="mt-1 w-full rounded-xl border border-gray-200 bg-white px-3 py-3 text-sm" />
+                  </label>
+                  <label className="text-xs text-gray-600">
+                    最低開催組数（以下）
+                    <input type="number" min="0" value={maxParticipantFilter} onChange={(event) => updateFilter(() => setMaxParticipantFilter(event.target.value))} placeholder="指定なし" className="mt-1 w-full rounded-xl border border-gray-200 bg-white px-3 py-3 text-sm" />
+                  </label>
+                </div>
+              </div>
+            )}
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <label className="mb-2 block text-xs font-semibold text-gray-600">

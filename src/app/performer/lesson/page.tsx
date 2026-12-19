@@ -289,7 +289,6 @@ export default function LessonListPage() {
 
   const clearSearch = () => {
     setKeyword("");
-    setArea("");
     setInstrument("");
     setGenre("");
     setSearchKey((value) => value + 1);
