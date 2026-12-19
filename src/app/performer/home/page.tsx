@@ -433,11 +433,10 @@ export default function PerformerHomePage() {
           return;
         }
 
-        if (!performerResponse.ok) {
-          const data = await performerResponse.json().catch(() => ({}));
-
+        const performerData = await performerResponse.json().catch(() => ({}));
+        if (!performerResponse.ok || !performerData.performer) {
           throw new Error(
-            data.error || "演奏者プロフィールを確認できません"
+            performerData.error || "演奏者プロフィールを確認できません"
           );
         }
 
