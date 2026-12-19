@@ -342,7 +342,10 @@ export async function GET(request: NextRequest) {
         ? performerProfile?.areas ?? []
         : null;
 
-    const escapedKeyword = keyword.replace(/[,%()]/g, " ");
+    const keywordGroups = keyword
+      .split(/[,、]/)
+      .map((group) => group.trim().split(/\\s+/).filter(Boolean))
+      .filter((group) => group.length > 0);
     const from = (page - 1) * limit;
     const matchingPageRequests: Record<string, any>[] = [];
     let totalMatchingRequests = 0;
@@ -403,15 +406,6 @@ export async function GET(request: NextRequest) {
         ]);
       }
 
-      if (escapedKeyword.trim()) {
-        query = query.or(
-          `title.ilike.%${escapedKeyword.trim()}%,description.ilike.%${escapedKeyword.trim()}%`
-        );
-      }
-
-      if (area) {
-        query = query.eq("area", area);
-      }
 
       // 活動エリアの判定は階層関係を含むため、最終判定は既存の areaMatches で行います。
       // 先に同一都道府県とエリア未設定だけをDBで取得し、候補行数を減らします。
@@ -493,6 +487,20 @@ export async function GET(request: NextRequest) {
 
       const batch = data || [];
       let filteredBatch = batch;
+      if (keywordGroups.length > 0) {
+        filteredBatch = filteredBatch.filter((item) => {
+          const searchable = [
+            item.title,
+            item.description,
+            item.area,
+            item.venue_address,
+          ].filter((value) => typeof value === "string").join(" ").toLocaleLowerCase();
+          return keywordGroups.some((group) =>
+            group.every((token) => searchable.includes(token.toLocaleLowerCase()))
+          );
+        });
+      }
+
 
       // 取得順はDB側で確定済みなので、後段の厳密な条件もバッチ単位で適用できます。
       // 全件をメモリに保持せず、要求ページ分だけを残します。
