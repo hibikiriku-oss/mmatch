@@ -83,7 +83,8 @@ export default function NewLessonOfferPage() {
 
   const [coinRates, setCoinRates] = useState({
     free_lesson_match_fee_coins: 5,
-    paid_lesson_fee_percent: 1,
+    lesson_match_fee_percent: 10,
+    coin_purchase_yen_per_coin: 10,
   });
 
   const coinsPerPerson =
@@ -91,7 +92,7 @@ export default function NewLessonOfferPage() {
       ? feeNumber === 0
         ? coinRates.free_lesson_match_fee_coins
         : Math.ceil(
-            (feeNumber * coinRates.paid_lesson_fee_percent) / 100
+            Math.ceil((feeNumber * coinRates.lesson_match_fee_percent) / 100) / coinRates.coin_purchase_yen_per_coin
           )
       : 0;
 
@@ -145,18 +146,22 @@ export default function NewLessonOfferPage() {
 
         const data = (await response.json()) as {
           free_lesson_match_fee_coins?: number;
-          paid_lesson_fee_percent?: number;
+          lesson_match_fee_percent?: number;
+          coin_purchase_yen_per_coin?: number;
         };
 
         const freeLessonFee = Number(data.free_lesson_match_fee_coins);
-        const paidLessonPercent = Number(data.paid_lesson_fee_percent);
+        const lessonMatchFeePercent = Number(data.lesson_match_fee_percent);
+        const yenPerCoin = Number(data.coin_purchase_yen_per_coin);
 
         if (
           !Number.isSafeInteger(freeLessonFee) ||
           freeLessonFee < 0 ||
-          !Number.isFinite(paidLessonPercent) ||
-          paidLessonPercent < 0 ||
-          paidLessonPercent > 100
+          !Number.isFinite(lessonMatchFeePercent) ||
+          lessonMatchFeePercent < 0 ||
+          lessonMatchFeePercent > 100 ||
+          !Number.isSafeInteger(yenPerCoin) ||
+          yenPerCoin <= 0
         ) {
           throw new Error("料金設定の値が不正です");
         }
@@ -164,7 +169,8 @@ export default function NewLessonOfferPage() {
         if (!cancelled) {
           setCoinRates({
             free_lesson_match_fee_coins: freeLessonFee,
-            paid_lesson_fee_percent: paidLessonPercent,
+            lesson_match_fee_percent: lessonMatchFeePercent,
+            coin_purchase_yen_per_coin: yenPerCoin,
           });
         }
       } catch (error) {
@@ -634,7 +640,7 @@ export default function NewLessonOfferPage() {
                 <p className="text-xs text-gray-500 mt-3 leading-relaxed">
                   {feeNumber === 0
                     ? `無料レッスンは、成立1人あたり${coinRates.free_lesson_match_fee_coins}コインです。`
-                    : `有料レッスンは、レッスン料の${coinRates.paid_lesson_fee_percent}%（1コイン未満切り上げ）が成立1人あたりの手数料です。`}
+                    : `有料レッスンは、講師手数料${coinRates.lesson_match_fee_percent}%を円単位で切り上げ、1コイン${coinRates.coin_purchase_yen_per_coin}円で換算した額（コイン端数も切り上げ）が成立1人あたりの手数料です。`}
                   これは定員分の必要コインの目安です。募集登録時にコインは差し引かれず、マッチング成立時に1人分ずつ徴収されます。
                 </p>
               </>
