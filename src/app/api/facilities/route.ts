@@ -207,7 +207,7 @@ export async function GET(request: NextRequest) {
         ...facility,
         avatar_type: auth.user.avatar_type ?? "line",
         avatar_emoji: auth.user.avatar_emoji ?? null,
-        picture_url: auth.user.avatar_type === "media" ? auth.user.picture_url ?? null : auth.user.avatar_type === "emoji" ? null : auth.user.line_picture_url ?? auth.user.picture_url ?? null,
+        picture_url: auth.user.avatar_type === "media" ? ("picture_url" in auth.user ? auth.user.picture_url ?? null : null) : auth.user.avatar_type === "emoji" ? null : auth.user.line_picture_url ?? ("picture_url" in auth.user ? auth.user.picture_url ?? null : null),
       },
     });
   } catch (error) {
