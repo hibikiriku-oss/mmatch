@@ -7,6 +7,56 @@ import { useRouter } from "next/navigation";
 import liff from "@line/liff";
 import MediaAssetManager from "@/components/MediaAssetManager";
 
+const prefectures = [
+  "北海道",
+  "青森県",
+  "岩手県",
+  "宮城県",
+  "秋田県",
+  "山形県",
+  "福島県",
+  "茨城県",
+  "栃木県",
+  "群馬県",
+  "埼玉県",
+  "千葉県",
+  "東京都",
+  "神奈川県",
+  "新潟県",
+  "富山県",
+  "石川県",
+  "福井県",
+  "山梨県",
+  "長野県",
+  "岐阜県",
+  "静岡県",
+  "愛知県",
+  "三重県",
+  "滋賀県",
+  "京都府",
+  "大阪府",
+  "兵庫県",
+  "奈良県",
+  "和歌山県",
+  "鳥取県",
+  "島根県",
+  "岡山県",
+  "広島県",
+  "山口県",
+  "徳島県",
+  "香川県",
+  "愛媛県",
+  "高知県",
+  "福岡県",
+  "佐賀県",
+  "長崎県",
+  "熊本県",
+  "大分県",
+  "宮崎県",
+  "鹿児島県",
+  "沖縄県"
+];
+
 const avatarEmojis = [
   "🎸", "🎹", "🎤", "🥁", "🎷",
   "🎺", "🎻", "🎼", "🎵", "🎶",
@@ -21,7 +71,8 @@ export default function FacilityProfileEditPage() {
   const [facilityId, setFacilityId] = useState("");
   const [name, setName] = useState("");
   const [facilityType, setFacilityType] = useState("");
-  const [address, setAddress] = useState("");
+  const [prefecture, setPrefecture] = useState("愛知県");
+  const [addressDetail, setAddressDetail] = useState("");
   const [description, setDescription] = useState("");
 
   const [avatarType, setAvatarType] =
@@ -83,7 +134,10 @@ export default function FacilityProfileEditPage() {
 
         setName(facility.name ?? "");
         setFacilityType(facility.facility_type ?? "");
-        setAddress(facility.address ?? "");
+        const savedAddress = String(facility.address ?? "");
+        const matchedPrefecture = prefectures.find((item) => savedAddress.startsWith(item));
+        setPrefecture(matchedPrefecture ?? (savedAddress ? "その他" : "愛知県"));
+        setAddressDetail(matchedPrefecture ? savedAddress.slice(matchedPrefecture.length) : savedAddress);
         setDescription(facility.description ?? "");
 
         setAvatarType(
@@ -120,7 +174,7 @@ export default function FacilityProfileEditPage() {
   ) => {
     e.preventDefault();
 
-    if (!name.trim() || !facilityType || !address.trim()) {
+    if (!name.trim() || !facilityType || !addressDetail.trim() || !prefecture) {
       alert("施設名・施設種類・住所は必須項目です");
       return;
     }
@@ -151,7 +205,7 @@ export default function FacilityProfileEditPage() {
         body: JSON.stringify({
           name,
           facilityType,
-          address,
+          address: `${prefecture === "その他" ? "" : prefecture}${addressDetail.trim()}`,
           description,
           avatarType,
           avatarEmoji:
@@ -283,6 +337,7 @@ export default function FacilityProfileEditPage() {
         </header>
 
         <form
+          id="facility-profile-form"
           onSubmit={handleSubmit}
           className="bg-white rounded-3xl border border-gray-100 shadow-sm overflow-hidden"
         >
@@ -446,15 +501,28 @@ export default function FacilityProfileEditPage() {
                   住所
                   <span className="text-red-500 ml-1">*</span>
                 </label>
-                <input
-                  type="text"
-                  value={address}
-                  onChange={(e) => setAddress(e.target.value)}
-                  required
-                  disabled={saving || withdrawing}
-                  placeholder="例：愛知県名古屋市○○区○○"
-                  className="w-full border border-gray-200 rounded-2xl px-4 py-3.5 bg-gray-50 text-gray-900 placeholder:text-gray-400 outline-none transition focus:bg-white focus:border-black focus:ring-2 focus:ring-gray-100 disabled:opacity-50"
-                />
+                <div className="space-y-2">
+                  <select
+                    value={prefecture}
+                    onChange={(e) => setPrefecture(e.target.value)}
+                    required
+                    disabled={saving || withdrawing}
+                    className="w-full border border-gray-200 rounded-2xl px-4 py-3.5 bg-gray-50 text-gray-900 outline-none transition focus:bg-white focus:border-black focus:ring-2 focus:ring-gray-100 disabled:opacity-50"
+                  >
+                    <option value="">都道府県を選択</option>
+                    {prefectures.map((item) => <option key={item} value={item}>{item}</option>)}
+                    <option value="その他">その他（海外など）</option>
+                  </select>
+                  <input
+                    type="text"
+                    value={addressDetail}
+                    onChange={(e) => setAddressDetail(e.target.value)}
+                    required
+                    disabled={saving || withdrawing}
+                    placeholder={prefecture === "その他" ? "国・地域・住所を入力" : "市区町村・番地などを入力"}
+                    className="w-full border border-gray-200 rounded-2xl px-4 py-3.5 bg-gray-50 text-gray-900 placeholder:text-gray-400 outline-none transition focus:bg-white focus:border-black focus:ring-2 focus:ring-gray-100 disabled:opacity-50"
+                  />
+                </div>
               </div>
             </section>
 
@@ -490,7 +558,12 @@ export default function FacilityProfileEditPage() {
             </section>
           </div>
 
-          <div className="bg-gray-50 border-t border-gray-100 p-5">
+        </form>
+
+        {facilityId && <><div className="mt-6"><MediaAssetManager scopeType="facility_profile" scopeId={facilityId} title="プロフィール紹介画像" /></div><ProfileVideoManager profileType="facility" profileId={facilityId} /></>}
+
+        <div className="mt-6 bg-gray-50 border border-gray-100 rounded-2xl p-5">
+<div className="bg-gray-50 border-t border-gray-100 p-5">
             <div className="bg-white border border-gray-100 rounded-2xl p-4 mb-4">
               <div className="flex items-start gap-3">
                 <span className="text-lg">💡</span>
@@ -506,7 +579,7 @@ export default function FacilityProfileEditPage() {
             </div>
 
             <button
-              type="submit"
+              type="submit" form="facility-profile-form"
               disabled={saving || withdrawing}
               className="w-full bg-black text-white rounded-2xl py-4 font-bold shadow-sm transition active:scale-[0.99] disabled:opacity-50 disabled:cursor-not-allowed"
             >
@@ -529,9 +602,7 @@ export default function FacilityProfileEditPage() {
               キャンセル
             </button>
           </div>
-        </form>
-
-        {facilityId && <><div className="mt-6"><MediaAssetManager scopeType="facility_profile" scopeId={facilityId} title="プロフィール紹介画像" /></div><ProfileVideoManager profileType="facility" profileId={facilityId} /></>}
+        </div>
 
         <section className="mt-10 bg-white border border-red-200 rounded-2xl p-5">
           <h2 className="font-bold text-red-700">
