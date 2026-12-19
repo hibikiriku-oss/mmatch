@@ -394,6 +394,7 @@ export async function PATCH(request: NextRequest) {
         : "";
 
     const avatarType = body.avatarType;
+    const linePictureUrl = body.linePictureUrl;
     const avatarEmoji =
       typeof body.avatarEmoji === "string"
         ? body.avatarEmoji.trim()
