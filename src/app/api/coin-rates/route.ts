@@ -15,6 +15,7 @@ const DEFAULT_RATES = {
   performance_reward_fee_percent: 10,
   lesson_match_fee_percent: 10,
   coin_purchase_yen_per_coin: 10,
+  profile_video_monthly_fee_coins: 50,
 };
 
 const NO_STORE_HEADERS = {
@@ -76,7 +77,7 @@ export async function GET() {
     const { data, error } = await supabase
       .from("coin_rate_settings")
       .select(
-        "application_fee_coins,direct_invitation_fee_coins,match_fee_coins,completion_fee_percent,free_lesson_match_fee_coins,paid_lesson_fee_percent,performance_reward_fee_percent,lesson_match_fee_percent,coin_purchase_yen_per_coin"
+        "application_fee_coins,direct_invitation_fee_coins,match_fee_coins,completion_fee_percent,free_lesson_match_fee_coins,paid_lesson_fee_percent,performance_reward_fee_percent,lesson_match_fee_percent,coin_purchase_yen_per_coin,profile_video_monthly_fee_coins"
       )
       .eq("id", 1)
       .maybeSingle();
@@ -145,6 +146,9 @@ export async function GET() {
       coin_purchase_yen_per_coin: validFixedRate(settings.coin_purchase_yen_per_coin)
         ? settings.coin_purchase_yen_per_coin
         : DEFAULT_RATES.coin_purchase_yen_per_coin,
+      profile_video_monthly_fee_coins: validFixedRate(settings.profile_video_monthly_fee_coins)
+        ? settings.profile_video_monthly_fee_coins
+        : DEFAULT_RATES.profile_video_monthly_fee_coins,
     };
 
     return jsonResponse(rates);
