@@ -129,7 +129,6 @@ if (idToken) {
 
     const { searchParams } = new URL(request.url);
     const keyword = (searchParams.get("keyword") || "").trim();
-    const area = (searchParams.get("area") || "").trim();
     const instrument = (searchParams.get("instrument") || "").trim();
     const genre = (searchParams.get("genre") || "").trim();
 
@@ -172,20 +171,6 @@ if (idToken) {
       .eq("status", "open")
       .order("created_at", { ascending: false });
 
-    if (keyword) {
-      const safeKeyword = keyword.replace(/[,%()]/g, " ").trim();
-
-      if (safeKeyword) {
-        query = query.or(
-          `title.ilike.%${safeKeyword}%,description.ilike.%${safeKeyword}%`
-        );
-      }
-    }
-
-    if (area) {
-      query = query.ilike("area", `%${area}%`);
-    }
-
     if (instrument) {
       query = query.contains("instruments", [instrument]);
     }
@@ -205,7 +190,20 @@ if (idToken) {
       );
     }
 
-    const offers = (data || []).map((offer: any) => ({
+    const keywordGroups = keyword
+      .split(/[,、]/)
+      .map((group) => group.trim().split(/[ 	　]+/).filter(Boolean))
+      .filter((group) => group.length > 0);
+    const matchedOffers = (data || []).filter((offer: any) => {
+      const searchable = [offer.title, offer.description, offer.area, offer.address]
+        .filter((value) => typeof value === "string")
+        .join(" ")
+        .toLocaleLowerCase();
+      return keywordGroups.length === 0 || keywordGroups.some((group) =>
+        group.every((token) => searchable.includes(token.toLocaleLowerCase()))
+      );
+    });
+    const offers = matchedOffers.map((offer: any) => ({
       ...offer,
       performers: offer.performers
         ? {
