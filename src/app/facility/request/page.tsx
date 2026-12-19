@@ -5,19 +5,6 @@ import liff from "@line/liff";
 import MediaAssetManager from "@/components/MediaAssetManager";
 import { instrumentOptions, genreOptions } from "@/lib/music-options";
 
-const prefectures = [
-  "北海道",
-  "青森県", "岩手県", "宮城県", "秋田県", "山形県", "福島県",
-  "茨城県", "栃木県", "群馬県", "埼玉県", "千葉県", "東京都", "神奈川県",
-  "新潟県", "富山県", "石川県", "福井県", "山梨県", "長野県",
-  "岐阜県", "静岡県", "愛知県", "三重県",
-  "滋賀県", "京都府", "大阪府", "兵庫県", "奈良県", "和歌山県",
-  "鳥取県", "島根県", "岡山県", "広島県", "山口県",
-  "徳島県", "香川県", "愛媛県", "高知県",
-  "福岡県", "佐賀県", "長崎県", "熊本県", "大分県", "宮崎県", "鹿児島県",
-  "沖縄県",
-];
-
 
 const statusLevelOptions = [
   { value: "beginner", label: "ビギナー", description: "やったことが無い、または経験の少ない方" },
@@ -534,42 +521,6 @@ export default function FacilityRequestPage() {
                   required
                 />
               </div>
-            </div>
-
-            <div className="mt-5">
-              <label className="font-bold text-sm text-gray-800 mb-2 block">
-                開催エリア（市区町村）
-              </label>
-              <p className="text-xs text-gray-500 mb-3">
-                演奏者の活動地域と照合するため、市区町村まで入力してください
-              </p>
-
-              <select
-                value={prefecture}
-                onChange={(e) => setPrefecture(e.target.value)}
-                className={inputClass}
-              >
-                {prefectures.map((item) => (
-                  <option key={item} value={item}>
-                    {item}
-                  </option>
-                ))}
-              </select>
-
-              <input
-                type="text"
-                value={municipality}
-                onChange={(e) => setMunicipality(e.target.value)}
-                placeholder="例：名古屋市千種区、豊田市"
-                className={`${inputClass} mt-3`}
-              />
-
-              <p className="text-xs text-gray-400 mt-2">
-                登録される地域：
-                {municipality.trim()
-                  ? `${prefecture}${municipality.trim()}`
-                  : "市区町村を入力すると表示されます"}
-              </p>
             </div>
 
             <div className="mt-5">
