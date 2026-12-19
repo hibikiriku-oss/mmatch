@@ -254,6 +254,7 @@ export async function POST(request: NextRequest) {
       description,
       avatarType,
       avatarEmoji,
+      linePictureUrl,
     } = body;
 
     if (
@@ -452,6 +453,26 @@ export async function PATCH(request: NextRequest) {
     let pictureUrlToRestore: string | null = null;
     let mediaAssetId: string | null = null;
     if (avatarType !== "media") {
+      // クライアントから受け取るLINE画像URLは、LINE配信ドメインのHTTPS URLだけ保存する。
+      if (typeof linePictureUrl === "string" && linePictureUrl.trim()) {
+        try {
+          const parsedLinePictureUrl = new URL(linePictureUrl);
+          const isLineImageHost = parsedLinePictureUrl.hostname === "profile.line-scdn.net" || parsedLinePictureUrl.hostname.endsWith(".line-scdn.net");
+          if (parsedLinePictureUrl.protocol === "https:" && isLineImageHost) {
+            const { error: linePictureUpdateError } = await supabase
+              .from("users")
+              .update({ line_picture_url: parsedLinePictureUrl.toString() })
+              .eq("id", auth.user.id)
+              .eq("account_status", "active");
+            if (linePictureUpdateError) {
+              logSafeServerError("LINEプロフィール画像保存エラー:", linePictureUpdateError);
+              return privateJson({ error: "LINEプロフィール画像を保存できませんでした" }, { status: 500 });
+            }
+          }
+        } catch {
+          // 不正なURLは採用せず、保存済みのLINE画像URLを使用する。
+        }
+      }
       const { data: avatarUser, error: avatarUserError } = await supabase
         .from("users")
         .select("line_picture_url")
