@@ -1431,7 +1431,7 @@ function CoinRateSettingsPanel({ token: _token }: { token: string }) {
       "消費コイン設定を変更します。\n\n" +
         `応募料：${numericRates.application_fee_coins} コイン\n` +
         `直接依頼料：${numericRates.direct_invitation_fee_coins} コイン\n` +
-        `成立手数料：${numericRates.match_fee_coins} コイン\n` +
+        `施設側成立手数料：${numericRates.match_fee_coins} コイン\n` +
         `完了手数料率：${numericRates.completion_fee_percent}%\n` +
         `無料レッスン：${numericRates.free_lesson_match_fee_coins} コイン / 人\n` +
         `レッスン講師手数料：${numericRates.lesson_match_fee_percent}%\n` +
