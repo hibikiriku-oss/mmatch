@@ -73,7 +73,6 @@ export default function LessonListPage() {
   const [loading, setLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState("");
   const [keyword, setKeyword] = useState("");
-  const [area, setArea] = useState("");
   const [instrument, setInstrument] = useState("");
   const [genre, setGenre] = useState("");
   const [searchKey, setSearchKey] = useState(0);
@@ -159,7 +158,6 @@ export default function LessonListPage() {
       const params = new URLSearchParams();
 
       if (keyword.trim()) params.set("keyword", keyword.trim());
-      if (area.trim()) params.set("area", area.trim());
       if (instrument) params.set("instrument", instrument);
       if (genre) params.set("genre", genre);
 
@@ -189,7 +187,7 @@ export default function LessonListPage() {
     } finally {
       setLoading(false);
     }
-  }, [lineUserId, keyword, area, instrument, genre]);
+  }, [lineUserId, keyword, instrument, genre]);
 
   useEffect(() => {
     if (lineUserId) {
@@ -370,15 +368,7 @@ export default function LessonListPage() {
                   setSearchKey((value) => value + 1);
                 }
               }}
-              placeholder="タイトル・レッスン内容"
-              className={inputClass}
-            />
-
-            <input
-              type="text"
-              value={area}
-              onChange={(e) => setArea(e.target.value)}
-              placeholder="エリア（例：愛知県、名古屋市）"
+              placeholder="タイトル・レッスン内容・エリア（スペース＝AND、カンマ＝OR）"
               className={inputClass}
             />
 
