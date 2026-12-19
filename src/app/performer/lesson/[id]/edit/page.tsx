@@ -109,7 +109,8 @@ export default function EditLessonOfferPage() {
   const [capacity, setCapacity] = useState("5");
   const [coinRates, setCoinRates] = useState({
     free_lesson_match_fee_coins: 5,
-    paid_lesson_fee_percent: 1,
+    lesson_match_fee_percent: 10,
+    coin_purchase_yen_per_coin: 10,
   });
 
   useEffect(() => {
@@ -127,18 +128,22 @@ export default function EditLessonOfferPage() {
 
         const data = (await response.json()) as {
           free_lesson_match_fee_coins?: number;
-          paid_lesson_fee_percent?: number;
+          lesson_match_fee_percent?: number;
+          coin_purchase_yen_per_coin?: number;
         };
 
         const freeLessonFee = Number(data.free_lesson_match_fee_coins);
-        const paidLessonPercent = Number(data.paid_lesson_fee_percent);
+        const lessonMatchFeePercent = Number(data.lesson_match_fee_percent);
+        const yenPerCoin = Number(data.coin_purchase_yen_per_coin);
 
         if (
           !Number.isSafeInteger(freeLessonFee) ||
           freeLessonFee < 0 ||
-          !Number.isFinite(paidLessonPercent) ||
-          paidLessonPercent < 0 ||
-          paidLessonPercent > 100
+          !Number.isFinite(lessonMatchFeePercent) ||
+          lessonMatchFeePercent < 0 ||
+          lessonMatchFeePercent > 100 ||
+          !Number.isSafeInteger(yenPerCoin) ||
+          yenPerCoin <= 0
         ) {
           throw new Error("料金設定の値が不正です");
         }
@@ -146,7 +151,8 @@ export default function EditLessonOfferPage() {
         if (!cancelled) {
           setCoinRates({
             free_lesson_match_fee_coins: freeLessonFee,
-            paid_lesson_fee_percent: paidLessonPercent,
+            lesson_match_fee_percent: lessonMatchFeePercent,
+            coin_purchase_yen_per_coin: yenPerCoin,
           });
         }
       } catch (error) {
@@ -686,9 +692,13 @@ const response = await fetch(`/api/lesson-offers/${offerId}`, {
                   ? String(coinRates.free_lesson_match_fee_coins)
                   : String(
                       Math.ceil(
-                        (Number(lessonFee) * coinRates.paid_lesson_fee_percent) / 100
+                        Math.ceil(
+                          (Number(lessonFee) * coinRates.lesson_match_fee_percent) /
+                            100
+                        ) / coinRates.coin_purchase_yen_per_coin
                       )
-                    )}                枚です。変更後の必要コイン目安は保存時に再計算されます。
+                    )}
+                枚です。変更後の必要コイン目安は保存時に再計算されます。
               </p>
             )}
         </section>
