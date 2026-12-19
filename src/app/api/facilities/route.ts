@@ -74,6 +74,7 @@ async function getFacilityUser(request: NextRequest) {
         avatar_type: proxyContext.target.avatar_type ?? "line",
         avatar_emoji: proxyContext.target.avatar_emoji,
         picture_url: proxyContext.target.avatar_type === "media" ? targetAvatar.picture_url : targetAvatar.line_picture_url,
+        line_picture_url: targetAvatar.line_picture_url,
       },
       proxyContext,
     };
