@@ -1204,7 +1204,7 @@ const COIN_RATE_FIELDS: CoinRateField[] = [
   {
     key: "application_fee_coins",
     label: "演奏案件への応募料",
-    description: "個人・バンド応募に適用。応募時は残高確認のみ行い、マッチング成立時に応募者から徴収", 
+    description: "個人・バンド応募に適用。応募時は残高確認のみ行い、マッチング成立時に応募者から徴収",
     unit: "コイン",
     min: 1,
     max: 1000000,
@@ -1224,7 +1224,7 @@ const COIN_RATE_FIELDS: CoinRateField[] = [
   {
     key: "match_fee_coins",
     label: "施設側マッチング成立手数料",
-    description: "マッチング成立時に施設から徴収。演奏者の応募料とは別の手数料", 
+    description: "マッチング成立時に施設から徴収。演奏者の応募料とは別の手数料",
     unit: "コイン",
     min: 1,
     max: 1000000,
