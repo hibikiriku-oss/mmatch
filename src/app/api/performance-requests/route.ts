@@ -344,7 +344,7 @@ export async function GET(request: NextRequest) {
 
     const keywordGroups = keyword
       .split(/[,、]/)
-      .map((group) => group.trim().split(/\\s+/).filter(Boolean))
+      .map((group) => group.trim().split(/[ \t　]+/).filter(Boolean))
       .filter((group) => group.length > 0);
     const from = (page - 1) * limit;
     const matchingPageRequests: Record<string, any>[] = [];
