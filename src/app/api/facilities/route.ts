@@ -54,14 +54,26 @@ async function getFacilityUser(request: NextRequest) {
       };
     }
 
+    const { data: targetAvatar, error: targetAvatarError } = await supabase
+      .from("users")
+      .select("picture_url, line_picture_url")
+      .eq("id", proxyContext.targetUserId)
+      .maybeSingle();
+
+    if (targetAvatarError || !targetAvatar) {
+      logSafeServerError("代理対象施設プロフィール画像取得エラー:", targetAvatarError);
+      return { error: "プロフィール画像を取得できませんでした", status: 500, user: null, proxyContext: null };
+    }
+
     return {
       error: null,
       status: 200,
       user: {
         id: proxyContext.targetUserId,
         user_type: proxyContext.target.user_type,
-        avatar_type: proxyContext.target.avatar_type,
+        avatar_type: proxyContext.target.avatar_type ?? "line",
         avatar_emoji: proxyContext.target.avatar_emoji,
+        picture_url: proxyContext.target.avatar_type === "media" ? targetAvatar.picture_url : targetAvatar.line_picture_url,
       },
       proxyContext,
     };
@@ -105,7 +117,7 @@ async function getFacilityUser(request: NextRequest) {
 
     const { data: adminUser, error: adminUserError } = await supabase
       .from("users")
-      .select("id, user_type, avatar_type, avatar_emoji, line_picture_url")
+      .select("id, user_type, avatar_type, avatar_emoji, picture_url, line_picture_url")
       .eq("id", adminRole.userId)
       .maybeSingle();
 
@@ -194,6 +206,7 @@ export async function GET(request: NextRequest) {
         ...facility,
         avatar_type: auth.user.avatar_type ?? "line",
         avatar_emoji: auth.user.avatar_emoji ?? null,
+        picture_url: auth.user.avatar_type === "media" ? auth.user.picture_url ?? null : auth.user.avatar_type === "emoji" ? null : auth.user.line_picture_url ?? auth.user.picture_url ?? null,
       },
     });
   } catch (error) {
