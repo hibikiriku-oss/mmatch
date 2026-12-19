@@ -22,7 +22,6 @@ const FIXED_RATE_FIELDS = [
 
 const PERCENT_RATE_FIELDS = [
   "completion_fee_percent",
-  "paid_lesson_fee_percent",
   "performance_reward_fee_percent",
   "lesson_match_fee_percent",
 ] as const;
@@ -92,8 +91,7 @@ export async function GET(request: NextRequest) {
           "match_fee_coins",
           "completion_fee_percent",
           "free_lesson_match_fee_coins",
-          "paid_lesson_fee_percent",
-          "performance_reward_fee_percent",
+                  "performance_reward_fee_percent",
           "lesson_match_fee_percent",
           "coin_purchase_yen_per_coin",
           "updated_at",
@@ -209,8 +207,7 @@ export async function PUT(request: NextRequest) {
           "match_fee_coins",
           "completion_fee_percent",
           "free_lesson_match_fee_coins",
-          "paid_lesson_fee_percent",
-          "performance_reward_fee_percent",
+                  "performance_reward_fee_percent",
           "lesson_match_fee_percent",
           "coin_purchase_yen_per_coin",
           "updated_at",
