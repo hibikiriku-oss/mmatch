@@ -79,10 +79,12 @@ export default function PerformerPage() {
 
   const [bio, setBio] = useState("");
   const [loading, setLoading] = useState(false);
+  const [isSimulatorPreview, setIsSimulatorPreview] = useState(false);
   const [checkingAccount, setCheckingAccount] = useState(true);
   const [accountCheckError, setAccountCheckError] = useState("");
 
   useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("simulatorPreview") === "1") { setIsSimulatorPreview(true); setCheckingAccount(false); return; }
     async function initLiff() {
       try {
         const liffId = process.env.NEXT_PUBLIC_LIFF_ID;
@@ -334,8 +336,8 @@ export default function PerformerPage() {
           </p>
         </div>
 
-        <form
-          onSubmit={handleSubmit}
+{isSimulatorPreview && <div className="mb-4 rounded-xl border border-blue-200 bg-blue-50 p-3 text-sm text-blue-900">管理者向け表示プレビューです。入力・登録・LINE認証は行われません。</div>}
+        <form inert={isSimulatorPreview} onSubmit={(event) => { if (isSimulatorPreview) { event.preventDefault(); return; } void handleSubmit(event); }}
           className="bg-white rounded-3xl border border-gray-100 shadow-sm overflow-hidden"
         >
           <div className="p-5 space-y-6">
@@ -647,13 +649,13 @@ export default function PerformerPage() {
                 活動エリア・楽器・音楽ジャンル・演奏レベルは、施設が演奏者を探す際の条件として利用できるようにします。
               </p>
             </div>
-            <button
+            {!isSimulatorPreview && <button
               type="submit"
               disabled={loading}
               className="w-full bg-black text-white rounded-2xl py-4 font-bold disabled:opacity-50 disabled:cursor-not-allowed"
             >
               {loading ? "登録中..." : "プロフィールを登録する"}
-            </button>
+            </button>}
           </div>
         </form>
       </div>

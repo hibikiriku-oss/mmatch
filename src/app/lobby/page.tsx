@@ -4,11 +4,18 @@ import { useCallback, useEffect, useState } from "react";
 import liff from "@line/liff";
 
 type LobbyUser = { user_type: "performer" | "facility"; account_status: "active" | "pending_approval" };
+type LobbyContent = { title: string; message: string; note: string };
+const defaultLobbyContent: LobbyContent = {
+  title: "登録申請を受け付けました",
+  message: "現在、管理者による確認待ちです。承認されると、演奏マッチングの各機能をご利用いただけます",
+  note: "承認されるまでは、募集・応募・メッセージなどの通常機能は利用できません。この画面を閉じても申請状態は保持されます",
+};
 
 export default function LobbyPage() {
   const [loading, setLoading] = useState(true);
   const [checking, setChecking] = useState(false);
   const [error, setError] = useState("");
+  const [content, setContent] = useState<LobbyContent>(defaultLobbyContent);
 
   const checkStatus = useCallback(async (idToken: string) => {
     setChecking(true); setError("");
@@ -31,6 +38,11 @@ export default function LobbyPage() {
     let active = true;
     async function initialize() {
       try {
+        const contentResponse = await fetch("/api/lobby-content", { cache: "no-store" });
+        if (contentResponse.ok) {
+          const contentData = await contentResponse.json().catch(() => ({}));
+          if (active && contentData.content) setContent({ ...defaultLobbyContent, ...contentData.content });
+        }
         const liffId = process.env.NEXT_PUBLIC_LIFF_ID;
         if (!liffId) throw new Error("LINEログインの設定がありません。");
         await liff.init({ liffId, withLoginOnExternalBrowser: true });
@@ -55,9 +67,9 @@ export default function LobbyPage() {
     <main className="flex min-h-screen items-center justify-center bg-gray-50 p-6">
       <section className="w-full max-w-md rounded-3xl border bg-white p-7 text-center shadow-sm">
         <div className="text-4xl">🎵</div>
-        <h1 className="mt-4 text-2xl font-bold">登録申請を受け付けました</h1>
-        <p className="mt-4 leading-relaxed text-gray-700">現在、管理者による確認待ちです。承認されると、演奏マッチングの各機能をご利用いただけます</p>
-        <p className="mt-3 text-sm text-gray-500">承認されるまでは、募集・応募・メッセージなどの通常機能は利用できません。この画面を閉じても申請状態は保持されます</p>
+        <h1 className="mt-4 text-2xl font-bold">{content.title}</h1>
+        <p className="mt-4 leading-relaxed text-gray-700 whitespace-pre-wrap">{content.message}</p>
+        <p className="mt-3 text-sm text-gray-500 whitespace-pre-wrap">{content.note}</p>
         {error && <p role="alert" className="mt-4 rounded-xl bg-red-50 p-3 text-sm text-red-700">{error}</p>}
         <button type="button" disabled={loading || checking} onClick={refresh} className="mt-6 w-full rounded-xl bg-black p-4 font-bold text-white disabled:opacity-50">
           {loading || checking ? "確認中…" : "承認状況を確認する"}

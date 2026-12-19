@@ -21,11 +21,13 @@ export default function FacilityPage() {
   const [avatarEmoji, setAvatarEmoji] = useState("🏢");
 
   const [loading, setLoading] = useState(false);
+  const [isSimulatorPreview, setIsSimulatorPreview] = useState(false);
 
   // =========================
   // LINE / LIFF 初期化
   // =========================
   useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("simulatorPreview") === "1") { setIsSimulatorPreview(true); return; }
     async function initLiff() {
       try {
         const liffId = process.env.NEXT_PUBLIC_LIFF_ID;
@@ -195,8 +197,8 @@ export default function FacilityPage() {
         </header>
 
         {/* 登録フォーム */}
-        <form
-          onSubmit={handleSubmit}
+{isSimulatorPreview && <div className="mb-4 rounded-xl border border-blue-200 bg-blue-50 p-3 text-sm text-blue-900">管理者向け表示プレビューです。入力・登録・LINE認証は行われません。</div>}
+        <form inert={isSimulatorPreview} onSubmit={(event) => { if (isSimulatorPreview) { event.preventDefault(); return; } void handleSubmit(event); }}
           className="bg-white rounded-3xl border border-gray-100 shadow-sm overflow-hidden"
         >
           <div className="p-5 space-y-6">
@@ -456,7 +458,7 @@ export default function FacilityPage() {
               </div>
             </div>
 
-            <button
+            {!isSimulatorPreview && <button
               type="submit"
               disabled={loading}
               className="w-full bg-black text-white rounded-2xl py-4 font-bold shadow-sm transition active:scale-[0.99] disabled:opacity-50 disabled:cursor-not-allowed"
@@ -469,7 +471,7 @@ export default function FacilityPage() {
               ) : (
                 "施設プロフィールを登録する"
               )}
-            </button>
+            </button>}
 
             <p className="text-center text-xs text-gray-400 mt-3">
               登録後、施設ホーム画面へ移動します。

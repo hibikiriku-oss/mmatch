@@ -48,6 +48,8 @@ export default function AdminSimulatorPage() {
   const [approvalTitle, setApprovalTitle] = useState("登録申請を受け付けました");
   const [approvalMessage, setApprovalMessage] = useState("現在、管理者による確認待ちです。承認されると、演奏マッチングの各機能をご利用いただけます");
   const [approvalNote, setApprovalNote] = useState("承認されるまでは、募集・応募・メッセージなどの通常機能は利用できません。この画面を閉じても申請状態は保持されます");
+  const [savingLobbyContent, setSavingLobbyContent] = useState(false);
+  const [lobbyContentLoaded, setLobbyContentLoaded] = useState(false);
 
 
   useEffect(() => {
@@ -92,6 +94,16 @@ export default function AdminSimulatorPage() {
 
         clearAdminLiffUnauthorizedRecovery();
         setAuthorized(true);
+        const contentResponse = await fetch("/api/lobby-content", { headers, cache: "no-store" });
+        const contentData = await contentResponse.json().catch(() => ({}));
+        if (contentResponse.ok && contentData.content) {
+          setApprovalTitle(contentData.content.title ?? "");
+          setApprovalMessage(contentData.content.message ?? "");
+          setApprovalNote(contentData.content.note ?? "");
+        } else {
+          setError(contentData.error || "承認画面の文言を取得できませんでした。");
+        }
+        setLobbyContentLoaded(true);
         setError("");
       } catch (err) {
         if (!cancelled) {
@@ -116,6 +128,26 @@ export default function AdminSimulatorPage() {
     };
   }, []);
 
+
+  const saveLobbyContent = async () => {
+    setSavingLobbyContent(true);
+    setError("");
+    try {
+      const headers = await getAdminAuthorizationHeaders();
+      const response = await fetch("/api/lobby-content", {
+        method: "PUT",
+        headers: { ...headers, "Content-Type": "application/json" },
+        body: JSON.stringify({ title: approvalTitle, message: approvalMessage, note: approvalNote }),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || "承認画面の文言を保存できませんでした。");
+      setMessage("承認画面の文言を保存しました。実際の /lobby に反映されています。");
+    } catch (err) {
+      setMessage(err instanceof Error ? err.message : "保存に失敗しました。");
+    } finally {
+      setSavingLobbyContent(false);
+    }
+  };
 
   const current = accounts[userType];
 
@@ -232,7 +264,7 @@ export default function AdminSimulatorPage() {
         {activeTab === "approval" && (
           <section className="mt-5 rounded-2xl border bg-white p-5">
             <h2 className="font-bold text-lg">承認待ち画面（/lobby）</h2>
-            <p className="mt-1 text-xs text-gray-500">表示文を編集すると、下の画面イメージに反映されます。編集内容はシミュレーター内のみです。</p>
+            <p className="mt-1 text-xs text-gray-500">編集した文言は保存すると実際の /lobby に反映されます。</p>
             <label className="mt-4 block text-sm font-bold">見出し
               <input value={approvalTitle} onChange={(event) => setApprovalTitle(event.target.value)} className="mt-1 w-full rounded-xl border p-3 font-normal" />
             </label>
@@ -242,12 +274,13 @@ export default function AdminSimulatorPage() {
             <label className="mt-3 block text-sm font-bold">補足
               <textarea value={approvalNote} onChange={(event) => setApprovalNote(event.target.value)} rows={3} className="mt-1 w-full rounded-xl border p-3 font-normal" />
             </label>
+            <button type="button" onClick={saveLobbyContent} disabled={!lobbyContentLoaded || savingLobbyContent} className="mt-4 w-full rounded-xl bg-black p-3 font-bold text-white disabled:opacity-50">{savingLobbyContent ? "保存中…" : "承認画面の文言を保存する"}</button>
             <div className="mt-5 rounded-3xl border bg-gray-50 p-6 text-center">
               <div className="text-4xl">🎵</div>
               <h3 className="mt-4 text-xl font-bold">{approvalTitle || " "}</h3>
               <p className="mt-4 leading-relaxed text-gray-700 whitespace-pre-wrap">{approvalMessage}</p>
               <p className="mt-3 text-sm text-gray-500 whitespace-pre-wrap">{approvalNote}</p>
-              <button type="button" disabled className="mt-6 w-full rounded-xl bg-black p-4 font-bold text-white opacity-60">承認状況を確認する</button>
+              <p className="mt-6 rounded-xl bg-gray-200 p-4 text-sm text-gray-600">承認状況を確認するボタン（実際の画面では操作できます）</p>
             </div>
           </section>
         )}
@@ -320,9 +353,9 @@ export default function AdminSimulatorPage() {
           <section className="mt-5 overflow-hidden rounded-2xl border bg-white">
             <div className="border-b p-4">
               <h2 className="font-bold">{userType === "performer" ? "演奏者の新規登録画面" : "施設の新規登録画面"}</h2>
-              <p className="mt-1 text-xs text-gray-500">実際の新規登録ページを表示します。登録済みの場合は、アカウント状態に応じてホーム画面へ移動することがあります。</p>
+              <p className="mt-1 text-xs text-gray-500">実際の登録フォームの表示確認用です。入力・送信・LINE認証・画面遷移は無効化しています。</p>
             </div>
-            <iframe title={userType === "performer" ? "演奏者の新規登録画面" : "施設の新規登録画面"} src={userType === "performer" ? "/performer" : "/facility"} className="h-[900px] w-full border-0" />
+            <iframe title={userType === "performer" ? "演奏者の新規登録画面" : "施設の新規登録画面"} src={userType === "performer" ? "/performer?simulatorPreview=1" : "/facility?simulatorPreview=1"} className="h-[900px] w-full border-0" />
           </section>
         )}
         {message && (
