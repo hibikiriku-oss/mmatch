@@ -70,6 +70,7 @@ const menuLinks: Record<AccountRole, MenuLink[]> = {
 export default function MyPageMenu({ role }: Props) {
   const router = useRouter();
   const [error, setError] = useState("");
+  const [memberId, setMemberId] = useState("");
 
   useEffect(() => {
     let cancelled = false;
@@ -110,6 +111,9 @@ export default function MyPageMenu({ role }: Props) {
         }
         if (!response.ok || !data.user) {
           throw new Error(data.error || "アカウント情報を確認できません");
+        }
+        if (typeof data.user.member_id === "string") {
+          setMemberId(data.user.member_id);
         }
         if (data.user.account_status === "pending_approval") {
           window.location.replace("/lobby");
@@ -187,6 +191,14 @@ export default function MyPageMenu({ role }: Props) {
             プロフィールやアカウントに関する情報を管理できます。
           </p>
         </header>
+
+        {memberId && (
+          <section className="mt-6 rounded-2xl border border-gray-200 bg-white p-4">
+            <p className="text-xs font-semibold text-gray-500">あなたのメンバーID</p>
+            <p className="mt-1 break-all text-xl font-bold tracking-wider text-gray-900">{memberId}</p>
+            <p className="mt-1 text-xs text-gray-500">お問い合わせや今後の招待・優待などで使用する識別番号です。</p>
+          </section>
+        )}
 
         <section className="mt-6 space-y-3">
           {menuLinks[role].map((item) => (
