@@ -902,6 +902,13 @@ export async function POST(request: NextRequest) {
       !attempt?.success ||
       typeof attempt.idempotencyKey !== "string"
     ) {
+      if (attemptError) {
+        console.error("Stripe checkout attempt reservation failed:", {
+          stage: processingStage,
+          orderRef: diagnosticFingerprint(order.id),
+          ...purchaseErrorMetadata(attemptError),
+        });
+      }
       const errorCode = attempt?.errorCode;
 
       const message =
