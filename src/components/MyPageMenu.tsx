@@ -192,14 +192,6 @@ export default function MyPageMenu({ role }: Props) {
           </p>
         </header>
 
-        {memberId && (
-          <section className="mt-6 rounded-2xl border border-gray-200 bg-white p-4">
-            <p className="text-xs font-semibold text-gray-500">あなたのメンバーID</p>
-            <p className="mt-1 break-all text-xl font-bold tracking-wider text-gray-900">{memberId}</p>
-            <p className="mt-1 text-xs text-gray-500">お問い合わせや今後の招待・優待などで使用する識別番号です。</p>
-          </section>
-        )}
-
         <section className="mt-6 space-y-3">
           {menuLinks[role].map((item) => (
             <button
@@ -237,6 +229,14 @@ export default function MyPageMenu({ role }: Props) {
             </button>
           ))}
         </section>
+
+        {memberId && (
+          <section className="mt-6 rounded-2xl border border-gray-200 bg-white p-4">
+            <p className="text-xs font-semibold text-gray-500">あなたのメンバーID</p>
+            <p className="mt-1 break-all text-xl font-bold tracking-wider text-gray-900">{memberId}</p>
+            <p className="mt-1 text-xs text-gray-500">お問い合わせや今後の招待・優待などで使用する識別番号です。</p>
+          </section>
+        )}
 
         <section className="mt-6 rounded-2xl border border-gray-200 bg-white p-4">
           <p className="font-bold text-gray-900">退会について</p>
