@@ -15,39 +15,8 @@ import {
 const supabase = createLazySupabaseClient(undefined);
 
 const USER_FIELDS =
-  "id, display_name, picture_url, line_picture_url, avatar_type, avatar_emoji, user_type, account_status";
+  "id, member_id, display_name, picture_url, line_picture_url, avatar_type, avatar_emoji, user_type, account_status";
 
-async function getMemberId(userId: string): Promise<string> {
-  const { data: users, error } = await supabase
-    .from("users")
-    .select("id")
-    .neq("id", userId);
-
-  if (error) {
-    logSafeServerError("メンバーID重複確認エラー:", error);
-    throw new Error("メンバーIDを確認できませんでした");
-  }
-
-  const normalizedId = userId.replace(/-/g, "").toUpperCase();
-  if (!/^[0-9A-F]{32}$/.test(normalizedId)) {
-    throw new Error("ユーザーIDの形式が不正です");
-  }
-
-  const otherIds = (users ?? [])
-    .map((user) => String(user.id).replace(/-/g, "").toUpperCase())
-    .filter((id) => /^[0-9A-F]{32}$/.test(id));
-
-  let length = 8;
-  while (length < normalizedId.length) {
-    const candidate = normalizedId.slice(0, length);
-    if (!otherIds.some((otherId) => otherId.startsWith(candidate))) {
-      return candidate;
-    }
-    length += 1;
-  }
-
-  return normalizedId;
-}
 
 const noStoreHeaders = {
   "Cache-Control": "no-store, no-cache, must-revalidate",
@@ -176,10 +145,9 @@ export async function GET(request: NextRequest) {
       );
     }
 
-    const memberId = await getMemberId(user.id);
     const publicUser = {
       id: user.id,
-      member_id: memberId,
+      member_id: user.member_id,
       display_name: user.display_name,
       picture_url: (user.avatar_type ?? "line") === "line"
         ? user.line_picture_url
@@ -272,9 +240,8 @@ export async function POST(request: NextRequest) {
       existingUser &&
       ["active", "pending_approval"].includes(existingUser.account_status)
     ) {
-      const memberId = await getMemberId(existingUser.id);
       return NextResponse.json(
-        { user: { ...existingUser, member_id: memberId } },
+        { user: existingUser },
         { headers: noStoreHeaders }
       );
     }
@@ -332,9 +299,8 @@ export async function POST(request: NextRequest) {
           racedUser &&
           ["active", "pending_approval"].includes(racedUser.account_status)
         ) {
-          const memberId = await getMemberId(racedUser.id);
           return NextResponse.json(
-            { user: { ...racedUser, member_id: memberId } },
+            { user: racedUser },
             { headers: noStoreHeaders }
           );
         }
@@ -348,9 +314,8 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const memberId = await getMemberId(insertedUser.id);
     return NextResponse.json(
-      { user: { ...insertedUser, member_id: memberId } },
+      { user: insertedUser },
       { headers: noStoreHeaders }
     );
   } catch (error) {

@@ -50,7 +50,7 @@ export async function GET(request: NextRequest) {
 
     let query = supabase
       .from("users")
-      .select("id, display_name, user_type, coin_balance, created_at")
+      .select("id, member_id, display_name, user_type, coin_balance, created_at")
       .order("created_at", { ascending: false })
       .limit(50);
 
@@ -58,7 +58,7 @@ export async function GET(request: NextRequest) {
       // LIKE検索用の特殊文字をエスケープ
       const escapedKeyword = keyword.replace(/[\\%_(),]/g, "\\$&");
 
-      query = query.ilike("display_name", `%${escapedKeyword}%`);
+      query = query.or(`display_name.ilike.%${escapedKeyword}%,member_id.ilike.%${escapedKeyword}%`);
     }
 
     const { data, error } = await query;
@@ -77,6 +77,7 @@ export async function GET(request: NextRequest) {
     return jsonResponse({
       users: (data ?? []).map((user) => ({
         id: user.id,
+        memberId: user.member_id,
         displayName: user.display_name ?? "",
         userType: user.user_type ?? "",
         coinBalance: user.coin_balance ?? 0,

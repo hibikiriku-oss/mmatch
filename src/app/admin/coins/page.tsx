@@ -13,6 +13,7 @@ import AdminPaymentSettingsPanel from "@/components/AdminPaymentSettingsPanel";
 type AdminUser = {
   id: string;
   displayName: string;
+  memberId: string;
   userType: string;
   coinBalance: number;
   createdAt: string;
@@ -815,7 +816,7 @@ export default function AdminCoinsPage() {
                     setKeyword(event.target.value)
                   }
                   maxLength={100}
-                  placeholder="LINEの表示名で検索（空欄で全件）"
+                  placeholder="LINE表示名またはメンバーIDで検索（空欄で全件）"
                   className="min-w-0 flex-1 rounded-xl border p-3"
                 />
 
@@ -856,6 +857,9 @@ export default function AdminCoinsPage() {
 
                         <p className="mt-1 text-sm text-gray-500">
                           {getUserTypeLabel(user.userType)}
+                        </p>
+                        <p className="mt-1 text-xs text-gray-600">
+                          メンバーID：{user.memberId}
                         </p>
                       </div>
 
@@ -898,6 +902,9 @@ export default function AdminCoinsPage() {
 
                     <p className="mt-1 text-sm text-gray-600">
                       {getUserTypeLabel(selectedUser.userType)}
+                    </p>
+                    <p className="mt-1 text-sm text-gray-600">
+                      メンバーID：{selectedUser.memberId}
                     </p>
 
                     <p className="mt-2 text-sm">
