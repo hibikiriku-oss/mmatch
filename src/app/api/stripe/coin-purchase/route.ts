@@ -4,6 +4,7 @@ import { createHash } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
 import { verifyLineBearerToken } from "@/lib/line-auth";
 import {
+  StripeRequestError,
   assertStripeEventMode,
   getAppBaseUrl,
   isStripeConfigurationReady,
