@@ -30,9 +30,9 @@ function safeStripeErrorMetadata(error: unknown): Record<string, string | number
   const safeDiagnostic = (value: unknown): string | undefined =>
     typeof value === "string"
       ? value
-          .replace(/[\\r\\n\\t]+/g, " ")
-          .replace(/\\b(?:pi|ch|evt|re|cs|cus|acct)_[A-Za-z0-9]+\\b/g, "[redacted]")
-          .replace(/\\b[0-9a-f]{8}-[0-9a-f-]{27,}\\b/gi, "[redacted]")
+          .replace(/[\r\n\t]+/g, " ")
+          .replace(/\b(?:pi|ch|evt|re|cs|cus|acct)_[A-Za-z0-9]+\b/g, "[redacted]")
+          .replace(/\b[0-9a-f]{8}-[0-9a-f-]{27,}\b/gi, "[redacted]")
           .slice(0, 240) || undefined
       : undefined;
   return {
