@@ -33,6 +33,8 @@ function safeStripeErrorMetadata(error: unknown): Record<string, string | number
           .replace(/[\r\n\t]+/g, " ")
           .replace(/\b(?:pi|ch|evt|re|cs|cus|acct)_[A-Za-z0-9]+\b/g, "[redacted]")
           .replace(/\b[0-9a-f]{8}-[0-9a-f-]{27,}\b/gi, "[redacted]")
+          .replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, "[redacted-email]")
+          .replace(/\+?\d[\d\s().-]{7,}\d/g, "[redacted-phone]")
           .slice(0, 240) || undefined
       : undefined;
   return {
@@ -360,6 +362,7 @@ async function processRefundOrDispute(db: SupabaseClient, event: StripeEvent, pr
 }
 
 export async function POST(request: NextRequest) {
+  let infrastructureStage = "verify_request";
   try {
     const secret = process.env.STRIPE_WEBHOOK_SECRET;
     const signature = request.headers.get("stripe-signature");
@@ -375,7 +378,9 @@ export async function POST(request: NextRequest) {
 
     assertStripeEventMode(event.livemode);
 
+    infrastructureStage = "initialize_database";
     const db = dbAdmin();
+    infrastructureStage = "claim_event";
     const { data: claim, error: claimError } = await db.rpc("claim_stripe_webhook_event", {
       p_stripe_event_id: event.id,
       p_event_type: event.type,
@@ -398,6 +403,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Webhook processing token is missing" }, { status: 500, headers: noStore });
     }
     const eventObject = event.data?.object ?? {};
+    infrastructureStage = "save_initial_event_state";
     await saveWebhookState(db, event.id, processingToken, {
       livemode: event.livemode,
       api_version: event.api_version ?? null,
@@ -405,6 +411,7 @@ export async function POST(request: NextRequest) {
       payment_order_id: metadataString(eventObject, "payment_order_id"),
     });
 
+    infrastructureStage = "dispatch_event";
     let processingStage = "dispatch";
     try {
       const object = event.data?.object ?? {};
@@ -545,7 +552,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Webhook processing failed" }, { status: 500, headers: noStore });
     }
   } catch (error) {
-    console.error("Stripe webhook infrastructure error:", safeStripeErrorMetadata(error));
+    console.error("Stripe webhook infrastructure error:", { stage: infrastructureStage, ...safeStripeErrorMetadata(error) });
     return NextResponse.json({ error: "Webhook infrastructure failure" }, { status: 500, headers: noStore });
   }
 }
