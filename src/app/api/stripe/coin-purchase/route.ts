@@ -138,7 +138,7 @@ async function isPurchaseGenerationActive(
   );
 
   if (error) {
-    throw new Error("購入機能の有効状態を再確認できませんでした。");
+    throw new Error("購入機能の有効状態を再確認できませんでした。", { cause: error });
   }
 
   return data === true;
@@ -165,7 +165,7 @@ async function getPurchaseSettings() {
   ]);
 
   if (flagsError || rateError || !flags || !rate) {
-    throw new Error("購入設定を取得できません。");
+    throw new Error("購入設定を取得できません。", { cause: flagsError ?? rateError });
   }
 
   const yenPerCoin = Number(rate.coin_purchase_yen_per_coin);
