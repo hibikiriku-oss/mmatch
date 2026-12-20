@@ -9,7 +9,6 @@ import {
   isStripeConfigurationReady,
   stripeGet,
   stripeRequest,
-  StripeRequestError,
 } from "@/lib/stripe";
 
 export const runtime = "nodejs";
@@ -19,6 +18,20 @@ const MAX_SESSION_RECOVERY_AGE_MS = 20 * 60 * 60 * 1000;
 const TERMS_VERSION = "coin-purchase-2026-11-23-v1";
 const noStore = { "Cache-Control": "no-store, no-cache, must-revalidate" };
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function safeDiagnostic(value: unknown): string | undefined {
+  if (typeof value !== "string") return undefined;
+  return value.replace(/[\r\n\t]+/g, " ").replace(/\b(?:pi|ch|evt|re|cs|cus|acct)_[A-Za-z0-9]+\b/g, "[redacted]").replace(/\b[0-9a-f]{8}-[0-9a-f-]{27,}\b/gi, "[redacted]").replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, "[redacted-email]").replace(/\+?\d[\d\s().-]{7,}\d/g, "[redacted-phone]").slice(0,240) || undefined;
+}
+function purchaseErrorMetadata(error: unknown): Record<string, string | number> {
+  const current = typeof error === "object" && error !== null ? error as Record<string, unknown> : {};
+  const cause = typeof current.cause === "object" && current.cause !== null ? current.cause as Record<string, unknown> : {};
+  const result: Record<string, string | number> = { name: error instanceof Error ? error.name.replace(/[^A-Za-z0-9_.-]/g, "").slice(0,80) || "Error" : "UnknownError" };
+  for (const key of ["status","type","code","param","requestId"] as const) { const value=current[key]??cause[key]; if(typeof value==="number"&&key==="status") result[key]=value; else if(typeof value==="string"){const safe=safeDiagnostic(value);if(safe)result[key]=safe;} }
+  const message=safeDiagnostic(current.message)??safeDiagnostic(cause.message), details=safeDiagnostic(current.details)??safeDiagnostic(cause.details), hint=safeDiagnostic(current.hint)??safeDiagnostic(cause.hint);
+  if(message)result.message=message;if(details)result.details=details;if(hint)result.hint=hint;return result;
+}
+function diagnosticFingerprint(value: string | null): string | null { return value ? createHash("sha256").update(value,"utf8").digest("hex").slice(0,16) : null; }
 
 type CheckoutSession = Record<string, unknown> & {
   id?: string;
@@ -314,6 +327,8 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
+  let processingStage = "authenticate";
+  let diagnosticOrderRef: string | null = null;
   try {
     const user = await getUser(request);
 
@@ -324,6 +339,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    processingStage = "load_purchase_settings";
     const settings = await getPurchaseSettings();
 
     if (!settings.enabled || !stripeReady()) {
@@ -333,6 +349,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    processingStage = "check_financial_hold";
     const db = supabaseAdmin();
 
     const {
@@ -345,7 +362,7 @@ export async function POST(request: NextRequest) {
       .maybeSingle();
 
     if (financialHoldError) {
-      throw new Error("アカウントの決済確認状態を取得できません。");
+      throw new Error("アカウントの決済確認状態を取得できません。", { cause: financialHoldError });
     }
 
     if (financialHold) {
@@ -357,6 +374,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    processingStage = "validate_purchase_request";
     const body = await request.json().catch(() => null) as
       | Record<string, unknown>
       | null;
@@ -433,6 +451,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    processingStage = "load_or_create_order";
     const orderColumns =
       "id,status,coin_amount,coin_rate_yen,amount_jpy,coin_purchase_generation,stripe_checkout_session_id,stripe_checkout_url,stripe_checkout_attempt_state,created_at";
 
@@ -453,11 +472,12 @@ export async function POST(request: NextRequest) {
       .maybeSingle();
 
     if (pendingError) {
-      throw new Error("未完了の購入注文を確認できませんでした。");
+      throw new Error("未完了の購入注文を確認できませんでした。", { cause: pendingError });
     }
 
     if (pending) {
       order = pending as PurchaseOrder;
+      diagnosticOrderRef = order.id;
       reusedPendingOrder = true;
 
       if (order.coin_purchase_generation !== settings.generation) {
@@ -711,6 +731,7 @@ export async function POST(request: NextRequest) {
         if (createError || !createdResult) {
           throw new Error(
             "月間購入上限を含む注文作成に失敗しました。",
+            { cause: createError },
           );
         }
 
@@ -753,6 +774,7 @@ export async function POST(request: NextRequest) {
         }
 
         order = result.order;
+        diagnosticOrderRef = order.id;
         reusedPendingOrder = result.reused === true;
       }
     }
@@ -779,6 +801,8 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    processingStage = "reserve_checkout_attempt";
+    diagnosticOrderRef = order.id;
     const baseUrl = getAppBaseUrl();
     const params = new URLSearchParams();
 
@@ -920,6 +944,7 @@ export async function POST(request: NextRequest) {
     }
 
     // 同じ注文・同じ内容の再試行は、DBに保存した同じキーを使用する。
+    processingStage = "create_stripe_checkout_session";
     const session = await stripeRequest<CheckoutSession>(
       "checkout/sessions",
       params,
@@ -938,6 +963,7 @@ export async function POST(request: NextRequest) {
 
     assertStripeEventMode(session.livemode);
 
+    processingStage = "attach_checkout_session";
     const {
       data: attached,
       error: attachError,
@@ -955,8 +981,8 @@ export async function POST(request: NextRequest) {
       // Sessionの保存に失敗しても、注文を安易にキャンセルしない。
       // Stripe側のSessionを照合できるまで注文を保護する。
       console.error("Checkout Session attachment failed:", {
-        errorCode: attachError?.code ?? null,
-        errorName: attachError ? "SupabaseError" : "RPCError",
+        stage: processingStage, orderRef: diagnosticFingerprint(order.id),
+        ...purchaseErrorMetadata(attachError ?? new Error("Session attachment RPC returned unsuccessful result")),
       });
 
       return NextResponse.json(
@@ -1003,19 +1029,7 @@ export async function POST(request: NextRequest) {
       { headers: noStore },
     );
   } catch (error) {
-    if (error instanceof StripeRequestError) {
-      console.error("Stripe coin purchase error:", {
-        status: error.status,
-        type: error.type ?? null,
-        code: error.code ?? null,
-        param: error.param ?? null,
-        requestId: error.requestId ?? null,
-      });
-    } else {
-      console.error("Stripe coin purchase error:", {
-        errorName: error instanceof Error ? error.name : "UnknownError",
-      });
-    }
+    console.error("Stripe coin purchase error:", { stage: processingStage, orderRef: diagnosticFingerprint(diagnosticOrderRef), ...purchaseErrorMetadata(error) });
 
     return NextResponse.json(
       {
