@@ -1241,7 +1241,7 @@ const COIN_RATE_FIELDS: CoinRateField[] = [
   {
     key: "completion_fee_percent",
     label: "演奏完了時の手数料",
-    description: "報酬・イベント参加費・レンタル料に対する割合",
+    description: "旧方式の案件で成立時手数料の記録がない場合に適用。現行の演奏案件で成立時報酬手数料を徴収済みの場合、完了時には重ねて徴収しません。",
     unit: "%",
     min: 0,
     max: 100,
@@ -1261,7 +1261,7 @@ const COIN_RATE_FIELDS: CoinRateField[] = [
   {
     key: "performance_reward_fee_percent",
     label: "演奏案件の成立時報酬手数料",
-    description: "案件全体の謝礼総額に対する割合。マッチング成立時に施設から徴収し、成立時点の料率を保存",
+    description: "報酬が設定された演奏案件の謝礼総額に対する割合。マッチング成立時に施設から一度だけ徴収し、完了時の手数料とは重複しません。",
     unit: "%",
     min: 0,
     max: 100,
@@ -1439,7 +1439,8 @@ function CoinRateSettingsPanel({ token: _token }: { token: string }) {
         `応募料：${numericRates.application_fee_coins} コイン\n` +
         `直接依頼料：${numericRates.direct_invitation_fee_coins} コイン\n` +
         `施設側成立手数料：${numericRates.match_fee_coins} コイン\n` +
-        `完了手数料率：${numericRates.completion_fee_percent}%\n` +
+        `演奏案件の成立時報酬手数料：${numericRates.performance_reward_fee_percent}%\n` +
+        `演奏完了時の手数料率（成立時徴収済みは対象外）：${numericRates.completion_fee_percent}%\n` +
         `無料レッスン：${numericRates.free_lesson_match_fee_coins} コイン / 人\n` +
         `レッスン講師手数料：${numericRates.lesson_match_fee_percent}%\n` +
         `コイン購入レート：1コイン ${numericRates.coin_purchase_yen_per_coin}円\n\n` +
