@@ -9,7 +9,7 @@ const noStore = { "Cache-Control": "no-store, no-cache, must-revalidate" };
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 type StripePage<T> = { data?: T[]; has_more?: boolean };
-type StripeRefund = { id?: string; amount?: number; status?: string; currency?: string; livemode?: boolean; payment_intent?: string | { id?: string } | null; charge?: string | { id?: string } | null };
+type StripeRefund = { id?: string; amount?: number; status?: string; currency?: string; payment_intent?: string | { id?: string } | null; charge?: string | { id?: string } | null };
 type StripeBalanceTransaction = {
   id?: string;
   amount?: number;
@@ -201,12 +201,12 @@ export async function POST(request: NextRequest, context: RouteContext) {
     const refunds = await listAll<StripeRefund>(`refunds?payment_intent=${encodeURIComponent(order.stripe_payment_intent_id)}`);
     if (refunds.some((refund) => {
       const refundPaymentIntent = typeof refund.payment_intent === "string" ? refund.payment_intent : refund.payment_intent?.id;
-      // Verify each returned object, not merely the list filter. Malformed,
-      // cross-mode, or unlinked Refunds must never be silently skipped.
+      // Refund objects do not expose livemode. The associated Charge has
+      // already been validated for livemode, PaymentIntent, amount, and currency.
+      // Verify each Refund's own linkage and financial fields instead.
       const refundChargeId = stripeObjectId(refund.charge);
       return refundPaymentIntent !== order.stripe_payment_intent_id
         || !refundChargeId || !chargeIds.includes(refundChargeId)
-        || refund.livemode !== expectedLiveMode
         || !Number.isSafeInteger(refund.amount) || Number(refund.amount) <= 0
         || refund.currency?.toLowerCase() !== "jpy";
     })) {
