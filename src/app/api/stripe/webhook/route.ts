@@ -18,11 +18,22 @@ function safeStripeErrorMetadata(error: unknown): Record<string, string | number
           code?: unknown;
           param?: unknown;
           requestId?: unknown;
+          message?: unknown;
+          details?: unknown;
+          hint?: unknown;
         })
       : null;
   const safeText = (value: unknown): string | undefined =>
     typeof value === "string"
       ? value.replace(/[^A-Za-z0-9_.-]/g, "").slice(0, 100) || undefined
+      : undefined;
+  const safeDiagnostic = (value: unknown): string | undefined =>
+    typeof value === "string"
+      ? value
+          .replace(/[\\r\\n\\t]+/g, " ")
+          .replace(/\\b(?:pi|ch|evt|re|cs|cus|acct)_[A-Za-z0-9]+\\b/g, "[redacted]")
+          .replace(/\\b[0-9a-f]{8}-[0-9a-f-]{27,}\\b/gi, "[redacted]")
+          .slice(0, 240) || undefined
       : undefined;
   return {
     name:
@@ -34,6 +45,11 @@ function safeStripeErrorMetadata(error: unknown): Record<string, string | number
     ...(safeText(metadata?.code) ? { code: safeText(metadata?.code)! } : {}),
     ...(safeText(metadata?.param) ? { param: safeText(metadata?.param)! } : {}),
     ...(safeText(metadata?.requestId) ? { requestId: safeText(metadata?.requestId)! } : {}),
+    ...(safeDiagnostic(metadata?.message ?? (error instanceof Error ? error.message : undefined))
+      ? { message: safeDiagnostic(metadata?.message ?? (error instanceof Error ? error.message : undefined))! }
+      : {}),
+    ...(safeDiagnostic(metadata?.details) ? { details: safeDiagnostic(metadata?.details)! } : {}),
+    ...(safeDiagnostic(metadata?.hint) ? { hint: safeDiagnostic(metadata?.hint)! } : {}),
   };
 }
 
@@ -80,8 +96,11 @@ async function saveWebhookState(
     .eq("processing_token", processingToken)
     .select("id")
     .maybeSingle();
-  if (error || !data?.id) {
-    throw new Error("Webhook event state update failed or processing lease was lost");
+  if (error) {
+    throw new Error(`Webhook event state update failed (code=${error.code ?? "unknown"}): ${error.message}`);
+  }
+  if (!data?.id) {
+    throw new Error("Webhook event state update returned no row; processing lease may have been lost");
   }
 }
 
@@ -177,7 +196,9 @@ async function recordPaymentIncident(
     p_object_status: typeof incidentObject.status === "string" ? incidentObject.status : null,
     p_reason: typeof incidentObject.reason === "string" ? incidentObject.reason : null,
   });
-  if (error) throw new Error("決済事故の原子的な記録に失敗しました。");
+  if (error) {
+    throw new Error(`決済事故の原子的な記録に失敗しました (code=${error.code ?? "unknown"}): ${error.message}`);
+  }
   if (data?.legacyOrderingUnknown) {
     throw new Error("既存の決済事故にStripeイベント順序情報がありません。管理者による照合が必要です。");
   }
@@ -235,7 +256,10 @@ async function updateRefundedCoinOrderStatus(
     p_event_created: event.created,
     p_event_id: event.id,
   });
-  if (error || !data?.success) {
+  if (error) {
+    throw new Error(`Could not reconcile coin order refund status (code=${error.code ?? "unknown"}): ${error.message}`);
+  }
+  if (!data?.success) {
     throw new Error(data?.errorMessage || "Could not reconcile coin order refund status");
   }
   if (data.ambiguousOrdering) {
@@ -381,6 +405,7 @@ export async function POST(request: NextRequest) {
       payment_order_id: metadataString(eventObject, "payment_order_id"),
     });
 
+    let processingStage = "dispatch";
     try {
       const object = event.data?.object ?? {};
       const checkoutTypes = [
@@ -469,6 +494,7 @@ export async function POST(request: NextRequest) {
           if (!updated) throw new Error("Unpaid Checkout Session order state changed concurrently");
         }
       } else if (incidentTypes.includes(event.type)) {
+        processingStage = "process_refund_or_dispute";
         const recorded = await processRefundOrDispute(db, event, processingToken, object);
         if (!recorded) {
           await saveWebhookState(db, event.id, processingToken, {
@@ -478,6 +504,7 @@ export async function POST(request: NextRequest) {
           });
           return NextResponse.json({ error: "Refund/dispute event requires manual reconciliation" }, { status: 500, headers: noStore });
         }
+        processingStage = "save_processed_state";
         await saveWebhookState(db, event.id, processingToken, {
           processing_status: "processed",
           processed_at: new Date().toISOString(), error_message: null,
@@ -496,7 +523,7 @@ export async function POST(request: NextRequest) {
       });
       return NextResponse.json({ received: true }, { headers: noStore });
     } catch (error) {
-      const message = safeStripeErrorSummary(error);
+      const message = `stage=${processingStage} ${safeStripeErrorSummary(error)}`;
       let fallbackOrderId: string | null = null;
       if (event.type === "charge.refunded" || event.type.startsWith("refund.") || event.type.startsWith("charge.dispute.")
         || ((event.type === "checkout.session.completed" || event.type === "checkout.session.async_payment_succeeded")
