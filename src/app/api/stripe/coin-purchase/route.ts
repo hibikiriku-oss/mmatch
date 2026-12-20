@@ -405,11 +405,11 @@ export async function POST(request: NextRequest) {
 
     if (
       !Number.isSafeInteger(coins) ||
-      (coins as number) < 1 ||
+      (coins as number) < 5 ||
       !Number.isSafeInteger((coins as number) * settings.yenPerCoin)
     ) {
       return NextResponse.json(
-        { error: "購入コイン数を正しく入力してください。" },
+        { error: "最低購入数は5コインです。購入コイン数を正しく入力してください。" },
         { status: 400, headers: noStore },
       );
     }
