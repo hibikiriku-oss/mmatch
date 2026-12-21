@@ -90,9 +90,12 @@ export async function POST(request: NextRequest) {
         return NextResponse.json({ success: false, error: "住所の指定件数が正しくありません。" }, { status: 400 });
       }
 
-      const addresses = [...new Set(body.addresses.filter(
-        (value: unknown): value is string => typeof value === "string" && value.trim().length > 0 && value.length <= 300
-      ))];
+      const rawAddresses: unknown[] = body.addresses;
+      const validAddresses = rawAddresses.filter(
+        (value): value is string =>
+          typeof value === "string" && value.trim().length > 0 && value.length <= 300
+      );
+      const addresses: string[] = [...new Set<string>(validAddresses)];
       if (addresses.length === 0) {
         return NextResponse.json({ success: true, results: [] });
       }
