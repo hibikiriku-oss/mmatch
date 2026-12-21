@@ -99,9 +99,9 @@ export default function AdminMapUsagePage() {
               </label>
               <label className="flex items-center gap-3 text-sm font-bold">
                 <input type="checkbox" checked={enabled} onChange={(event) => setEnabled(event.target.checked)} />
-                週次上限による自動制限を有効にする
+                地図表示を有効にする
               </label>
-              <p className="text-xs text-gray-500">無効にすると、週次上限に関係なく地図を利用できます。手動停止したい場合は有効のまま上限を1回に設定してください。</p>
+              <p className="text-xs text-gray-500">チェックを外すと地図表示を直ちに停止します。チェックを入れると週次上限の範囲内で利用できます。</p>
               <button type="button" onClick={() => void save()} disabled={saving}
                 className="w-full rounded-xl bg-black px-4 py-3 font-bold text-white disabled:opacity-50">
                 {saving ? "保存中…" : "設定を保存"}
