@@ -104,12 +104,13 @@ export async function POST(request: NextRequest) {
         .in("address_hash", hashes);
       if (error) throw error;
 
-      const coordinatesByHash = new Map(
-        (data || []).map((entry) => [entry.address_hash, {
+      const coordinatesByHash = new Map<string, { latitude: number; longitude: number }>();
+      for (const entry of data || []) {
+        coordinatesByHash.set(entry.address_hash, {
           latitude: Number(entry.latitude),
           longitude: Number(entry.longitude),
-        }])
-      );
+        });
+      }
 
       return NextResponse.json({
         success: true,
