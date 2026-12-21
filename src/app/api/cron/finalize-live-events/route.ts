@@ -102,13 +102,26 @@ export async function GET(request: NextRequest) {
       cancelledCount++;
     }
 
+    const { data: settlementData, error: settlementError } = await supabase.rpc("finalize_due_live_events", { p_limit: 100 });
+    if (settlementError) throw settlementError;
+    const settlement = (settlementData || {}) as {
+      processed_count?: number;
+      settled_count?: number;
+      cancelled_count?: number;
+      error_count?: number;
+    };
+
     return NextResponse.json({
-      success: errorCount === 0,
+      success: errorCount === 0 && Number(settlement.error_count ?? 0) === 0,
       checkedCount,
       cancelledCount,
       closedCount,
       skippedCount,
       errorCount,
+      settlementProcessedCount: Number(settlement.processed_count ?? 0),
+      settlementCount: Number(settlement.settled_count ?? 0),
+      settlementCancelledCount: Number(settlement.cancelled_count ?? 0),
+      settlementErrorCount: Number(settlement.error_count ?? 0),
       checkedAt: now,
     }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
