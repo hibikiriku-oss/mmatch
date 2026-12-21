@@ -67,6 +67,23 @@ function formatTime(value?: string | null): string {
   return value ? value.slice(0, 5) : "";
 }
 
+function normalizeMapAddress(value: string): string {
+  return value.normalize("NFKC").toLocaleLowerCase("ja-JP").replace(/\s+/g, "").trim();
+}
+
+function getMapItemAddress(item: MapItem): string | null {
+  const address =
+    item.map_type === "performance"
+      ? item.map_address || item.area?.trim()
+      : item.map_type === "live_event"
+        ? item.area?.trim()
+        : item.area?.trim() ||
+          item.performers?.areas?.find((area) => area?.trim())?.trim() ||
+          item.performers?.area?.trim();
+
+  return address?.trim() || null;
+}
+
 function getInitialSearchValues() {
   if (typeof window === "undefined") {
     return {
@@ -344,6 +361,36 @@ export default function PerformerMapPage() {
 
         const geocoder = new geocodingLibrary.Geocoder();
         const infoWindow = new mapsLibrary.InfoWindow();
+        const cachedCoordinates = new Map<string, { lat: number; lng: number }>();
+        const newlyGeocoded: Array<{ address: string; latitude: number; longitude: number }> = [];
+        const uniqueAddresses = [...new Set(items.map(getMapItemAddress).filter((value): value is string => Boolean(value)))];
+
+        // 共有キャッシュを先に取得し、未登録の住所だけGoogle Geocodingへ問い合わせます。
+        for (let index = 0; index < uniqueAddresses.length; index += 100) {
+          const addresses = uniqueAddresses.slice(index, index + 100);
+          try {
+            const cacheResponse = await fetch("/api/map-geocode-cache", {
+              method: "POST",
+              headers: { ...authorizationHeaders, "Content-Type": "application/json" },
+              credentials: "same-origin",
+              cache: "no-store",
+              body: JSON.stringify({ action: "lookup", addresses }),
+            });
+            const cacheData = await cacheResponse.json().catch(() => ({}));
+            if (cacheResponse.ok && cacheData.success && Array.isArray(cacheData.results)) {
+              for (const entry of cacheData.results) {
+                if (typeof entry.address === "string" && Number.isFinite(entry.latitude) && Number.isFinite(entry.longitude)) {
+                  cachedCoordinates.set(normalizeMapAddress(entry.address), {
+                    lat: entry.latitude,
+                    lng: entry.longitude,
+                  });
+                }
+              }
+            }
+          } catch (cacheError) {
+            console.warn("[地図キャッシュ] 共有キャッシュを取得できませんでした。通常の住所検索を続行します。");
+          }
+        }
 
         let displayedCount = 0;
         let missingAddressCount = 0;
@@ -353,37 +400,42 @@ export default function PerformerMapPage() {
         for (const item of items) {
           if (cancelled) return;
 
-          const address =
-            item.map_type === "performance"
-              ? item.map_address || item.area?.trim()
-              : item.map_type === "live_event"
-                ? item.area?.trim()
-                : item.area?.trim() ||
-                item.performers?.areas?.find((area) => area?.trim())?.trim() ||
-                item.performers?.area?.trim();
+          const address = getMapItemAddress(item);
 
-          if (!address?.trim()) {
+          if (!address) {
             missingAddressCount++;
             console.warn("[地図診断] 住所・エリア未設定の募集をスキップしました");
             continue;
           }
 
           try {
-            const result = await geocoder.geocode({
-              address: address.trim(),
-              region: "JP",
-            });
+            const addressKey = normalizeMapAddress(address);
+            let position = cachedCoordinates.get(addressKey);
 
-            if (cancelled) return;
-
-            const location = result.results?.[0]?.geometry?.location;
-
-            if (!location) {
-              geocodeFailedCount++;
-              console.warn("[地図診断] 座標を取得できません:", {
-                geocodeStatus: result.status,
+            if (!position) {
+              const result = await geocoder.geocode({
+                address: address.trim(),
+                region: "JP",
               });
-              continue;
+
+              if (cancelled) return;
+
+              const location = result.results?.[0]?.geometry?.location;
+              if (!location) {
+                geocodeFailedCount++;
+                console.warn("[地図診断] 座標を取得できません:", {
+                  geocodeStatus: result.status,
+                });
+                continue;
+              }
+
+              position = { lat: location.lat(), lng: location.lng() };
+              cachedCoordinates.set(addressKey, position);
+              newlyGeocoded.push({
+                address: address.trim(),
+                latitude: position.lat,
+                longitude: position.lng,
+              });
             }
 
             geocodeSuccessCount++;
@@ -401,7 +453,7 @@ export default function PerformerMapPage() {
 
             const marker = new (window as any).google.maps.Marker({
               map,
-              position: location,
+              position,
               title: item.title,
               label: {
                 text: markerLabel,
@@ -490,6 +542,27 @@ export default function PerformerMapPage() {
         }
 
         if (cancelled) return;
+
+        // Googleで新規取得した座標を共有キャッシュへ保存します。保存失敗でも地図表示は継続します。
+        for (let index = 0; index < newlyGeocoded.length; index += 100) {
+          try {
+            const cacheResponse = await fetch("/api/map-geocode-cache", {
+              method: "POST",
+              headers: { ...authorizationHeaders, "Content-Type": "application/json" },
+              credentials: "same-origin",
+              cache: "no-store",
+              body: JSON.stringify({
+                action: "save",
+                entries: newlyGeocoded.slice(index, index + 100),
+              }),
+            });
+            if (!cacheResponse.ok) {
+              console.warn("[地図キャッシュ] 座標の保存に失敗しました。");
+            }
+          } catch {
+            console.warn("[地図キャッシュ] 座標の保存に失敗しました。");
+          }
+        }
 
         setShown(displayedCount);
 
