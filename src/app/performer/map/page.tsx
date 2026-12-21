@@ -126,6 +126,7 @@ export default function PerformerMapPage() {
   const [error, setError] = useState("");
   const [total, setTotal] = useState(0);
   const [shown, setShown] = useState(0);
+  const [mapMaintenance, setMapMaintenance] = useState<{ message: string; weekStart?: string; viewCount?: number; weeklyLimit?: number } | null>(null);
 
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
@@ -262,6 +263,29 @@ export default function PerformerMapPage() {
         }
 
         if (cancelled || !mapRef.current) return;
+
+        // 地図APIを読み込む前にサーバー側で週次利用上限を確認・計上します。
+        const usageResponse = await fetch("/api/map-usage", {
+          method: "POST",
+          headers: { ...authorizationHeaders, "Content-Type": "application/json" },
+          credentials: "same-origin",
+          cache: "no-store",
+          body: JSON.stringify({}),
+        });
+        const usageData = await usageResponse.json().catch(() => ({}));
+        if (usageResponse.status === 503 || usageData.maintenance) {
+          setMapMaintenance({
+            message: usageData.error || "今週の地図利用上限に達したため、地図はメンテナンス中です。",
+            weekStart: usageData.weekStart,
+            viewCount: usageData.viewCount,
+            weeklyLimit: usageData.weeklyLimit,
+          });
+          setStatus("地図は一時的に利用できません。");
+          return;
+        }
+        if (!usageResponse.ok || !usageData.allowed) {
+          throw new Error(usageData.error || "地図の利用状況を確認できませんでした。");
+        }
 
         const apiKey = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY;
 
@@ -630,6 +654,27 @@ export default function PerformerMapPage() {
     borderRadius: 6,
     whiteSpace: "nowrap",
   };
+
+  if (mapMaintenance) {
+    return (
+      <main style={{ maxWidth: 640, margin: "0 auto", padding: 20, color: "#222" }}>
+        <button type="button" onClick={() => router.push("/performer/home?menu=offers")}
+          style={{ padding: "7px 11px", marginBottom: 24, border: "1px solid #ddd", borderRadius: 8, background: "#fff" }}>
+          ← 各種オファーに戻る
+        </button>
+        <section style={{ padding: 24, border: "1px solid #e2e8f0", borderRadius: 14, background: "#f8fafc", textAlign: "center" }}>
+          <h1 style={{ fontSize: 22, fontWeight: "bold", marginBottom: 12 }}>地図はメンテナンス中です</h1>
+          <p style={{ lineHeight: 1.8 }}>{mapMaintenance.message}</p>
+          {mapMaintenance.weekStart && (
+            <p style={{ marginTop: 12, fontSize: 13, color: "#64748b" }}>
+              今週の利用：{(mapMaintenance.viewCount ?? 0).toLocaleString()} / {(mapMaintenance.weeklyLimit ?? 0).toLocaleString()} 回
+            </p>
+          )}
+          <p style={{ marginTop: 12, fontSize: 13, color: "#64748b" }}>利用状況は毎週月曜日 0:00（日本時間）にリセットされます。</p>
+        </section>
+      </main>
+    );
+  }
 
   return (
     <main
