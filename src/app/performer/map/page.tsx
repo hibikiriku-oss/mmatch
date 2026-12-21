@@ -275,7 +275,7 @@ export default function PerformerMapPage() {
         const usageData = await usageResponse.json().catch(() => ({}));
         if (usageResponse.status === 503 || usageData.maintenance) {
           setMapMaintenance({
-            message: usageData.error || "今週の地図利用上限に達したため、地図はメンテナンス中です。",
+            message: usageData.error || (usageData.enabled === false ? "管理者により地図表示を一時停止しています。" : "今週の地図利用上限に達したため、地図はメンテナンス中です。"),
             weekStart: usageData.weekStart,
             viewCount: usageData.viewCount,
             weeklyLimit: usageData.weeklyLimit,
