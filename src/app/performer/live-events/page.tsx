@@ -7,7 +7,7 @@ import { requireLineIdToken } from "@/lib/require-line-id-token";
 
 type LiveEvent = {
   id: string; host_performer_id: string; title: string; description: string | null;
-  area: string; venue: string | null; event_date: string; start_time: string; end_time: string | null;
+  area: string; venue: string | null; event_date: string; start_time: string; end_time: string;
   spectator_fee_yen_per_person: number; capacity: number; min_participants: number; application_deadline: string; status: string; participant_count: number;
   is_mine: boolean; has_joined: boolean; performers: { name: string | null; users?: { display_name: string | null; picture_url?: string | null } | null } | null;
 };
