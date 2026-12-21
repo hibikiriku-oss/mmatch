@@ -11,7 +11,7 @@ import {
 const supabase = createLazySupabaseClient();
 
 function normalizeAddress(value: string): string {
-  return value.normalize("NFKC").toLocaleLowerCase("ja-JP").replace(/\\s+/g, "").trim();
+  return value.normalize("NFKC").toLocaleLowerCase("ja-JP").replace(/\s+/g, "").trim();
 }
 
 function hashAddress(value: string): string {
