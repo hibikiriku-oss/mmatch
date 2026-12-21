@@ -68,7 +68,7 @@ function formatTime(value?: string | null): string {
 }
 
 function normalizeMapAddress(value: string): string {
-  return value.normalize("NFKC").toLocaleLowerCase("ja-JP").replace(/\\s+/g, "").trim();
+  return value.normalize("NFKC").toLocaleLowerCase("ja-JP").replace(/\s+/g, "").trim();
 }
 
 function getMapItemAddress(item: MapItem): string | null {
