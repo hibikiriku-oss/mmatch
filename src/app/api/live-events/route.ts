@@ -80,7 +80,8 @@ export async function POST(request: NextRequest) {
     const area = typeof body.area === "string" ? body.area.trim() : "";
     const venue = typeof body.venue === "string" ? body.venue.trim() : null;
     const capacity = Number(body.capacity);
-    const minParticipants = Number(body.min_participants);\n    const spectatorFeeYenPerPerson = Number(body.spectator_fee_yen_per_person);
+    const minParticipants = Number(body.min_participants);
+    const spectatorFeeYenPerPerson = Number(body.spectator_fee_yen_per_person);
     if (!title || title.length > 100 || !area || area.length > 100 || (description && description.length > 3000) || (venue && venue.length > 200) || !isDate(body.event_date) || !isTime(body.start_time) || !isTime(body.end_time) || !Number.isInteger(spectatorFeeYenPerPerson) || spectatorFeeYenPerPerson < 0 || spectatorFeeYenPerPerson > 1000000 || !Number.isInteger(capacity) || capacity < 1 || capacity > 500 || !Number.isInteger(minParticipants) || minParticipants < 1 || minParticipants > capacity || typeof body.application_deadline !== "string" || !Number.isFinite(Date.parse(body.application_deadline))) {
       return NextResponse.json({ error: "入力内容を確認してください" }, { status: 400 });
     }
