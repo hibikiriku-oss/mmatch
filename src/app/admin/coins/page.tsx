@@ -637,6 +637,7 @@ export default function AdminCoinsPage() {
               新規登録の承認待ちを確認
             </a>
             <a href="/admin/information" className="inline-flex rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-sm font-bold text-blue-900">インフォメーション管理</a>
+            <a href="/admin/map-usage" className="inline-flex rounded-xl border border-indigo-200 bg-indigo-50 px-4 py-3 text-sm font-bold text-indigo-900">地図利用制限</a>
 
             <a
               href="/admin/simulator"
