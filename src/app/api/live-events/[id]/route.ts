@@ -34,7 +34,7 @@ export async function GET(request: NextRequest, context: Context) {
     if (auth.response) return auth.response;
     const { id } = await context.params;
     if (!uuidPattern.test(id)) return NextResponse.json({ error: "募集IDが正しくありません" }, { status: 400 });
-    const { data, error } = await supabase.from("live_events").select(`id,host_performer_id,title,description,area,venue,event_date,start_time,end_time,capacity,min_participants,application_deadline,status,created_at,performers!live_events_host_performer_id_fkey(name,users!inner(display_name,picture_url)),live_event_participants(id,performer_id,status,joined_at,performers(name,users(display_name,picture_url)))`).eq("id", id).maybeSingle();
+    const { data, error } = await supabase.from("live_events").select(`id,host_performer_id,title,description,area,venue,event_date,start_time,end_time,spectator_fee_yen_per_person,capacity,min_participants,application_deadline,status,created_at,performers!live_events_host_performer_id_fkey(name,users!inner(display_name,picture_url)),live_event_participants(id,performer_id,status,joined_at,performers(name,users(display_name,picture_url)))`).eq("id", id).maybeSingle();
     if (error) throw error;
     if (!data) return NextResponse.json({ error: "募集が見つかりません" }, { status: 404 });
     const participants = (data.live_event_participants || []).filter((p: any) => p.status === "confirmed");
