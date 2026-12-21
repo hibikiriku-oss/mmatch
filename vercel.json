@@ -19,10 +19,14 @@
     {
       "path": "/api/cron/finalize-performance-requests",
       "schedule": "10 15 * * *"
-    },
-    {
-      "path": "/api/cron/finalize-live-events",
-      "schedule": "30 1 * * *"
     }
-  ]
+  ],
+  "schedules": {
+    "live-event-settlement": {
+      "schedule": "*/15 * * * *",
+      "path": "/api/cron/finalize-live-events",
+      "requestMethod": "GET",
+      "jitter": 15
+    }
+  }
 }
