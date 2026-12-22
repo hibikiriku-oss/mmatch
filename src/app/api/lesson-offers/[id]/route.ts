@@ -169,6 +169,18 @@ if (idToken) {
       );
     }
 
+    let myApplicationStatus: string | null = null;
+    if (currentPerformerId && offer.performer_id !== currentPerformerId) {
+      const { data: myApplication, error: myApplicationError } = await supabase
+        .from("lesson_applications")
+        .select("status")
+        .eq("lesson_offer_id", id)
+        .eq("applicant_performer_id", currentPerformerId)
+        .maybeSingle();
+      if (myApplicationError) throw myApplicationError;
+      myApplicationStatus = myApplication?.status ?? null;
+    }
+
     return NextResponse.json(
       {
         success: true,
@@ -195,6 +207,7 @@ if (idToken) {
             currentPerformerId &&
               offer.performer_id === currentPerformerId
           ),
+          my_application_status: myApplicationStatus,
         },
       },
       { headers: { "Cache-Control": "no-store, no-cache, must-revalidate" } }
