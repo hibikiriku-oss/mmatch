@@ -62,7 +62,7 @@ export default function GroupChat({ scopeType, scopeId, title, backPath }: Props
         return Array.from(map.values()).sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at));
       });
       setCanPost(data.canPost === true);
-      setHasMore(data.hasMore === true);
+      if (initial) setHasMore(data.hasMore === true);
       setError("");
       if (initial || nearBottom) requestAnimationFrame(() => endRef.current?.scrollIntoView({ behavior: initial ? "auto" : "smooth" }));
     } catch (e) {
