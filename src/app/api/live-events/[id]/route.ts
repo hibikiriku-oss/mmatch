@@ -37,8 +37,15 @@ export async function GET(request: NextRequest, context: Context) {
     const { data, error } = await supabase.from("live_events").select(`id,host_performer_id,title,description,area,venue,event_date,start_time,end_time,spectator_fee_yen_per_person,capacity,min_participants,application_deadline,status,created_at,performers!live_events_host_performer_id_fkey(name,users!inner(display_name,picture_url)),live_event_participants(id,performer_id,status,joined_at,performers(name,users(display_name,picture_url)))`).eq("id", id).maybeSingle();
     if (error) throw error;
     if (!data) return NextResponse.json({ error: "募集が見つかりません" }, { status: 404 });
-    const participants = (data.live_event_participants || []).filter((p: any) => p.status === "confirmed");
-    const host = Array.isArray(data.performers) ? data.performers[0] : data.performers;
+    // Do not return the raw participant relation: it contains internal IDs,
+    // performer IDs, and join timestamps that the client does not need.
+    const {
+      live_event_participants: participantRows,
+      performers: hostRelation,
+      ...eventFields
+    } = data;
+    const participants = (participantRows || []).filter((p: any) => p.status === "confirmed");
+    const host = Array.isArray(hostRelation) ? hostRelation[0] : hostRelation;
     const isMine = data.host_performer_id === auth.performerId;
     const hasJoined = participants.some((p: any) => p.performer_id === auth.performerId);
     let hasParticipated = isMine || hasJoined;
@@ -50,7 +57,7 @@ export async function GET(request: NextRequest, context: Context) {
         hasParticipated = Boolean(member);
       }
     }
-    return NextResponse.json({ success: true, event: { ...data, performers: host ? { name: host.name, users: Array.isArray(host.users) ? host.users[0] : host.users } : null,
+    return NextResponse.json({ success: true, event: { ...eventFields, performers: host ? { name: host.name, users: Array.isArray(host.users) ? host.users[0] : host.users } : null,
       participant_count: participants.length, is_mine: isMine,
       has_joined: hasJoined,
       has_participated: hasParticipated,
