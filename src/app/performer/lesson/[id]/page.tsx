@@ -605,6 +605,16 @@ export default function LessonDetailPage() {
 
       <PublicMediaGallery scopeType="lesson_offer" scopeId={offer.id} title="募集画像" />
 
+      {offer.is_mine && applications.some((application) => ["matched", "completed"].includes(application.status)) && (
+        <button
+          type="button"
+          onClick={() => router.push(`/performer/lesson/${offer.id}/chat`)}
+          className="w-full rounded-xl bg-black px-4 py-3 font-bold text-white"
+        >
+          💬 レッスンのグループチャットを開く
+        </button>
+      )}
+
       {offer.is_mine ? (
         <>
           <section className="space-y-3 rounded-2xl border border-amber-200 bg-amber-50 p-4">
