@@ -203,6 +203,7 @@ export async function POST(request: NextRequest, context: Params) {
     const { data, error } = await supabase.from("group_chat_messages")
       .insert({ room_id: access.roomId, sender_user_id: auth.user.id, message })
       .select("id, sender_user_id, message, created_at").single();
+    if (error?.code === "P0001") return fail("投稿資格が変更されたため送信できません。画面を更新してください。", 403);
     if (error) throw error;
     return NextResponse.json({
       message: { ...data, sender_name: "自分", isMine: true },
