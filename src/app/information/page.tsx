@@ -13,10 +13,10 @@ type Post = {
   images: { url: string }[];
 };
 
-const TABS: { id: Category; symbol: string; label: string }[] = [
-  { id: "guide", symbol: "i", label: "ご案内" },
-  { id: "attention", symbol: "!", label: "注意" },
-  { id: "question", symbol: "?", label: "クエスチョン" },
+const TABS: { id: Category; icon: string; label: string }[] = [
+  { id: "guide", icon: "📢", label: "ご案内" },
+  { id: "attention", icon: "⚠️", label: "注意" },
+  { id: "question", icon: "❓", label: "クエスチョン" },
 ];
 
 export default function InformationPage() {
@@ -69,10 +69,10 @@ export default function InformationPage() {
               role="tab"
               aria-selected={activeTab === tab.id}
               onClick={() => { setActiveTab(tab.id); setOpenItemId(null); }}
-              className={`flex min-h-11 items-center justify-center gap-1 rounded-lg px-2 py-2 text-sm font-bold transition ${activeTab === tab.id ? "bg-white text-gray-900 shadow-sm" : "text-gray-600 active:bg-gray-100"}`}
+              className={`flex min-h-[76px] flex-col items-center justify-center gap-1 rounded-lg px-2 py-2 font-bold transition ${activeTab === tab.id ? "bg-white text-gray-900 shadow-sm" : "text-gray-600 active:bg-gray-100"}`}
             >
-              <span aria-hidden="true" className="text-base">{tab.symbol}</span>
-              <span>{tab.label}</span>
+              <span aria-hidden="true" className="text-2xl leading-none">{tab.icon}</span>
+              <span className="text-xs leading-tight">{tab.label}</span>
             </button>
           ))}
         </div>
