@@ -34,7 +34,7 @@ async function authenticate(request: NextRequest) {
     .from("performers").select("id").eq("user_id", user.id).maybeSingle();
   if (performerError) throw performerError;
   if (!performer) return { response: fail("演奏者プロフィールが見つかりません。", 403) };
-  return { user, performer, lineUserId: verified.userId };
+  return { user, performer };
 }
 
 async function ensureRoom(scopeType: "live_event" | "lesson_offer", scopeId: string) {
@@ -57,6 +57,30 @@ async function ensureRoom(scopeType: "live_event" | "lesson_offer", scopeId: str
     .from("group_chat_rooms").select("id").eq(target, scopeId).maybeSingle();
   if (raceError || !raced) throw insertError ?? raceError;
   return raced.id as string;
+}
+
+async function saveMembership(
+  roomId: string,
+  userId: string,
+  performerId: string,
+  role: "host" | "participant" | "teacher" | "student",
+  accessMode: "write" | "read_only" | "revoked",
+) {
+  const { data: existing, error: existingError } = await supabase
+    .from("group_chat_members").select("id, access_mode, member_role")
+    .eq("room_id", roomId).eq("user_id", userId).maybeSingle();
+  if (existingError) throw existingError;
+  if (existing && existing.access_mode === accessMode && existing.member_role === role) {
+    return existing;
+  }
+  const { data, error } = await supabase
+    .from("group_chat_members").upsert({
+      room_id: roomId, user_id: userId, performer_id: performerId,
+      member_role: role, access_mode: accessMode, updated_at: new Date().toISOString(),
+    }, { onConflict: "room_id,user_id" })
+    .select("id, access_mode, member_role").single();
+  if (error) throw error;
+  return data;
 }
 
 async function resolveMembership(scopeType: "live_event" | "lesson_offer", scopeId: string, userId: string, performerId: string) {
@@ -84,14 +108,7 @@ async function resolveMembership(scopeType: "live_event" | "lesson_offer", scope
       roomId = await ensureRoom(scopeType, scopeId);
       if (isHost) {
         role = "host";
-        const { data: hostMember, error: hostError } = await supabase
-          .from("group_chat_members").upsert({
-            room_id: roomId, user_id: userId, performer_id: performerId,
-            member_role: "host", access_mode: "read_only",
-            updated_at: new Date().toISOString(),
-          }, { onConflict: "room_id,user_id" })
-          .select("id, access_mode").single();
-        if (hostError) throw hostError;
+        const hostMember = await saveMembership(roomId, userId, performerId, "host", "read_only");
         return { roomId, member: hostMember };
       }
       const { data: prior, error: priorError } = await supabase
@@ -135,13 +152,7 @@ async function resolveMembership(scopeType: "live_event" | "lesson_offer", scope
 
   if (!authorized) return null;
   roomId = await ensureRoom(scopeType, scopeId);
-  const { data: member, error: memberError } = await supabase
-    .from("group_chat_members").upsert({
-      room_id: roomId, user_id: userId, performer_id: performerId,
-      member_role: role, access_mode: accessMode, updated_at: new Date().toISOString(),
-    }, { onConflict: "room_id,user_id" })
-    .select("id, access_mode").single();
-  if (memberError) throw memberError;
+  const member = await saveMembership(roomId, userId, performerId, role, accessMode);
   return { roomId, member };
 }
 
@@ -176,13 +187,9 @@ export async function GET(request: NextRequest, context: Params) {
       : { data: [], error: null };
     if (senderError) throw senderError;
     const senderMap = new Map((senders ?? []).map((sender) => [sender.id, sender.display_name]));
-    await supabase.from("group_chat_members").update({ last_read_at: new Date().toISOString() })
-      .eq("room_id", access.roomId).eq("user_id", auth.user.id);
-
     return NextResponse.json({
       messages: messages.map((row) => ({
         id: row.id, message: row.message, created_at: row.created_at,
-        sender_user_id: row.sender_user_id,
         sender_name: senderMap.get(row.sender_user_id) || "参加者",
         isMine: row.sender_user_id === auth.user.id,
       })),
@@ -215,7 +222,7 @@ export async function POST(request: NextRequest, context: Params) {
     if (error?.code === "P0001") return fail("投稿資格が変更されたため送信できません。画面を更新してください。", 403);
     if (error) throw error;
     return NextResponse.json({
-      message: { ...data, sender_name: "自分", isMine: true },
+      message: { id: data.id, message: data.message, created_at: data.created_at, sender_name: "自分", isMine: true },
     }, { status: 201, headers: NO_STORE });
   } catch (error) {
     logSafeServerError("グループチャット送信APIエラー:", error);
