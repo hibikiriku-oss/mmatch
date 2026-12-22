@@ -43,6 +43,9 @@ export async function GET(request: NextRequest) {
     }
 
     const isAdminAccount = verified.userId === process.env.ADMIN_LINE_USER_ID?.trim();
+    if (initialUser.user_type !== "performer" && initialUser.user_type !== "facility") {
+      return json({ error: "アカウント種別を確認できません" }, 403);
+    }
     let userId = initialUser.id;
     let role: "performer" | "facility" = initialUser.user_type;
 
