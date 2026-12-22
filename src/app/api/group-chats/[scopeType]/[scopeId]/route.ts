@@ -1,0 +1,212 @@
+import { NextRequest, NextResponse } from "next/server";
+import { createLazySupabaseClient } from "@/lib/supabase-server";
+import { verifyLineIdToken } from "@/lib/line-auth";
+import { logSafeServerError } from "@/lib/safe-server-log";
+
+export const dynamic = "force-dynamic";
+
+const supabase = createLazySupabaseClient({
+  auth: { persistSession: false, autoRefreshToken: false },
+});
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const PAGE_SIZE = 50;
+const NO_STORE = { "Cache-Control": "no-store, no-cache, must-revalidate" };
+
+type Params = { params: Promise<{ scopeType: string; scopeId: string }> };
+
+function fail(message: string, status: number) {
+  return NextResponse.json({ error: message }, { status, headers: NO_STORE });
+}
+
+async function authenticate(request: NextRequest) {
+  const token = request.headers.get("authorization")?.match(/^Bearer\s+(\S+)$/i)?.[1] ?? "";
+  if (!token) return { response: fail("LINEの本人確認情報がありません。再ログインしてください。", 401) };
+  const verified = await verifyLineIdToken(token);
+  if (!verified?.userId) return { response: fail("LINEの本人確認に失敗しました。", 401) };
+
+  const { data: user, error } = await supabase
+    .from("users").select("id, account_status")
+    .eq("line_user_id", verified.userId).maybeSingle();
+  if (error) throw error;
+  if (!user || user.account_status !== "active") return { response: fail("有効なアカウントが必要です。", 403) };
+
+  const { data: performer, error: performerError } = await supabase
+    .from("performers").select("id").eq("user_id", user.id).maybeSingle();
+  if (performerError) throw performerError;
+  if (!performer) return { response: fail("演奏者プロフィールが見つかりません。", 403) };
+  return { user, performer, lineUserId: verified.userId };
+}
+
+async function ensureRoom(scopeType: "live_event" | "lesson_offer", scopeId: string) {
+  const target = scopeType === "live_event" ? "live_event_id" : "lesson_offer_id";
+  const { data: existing, error: readError } = await supabase
+    .from("group_chat_rooms").select("id").eq(target, scopeId).maybeSingle();
+  if (readError) throw readError;
+  if (existing) return existing.id as string;
+
+  const { data: created, error: insertError } = await supabase
+    .from("group_chat_rooms").insert({
+      scope_type: scopeType,
+      live_event_id: scopeType === "live_event" ? scopeId : null,
+      lesson_offer_id: scopeType === "lesson_offer" ? scopeId : null,
+    }).select("id").single();
+  if (!insertError && created) return created.id as string;
+
+  // A concurrent first request may have created the unique room.
+  const { data: raced, error: raceError } = await supabase
+    .from("group_chat_rooms").select("id").eq(target, scopeId).maybeSingle();
+  if (raceError || !raced) throw insertError ?? raceError;
+  return raced.id as string;
+}
+
+async function resolveMembership(scopeType: "live_event" | "lesson_offer", scopeId: string, userId: string, performerId: string) {
+  let roomId: string;
+  let role: "host" | "participant" | "teacher" | "student";
+  let accessMode: "write" | "read_only" | "revoked" = "revoked";
+  let authorized = false;
+
+  if (scopeType === "live_event") {
+    const { data: event, error } = await supabase
+      .from("live_events").select("id, host_performer_id, status")
+      .eq("id", scopeId).maybeSingle();
+    if (error) throw error;
+    if (!event) return null;
+    const isHost = event.host_performer_id === performerId;
+    const { data: participation, error: participationError } = await supabase
+      .from("live_event_participants").select("status")
+      .eq("live_event_id", scopeId).eq("performer_id", performerId).maybeSingle();
+    if (participationError) throw participationError;
+
+    role = isHost ? "host" : "participant";
+    if (event.status === "cancelled") {
+      // Cancellation snapshot is written by the DB trigger only for participants
+      // who were confirmed when the event itself was cancelled.
+      roomId = await ensureRoom(scopeType, scopeId);
+      const { data: prior, error: priorError } = await supabase
+        .from("group_chat_members").select("access_mode, member_role")
+        .eq("room_id", roomId).eq("user_id", userId).maybeSingle();
+      if (priorError) throw priorError;
+      if (!prior || prior.access_mode === "revoked") return null;
+      authorized = true;
+      accessMode = "read_only";
+      role = prior.member_role;
+    } else if (event.status === "completed") {
+      authorized = isHost || participation?.status === "confirmed";
+      accessMode = "read_only";
+    } else {
+      authorized = isHost || participation?.status === "confirmed";
+      accessMode = "write";
+    }
+  } else {
+    const { data: offer, error } = await supabase
+      .from("lesson_offers").select("id, performer_id")
+      .eq("id", scopeId).maybeSingle();
+    if (error) throw error;
+    if (!offer) return null;
+    const isTeacher = offer.performer_id === performerId;
+    const { data: application, error: applicationError } = await supabase
+      .from("lesson_applications").select("status")
+      .eq("lesson_offer_id", scopeId).eq("applicant_performer_id", performerId)
+      .in("status", ["matched", "completed"]).maybeSingle();
+    if (applicationError) throw applicationError;
+    const { count, error: matchedError } = await supabase
+      .from("lesson_applications").select("id", { count: "exact", head: true })
+      .eq("lesson_offer_id", scopeId).in("status", ["matched", "completed"]);
+    if (matchedError) throw matchedError;
+    authorized = (isTeacher && (count ?? 0) > 0) || Boolean(application);
+    role = isTeacher ? "teacher" : "student";
+    accessMode = application?.status === "completed" || (isTeacher && (count ?? 0) > 0 && offer.status === "completed")
+      ? "read_only"
+      : "write";
+    if (application?.status === "matched") accessMode = "write";
+    if (application?.status === "completed") accessMode = "read_only";
+  }
+
+  if (!authorized) return null;
+  roomId = await ensureRoom(scopeType, scopeId);
+  const { data: member, error: memberError } = await supabase
+    .from("group_chat_members").upsert({
+      room_id: roomId, user_id: userId, performer_id: performerId,
+      member_role: role, access_mode: accessMode, updated_at: new Date().toISOString(),
+    }, { onConflict: "room_id,user_id" })
+    .select("id, access_mode").single();
+  if (memberError) throw memberError;
+  return { roomId, member };
+}
+
+export async function GET(request: NextRequest, context: Params) {
+  try {
+    const auth = await authenticate(request);
+    if ("response" in auth) return auth.response;
+    const { scopeType, scopeId } = await context.params;
+    if (!["live_event", "lesson_offer"].includes(scopeType) || !UUID.test(scopeId)) return fail("チャットの指定が正しくありません。", 400);
+    const access = await resolveMembership(scopeType as "live_event" | "lesson_offer", scopeId, auth.user.id, auth.performer.id);
+    if (!access) return fail("このグループチャットを利用する権限がありません。", 403);
+
+    const before = request.nextUrl.searchParams.get("before");
+    let query = supabase.from("group_chat_messages")
+      .select("id, sender_user_id, message, created_at")
+      .eq("room_id", access.roomId)
+      .order("created_at", { ascending: false })
+      .order("id", { ascending: false })
+      .limit(PAGE_SIZE + 1);
+    if (before) {
+      if (!Number.isFinite(Date.parse(before))) return fail("取得条件が正しくありません。", 400);
+      query = query.lt("created_at", new Date(before).toISOString());
+    }
+    const { data: rows, error } = await query;
+    if (error) throw error;
+    const page = rows ?? [];
+    const hasMore = page.length > PAGE_SIZE;
+    const messages = page.slice(0, PAGE_SIZE).reverse();
+    const senderIds = [...new Set(messages.map((row) => row.sender_user_id))];
+    const { data: senders, error: senderError } = senderIds.length
+      ? await supabase.from("users").select("id, display_name").in("id", senderIds)
+      : { data: [], error: null };
+    if (senderError) throw senderError;
+    const senderMap = new Map((senders ?? []).map((sender) => [sender.id, sender.display_name]));
+    await supabase.from("group_chat_members").update({ last_read_at: new Date().toISOString() })
+      .eq("room_id", access.roomId).eq("user_id", auth.user.id);
+
+    return NextResponse.json({
+      messages: messages.map((row) => ({
+        id: row.id, message: row.message, created_at: row.created_at,
+        sender_user_id: row.sender_user_id,
+        sender_name: senderMap.get(row.sender_user_id) || "参加者",
+        isMine: row.sender_user_id === auth.user.id,
+      })),
+      hasMore, canPost: access.member.access_mode === "write",
+    }, { headers: NO_STORE });
+  } catch (error) {
+    logSafeServerError("グループチャット取得APIエラー:", error);
+    return fail("チャット情報を取得できませんでした。", 500);
+  }
+}
+
+export async function POST(request: NextRequest, context: Params) {
+  try {
+    const auth = await authenticate(request);
+    if ("response" in auth) return auth.response;
+    const { scopeType, scopeId } = await context.params;
+    if (!["live_event", "lesson_offer"].includes(scopeType) || !UUID.test(scopeId)) return fail("チャットの指定が正しくありません。", 400);
+    const body = await request.json().catch(() => null);
+    if (!body || typeof body !== "object" || Array.isArray(body)) return fail("送信内容が正しくありません。", 400);
+    const message = typeof body.message === "string" ? body.message.trim() : "";
+    if (!message) return fail("メッセージを入力してください。", 400);
+    if (message.length > 1000) return fail("メッセージは1000文字以内で入力してください。", 400);
+
+    const access = await resolveMembership(scopeType as "live_event" | "lesson_offer", scopeId, auth.user.id, auth.performer.id);
+    if (!access || access.member.access_mode !== "write") return fail("このチャットでは投稿できません。", 403);
+
+    const { data, error } = await supabase.from("group_chat_messages")
+      .insert({ room_id: access.roomId, sender_user_id: auth.user.id, message })
+      .select("id, sender_user_id, message, created_at").single();
+    if (error) throw error;
+    return NextResponse.json({
+      message: { ...data, sender_name: "自分", isMine: true },
+    }, { status: 201, headers: NO_STORE });
+  } catch (error) {
+    logSafeServerError("グループチャット送信APIエラー:", error);
+    return fail("メッセージを送信できませんでした。", 500);
+  }
+}
