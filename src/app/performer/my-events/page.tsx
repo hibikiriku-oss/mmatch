@@ -555,6 +555,15 @@ export default function PerformerMyEventsPage() {
                       >
                         詳細を確認 →
                       </button>
+
+                      {!cancelled && ["matched", "completed"].includes(lesson.application_status || "") && (
+                        <button
+                          onClick={() => router.push(`/performer/lesson/${lesson.offer_id}/chat`)}
+                          className="mt-3 ml-4 text-sm font-semibold text-blue-700"
+                        >
+                          💬 グループチャット
+                        </button>
+                      )}
                     </article>
                   );
                 })}
