@@ -42,7 +42,8 @@ export async function GET(request: NextRequest, context: Context) {
     const isMine = data.host_performer_id === auth.performerId;
     const hasJoined = participants.some((p: any) => p.performer_id === auth.performerId);
     let hasParticipated = isMine || hasJoined;
-    if (!hasParticipated && data.status === "cancelled") {
+    if (data.status === "cancelled" && !isMine) {
+      hasParticipated = false;
       const { data: room } = await supabase.from("group_chat_rooms").select("id").eq("live_event_id", id).maybeSingle();
       if (room) {
         const { data: member } = await supabase.from("group_chat_members").select("id").eq("room_id", room.id).eq("performer_id", auth.performerId).eq("access_mode", "read_only").maybeSingle();
