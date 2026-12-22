@@ -104,22 +104,24 @@ async function resolveMembership(scopeType: "live_event" | "lesson_offer", scope
     if (error) throw error;
     if (!offer) return null;
     const isTeacher = offer.performer_id === performerId;
-    const { data: application, error: applicationError } = await supabase
+    const { data: applications, error: applicationsError } = await supabase
       .from("lesson_applications").select("status")
-      .eq("lesson_offer_id", scopeId).eq("applicant_performer_id", performerId)
-      .in("status", ["matched", "completed"]).maybeSingle();
-    if (applicationError) throw applicationError;
-    const { count, error: matchedError } = await supabase
-      .from("lesson_applications").select("id", { count: "exact", head: true })
       .eq("lesson_offer_id", scopeId).in("status", ["matched", "completed"]);
-    if (matchedError) throw matchedError;
-    authorized = (isTeacher && (count ?? 0) > 0) || Boolean(application);
+    if (applicationsError) throw applicationsError;
+    const ownApplication = (applications ?? []).length
+      ? await supabase.from("lesson_applications").select("status")
+          .eq("lesson_offer_id", scopeId).eq("applicant_performer_id", performerId)
+          .in("status", ["matched", "completed"]).maybeSingle()
+      : { data: null, error: null };
+    if (ownApplication.error) throw ownApplication.error;
+
+    const matchedCount = (applications ?? []).filter((row) => row.status === "matched").length;
+    const completedCount = (applications ?? []).filter((row) => row.status === "completed").length;
+    authorized = (isTeacher && applications!.length > 0) || Boolean(ownApplication.data);
     role = isTeacher ? "teacher" : "student";
-    accessMode = application?.status === "completed" || (isTeacher && (count ?? 0) > 0 && offer.status === "completed")
-      ? "read_only"
-      : "write";
-    if (application?.status === "matched") accessMode = "write";
-    if (application?.status === "completed") accessMode = "read_only";
+    accessMode = isTeacher
+      ? (matchedCount === 0 && completedCount > 0 ? "read_only" : "write")
+      : ownApplication.data?.status === "completed" ? "read_only" : "write";
   }
 
   if (!authorized) return null;
