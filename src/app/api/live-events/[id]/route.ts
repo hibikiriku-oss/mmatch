@@ -39,10 +39,20 @@ export async function GET(request: NextRequest, context: Context) {
     if (!data) return NextResponse.json({ error: "募集が見つかりません" }, { status: 404 });
     const participants = (data.live_event_participants || []).filter((p: any) => p.status === "confirmed");
     const host = Array.isArray(data.performers) ? data.performers[0] : data.performers;
+    const isMine = data.host_performer_id === auth.performerId;
+    const hasJoined = participants.some((p: any) => p.performer_id === auth.performerId);
+    let hasParticipated = isMine || hasJoined;
+    if (!hasParticipated && data.status === "cancelled") {
+      const { data: room } = await supabase.from("group_chat_rooms").select("id").eq("live_event_id", id).maybeSingle();
+      if (room) {
+        const { data: member } = await supabase.from("group_chat_members").select("id").eq("room_id", room.id).eq("performer_id", auth.performerId).eq("access_mode", "read_only").maybeSingle();
+        hasParticipated = Boolean(member);
+      }
+    }
     return NextResponse.json({ success: true, event: { ...data, performers: host ? { name: host.name, users: Array.isArray(host.users) ? host.users[0] : host.users } : null,
-      participant_count: participants.length, is_mine: data.host_performer_id === auth.performerId,
-      has_joined: participants.some((p: any) => p.performer_id === auth.performerId),
-      has_participated: (data.live_event_participants || []).some((p: any) => p.performer_id === auth.performerId && p.joined_at != null),
+      participant_count: participants.length, is_mine: isMine,
+      has_joined: hasJoined,
+      has_participated: hasParticipated,
       participants: participants.map((p: any) => { const performer = Array.isArray(p.performers) ? p.performers[0] : p.performers; const user = performer?.users; return { name: performer?.name || (Array.isArray(user) ? user[0]?.display_name : user?.display_name) || "参加者" }; }) } }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     console.error("ライブ募集詳細APIエラー:", error instanceof Error ? error.name : "UNKNOWN");
