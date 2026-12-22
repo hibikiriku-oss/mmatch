@@ -118,6 +118,102 @@ export default function FacilityHomePage() {
         }
         setHomeSession("facility", accessToken, normalizedUser, Number(bootstrapData.coinBalance ?? 0));
       } catch (error) {
+        console.error("施設ホーム情報取得エラー:", error);
+        if (!cancelled) {
+          setAuthError(error instanceof Error ? error.message : "アカウント情報を確認できませんでした");
+        }
+      } finally {
+        if (!cancelled) {
+          setCoinLoading(false);
+          setAuthLoading(false);
+        }
+      }
+    }
+
+    void loadUserData();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+  const avatarEmoji =
+    profile?.avatar_type === "emoji" &&
+    profile.avatar_emoji
+      ? profile.avatar_emoji
+      : "🏢";
+
+  if (authLoading) {
+    return (
+      <main className="flex min-h-screen items-center justify-center bg-gray-50 px-4">
+        <p className="text-sm text-gray-500">
+          アカウントを確認しています...
+        </p>
+      </main>
+    );
+  }
+
+  if (authError || !profile) {
+    return (
+      <main className="flex min-h-screen items-center justify-center bg-gray-50 px-4">
+        <div className="w-full max-w-md rounded-2xl border border-gray-200 bg-white p-6 text-center shadow-sm">
+          <p className="text-lg font-bold text-gray-900">
+            アカウントを確認できません
+          </p>
+
+          <p className="mt-3 text-sm leading-6 text-gray-600">
+            {authError ||
+              "有効な施設アカウントが見つかりません。"}
+          </p>
+          {proxyActive && (
+            <button
+              type="button"
+              disabled={proxyStopping}
+              onClick={async () => {
+                setProxyStopping(true);
+                try {
+                  const response = await fetch("/api/proxy-operation/stop", { method: "POST", credentials: "same-origin" });
+                  const data = await response.json().catch(() => ({}));
+                  if (!response.ok) throw new Error(data.error || "代理操作を終了できませんでした");
+                  window.location.assign("/admin/coins");
+                } catch (error) {
+                  window.alert(error instanceof Error ? error.message : "代理操作を終了できませんでした");
+                  setProxyStopping(false);
+                }
+              }}
+              className="mt-3 w-full rounded-xl bg-amber-700 px-4 py-3 font-bold text-white disabled:opacity-50"
+            >
+              {proxyStopping ? "終了中..." : "代理操作を終了"}
+            </button>
+          )}
+
+          <button
+            type="button"
+            onClick={() => window.location.replace("/")}
+            className="mt-6 w-full rounded-xl bg-blue-600 px-4 py-3 font-bold text-white active:bg-blue-700"
+          >
+            トップページへ戻る
+          </button>
+        </div>
+      </main>
+    );
+  }
+
+  return (
+    <main className="min-h-screen bg-gray-50">
+      <div className="max-w-md mx-auto min-h-screen px-4 py-6">
+        {isAdminAccount && <button type="button" onClick={() => window.location.assign("/admin/role-select")} className="mb-3 w-full rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-sm font-semibold text-blue-800">管理者ロールを切り替える</button>}
+        <div className="mb-3 flex min-w-0 items-center gap-2"><div className="min-w-0 flex-1"><AnnouncementTicker /></div><button type="button" onClick={() => router.push("/information?returnTo=facility")} className="shrink-0 rounded-lg px-1 py-0.5 text-blue-700 active:bg-blue-50" aria-label="インフォメーションを開く" title="インフォメーション"><span className="relative inline-flex items-center justify-center text-2xl leading-none"><span aria-hidden="true">💬</span><span aria-hidden="true" className="absolute left-1/2 top-[42%] -translate-x-1/2 -translate-y-1/2 text-[10px] font-extrabold text-white">i</span></span></button></div>
+        {proxyActive && (
+          <div className="mb-4 rounded-xl border border-amber-300 bg-amber-50 p-3">
+            <div className="flex items-center justify-between gap-3">
+              <p className="text-sm font-bold text-amber-900">管理者による施設アカウント代理操作中</p>
+              <button type="button" disabled={proxyStopping} onClick={async () => {
+                setProxyStopping(true);
+                try {
+                  const response = await fetch("/api/proxy-operation/stop", { method: "POST", credentials: "same-origin" });
+                  const data = await response.json().catch(() => ({}));
+                  if (!response.ok) throw new Error(data.error || "代理操作を終了できませんでした");
+                  window.location.assign("/admin/coins");
+                } catch (error) {
                   window.alert(error instanceof Error ? error.message : "代理操作を終了できませんでした");
                   setProxyStopping(false);
                 }
