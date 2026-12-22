@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createLazySupabaseClient } from "@/lib/supabase-server";
 import { verifyLineIdToken } from "@/lib/line-auth";
+import { getAdminActiveRoleContextForIdentity } from "@/lib/admin-role-context";
 import { logSafeServerError } from "@/lib/safe-server-log";
 
 export const dynamic = "force-dynamic";
@@ -25,10 +26,18 @@ async function authenticate(request: NextRequest) {
   if (!verified?.userId) return { response: fail("LINEの本人確認に失敗しました。", 401) };
 
   const { data: user, error } = await supabase
-    .from("users").select("id, account_status")
+    .from("users").select("id, user_type, account_status")
     .eq("line_user_id", verified.userId).maybeSingle();
   if (error) throw error;
   if (!user || user.account_status !== "active") return { response: fail("有効なアカウントが必要です。", 403) };
+  if (verified.userId === process.env.ADMIN_LINE_USER_ID?.trim()) {
+    const role = await getAdminActiveRoleContextForIdentity(request, verified.userId, false);
+    if (!role.ok || role.role !== "performer" || role.userId !== user.id) {
+      return { response: role.ok ? fail("演奏者ロールを選択してください。", 403) : role.response };
+    }
+  } else if (user.user_type !== "performer") {
+    return { response: fail("演奏者アカウントが必要です。", 403) };
+  }
 
   const { data: performer, error: performerError } = await supabase
     .from("performers").select("id").eq("user_id", user.id).maybeSingle();
