@@ -9,7 +9,6 @@ type Message = {
   id: string;
   message: string;
   created_at: string;
-  sender_user_id: string;
   sender_name: string;
   isMine: boolean;
 };
