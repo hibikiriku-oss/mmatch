@@ -162,7 +162,6 @@ DECLARE
   v_account_status text;
   v_event_status text;
   v_host_performer_id uuid;
-  v_application_status text;
 BEGIN
   SELECT * INTO v_member
   FROM public.group_chat_members
@@ -224,14 +223,13 @@ BEGIN
         RAISE EXCEPTION 'group_chat_post_forbidden';
       END IF;
     ELSE
-      SELECT la.status INTO v_application_status
-      FROM public.lesson_applications la
-      WHERE la.lesson_offer_id = v_room.lesson_offer_id
-        AND la.applicant_performer_id = v_member.performer_id
-      ORDER BY la.created_at DESC
-      LIMIT 1;
-
-      IF v_application_status IS DISTINCT FROM 'matched' THEN
+      IF NOT EXISTS (
+        SELECT 1
+        FROM public.lesson_applications la
+        WHERE la.lesson_offer_id = v_room.lesson_offer_id
+          AND la.applicant_performer_id = v_member.performer_id
+          AND la.status = 'matched'
+      ) THEN
         RAISE EXCEPTION 'group_chat_post_forbidden';
       END IF;
     END IF;
@@ -250,5 +248,9 @@ CREATE TRIGGER trg_guard_group_chat_message_insert
 BEFORE INSERT ON public.group_chat_messages
 FOR EACH ROW
 EXECUTE FUNCTION public.guard_group_chat_message_insert();
+
+-- Trigger functions are internal implementation details, not public RPCs.
+REVOKE ALL ON FUNCTION public.snapshot_cancelled_live_event_chat_members() FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.guard_group_chat_message_insert() FROM PUBLIC, anon, authenticated;
 
 COMMIT;
