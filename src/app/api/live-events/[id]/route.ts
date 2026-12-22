@@ -42,6 +42,7 @@ export async function GET(request: NextRequest, context: Context) {
     return NextResponse.json({ success: true, event: { ...data, performers: host ? { name: host.name, users: Array.isArray(host.users) ? host.users[0] : host.users } : null,
       participant_count: participants.length, is_mine: data.host_performer_id === auth.performerId,
       has_joined: participants.some((p: any) => p.performer_id === auth.performerId),
+      has_participated: (data.live_event_participants || []).some((p: any) => p.performer_id === auth.performerId && p.joined_at != null),
       participants: participants.map((p: any) => { const performer = Array.isArray(p.performers) ? p.performers[0] : p.performers; const user = performer?.users; return { name: performer?.name || (Array.isArray(user) ? user[0]?.display_name : user?.display_name) || "参加者" }; }) } }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     console.error("ライブ募集詳細APIエラー:", error instanceof Error ? error.name : "UNKNOWN");
