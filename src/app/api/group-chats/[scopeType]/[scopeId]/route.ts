@@ -175,15 +175,26 @@ export async function GET(request: NextRequest, context: Params) {
     if (!access) return fail("このグループチャットを利用する権限がありません。", 403);
 
     const before = request.nextUrl.searchParams.get("before");
+    const beforeId = request.nextUrl.searchParams.get("beforeId");
     let query = supabase.from("group_chat_messages")
       .select("id, sender_user_id, message, created_at")
       .eq("room_id", access.roomId)
       .order("created_at", { ascending: false })
       .order("id", { ascending: false })
       .limit(PAGE_SIZE + 1);
-    if (before) {
-      if (!Number.isFinite(Date.parse(before))) return fail("取得条件が正しくありません。", 400);
-      query = query.lt("created_at", new Date(before).toISOString());
+    if (before || beforeId) {
+      const timestampPattern = /^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,6})?(?:Z|[+-]\\d{2}:\\d{2})$/;
+      if (!before || !beforeId ||
+          !timestampPattern.test(before) ||
+          !Number.isFinite(Date.parse(before)) ||
+          !UUID.test(beforeId)) {
+        return fail("取得条件が正しくありません。", 400);
+      }
+      // Preserve database timestamp precision and use the ID as a stable
+      // tie-breaker so messages sharing the same created_at are not skipped.
+      query = query.or(
+        `created_at.lt.${before},and(created_at.eq.${before},id.lt.${beforeId})`
+      );
     }
     const { data: rows, error } = await query;
     if (error) throw error;

@@ -59,7 +59,7 @@ export default function GroupChat({ scopeType, scopeId, title, backPath }: Props
         const incoming = Array.isArray(data.messages) ? data.messages as Message[] : [];
         const map = new Map(previous.map((item) => [item.id, item]));
         for (const item of incoming) map.set(item.id, item);
-        return Array.from(map.values()).sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at));
+        return Array.from(map.values()).sort((a, b) => a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id));
       });
       setCanPost(data.canPost === true);
       if (initial) setHasMore(data.hasMore === true);
@@ -96,13 +96,13 @@ export default function GroupChat({ scopeType, scopeId, title, backPath }: Props
 
   async function loadOlder() {
     if (loadingOlder || !hasMore || messages.length === 0) return;
-    const oldest = messages[0].created_at;
+    const oldest = messages[0];
     const container = containerRef.current;
     const previousHeight = container?.scrollHeight ?? 0;
     setLoadingOlder(true);
     try {
       const response = await fetch(
-        `/api/group-chats/${scopeType}/${scopeId}?before=${encodeURIComponent(oldest)}`,
+        `/api/group-chats/${scopeType}/${scopeId}?before=${encodeURIComponent(oldest.created_at)}&beforeId=${encodeURIComponent(oldest.id)}`,
         { headers: { Authorization: `Bearer ${token()}` }, cache: "no-store" },
       );
       const data = await response.json();
@@ -111,7 +111,7 @@ export default function GroupChat({ scopeType, scopeId, title, backPath }: Props
       setMessages((previous) => {
         const map = new Map(older.map((item) => [item.id, item]));
         for (const item of previous) map.set(item.id, item);
-        return Array.from(map.values()).sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at));
+        return Array.from(map.values()).sort((a, b) => a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id));
       });
       setHasMore(data.hasMore === true);
       requestAnimationFrame(() => {
