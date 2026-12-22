@@ -183,7 +183,7 @@ export async function GET(request: NextRequest, context: Params) {
       .order("id", { ascending: false })
       .limit(PAGE_SIZE + 1);
     if (before || beforeId) {
-      const timestampPattern = /^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,6})?(?:Z|[+-]\\d{2}:\\d{2})$/;
+      const timestampPattern = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?(?:Z|[+-]\d{2}:\d{2})$/;
       if (!before || !beforeId ||
           !timestampPattern.test(before) ||
           !Number.isFinite(Date.parse(before)) ||
