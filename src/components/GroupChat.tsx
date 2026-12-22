@@ -37,6 +37,8 @@ export default function GroupChat({ scopeType, scopeId, title, backPath }: Props
   const [messages, setMessages] = useState<Message[]>([]);
   const [messageText, setMessageText] = useState("");
   const [canPost, setCanPost] = useState(false);
+  const [hasMore, setHasMore] = useState(false);
+  const [loadingOlder, setLoadingOlder] = useState(false);
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState("");
@@ -60,6 +62,7 @@ export default function GroupChat({ scopeType, scopeId, title, backPath }: Props
         return Array.from(map.values()).sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at));
       });
       setCanPost(data.canPost === true);
+      setHasMore(data.hasMore === true);
       setError("");
       if (initial || nearBottom) requestAnimationFrame(() => endRef.current?.scrollIntoView({ behavior: initial ? "auto" : "smooth" }));
     } catch (e) {
@@ -90,6 +93,36 @@ export default function GroupChat({ scopeType, scopeId, title, backPath }: Props
     })();
     return () => { active = false; if (interval) clearInterval(interval); };
   }, [load]);
+
+  async function loadOlder() {
+    if (loadingOlder || !hasMore || messages.length === 0) return;
+    const oldest = messages[0].created_at;
+    const container = containerRef.current;
+    const previousHeight = container?.scrollHeight ?? 0;
+    setLoadingOlder(true);
+    try {
+      const response = await fetch(
+        `/api/group-chats/${scopeType}/${scopeId}?before=${encodeURIComponent(oldest)}`,
+        { headers: { Authorization: `Bearer ${token()}` }, cache: "no-store" },
+      );
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "過去のメッセージを取得できませんでした。");
+      const older = Array.isArray(data.messages) ? data.messages as Message[] : [];
+      setMessages((previous) => {
+        const map = new Map(older.map((item) => [item.id, item]));
+        for (const item of previous) map.set(item.id, item);
+        return Array.from(map.values()).sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at));
+      });
+      setHasMore(data.hasMore === true);
+      requestAnimationFrame(() => {
+        if (container) container.scrollTop += container.scrollHeight - previousHeight;
+      });
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "過去のメッセージを取得できませんでした。");
+    } finally {
+      setLoadingOlder(false);
+    }
+  }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -128,6 +161,13 @@ export default function GroupChat({ scopeType, scopeId, title, backPath }: Props
         <div className="flex flex-1 items-center justify-center text-sm text-gray-500">チャットを読み込み中…</div>
       ) : (
         <div ref={containerRef} className="flex-1 space-y-3 overflow-y-auto px-4 py-5 pb-32">
+          {hasMore && (
+            <div className="text-center">
+              <button type="button" onClick={loadOlder} disabled={loadingOlder} className="rounded-full border border-gray-300 bg-white px-4 py-2 text-xs font-semibold text-gray-600 disabled:opacity-50">
+                {loadingOlder ? "読み込み中…" : "過去のメッセージを読み込む"}
+              </button>
+            </div>
+          )}
           {messages.length === 0 ? (
             <div className="flex min-h-[50vh] items-center justify-center text-center">
               <div><div className="text-4xl">💬</div><p className="mt-3 font-semibold">まだメッセージはありません</p><p className="mt-1 text-sm text-gray-500">確認したいことや質問を共有しましょう。</p></div>
