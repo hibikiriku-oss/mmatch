@@ -297,187 +297,44 @@ export default function PerformerHomePage() {
           );
         }
 
-        const idToken = liff.getIDToken();
-        const adminRolesResponse = idToken ? await fetch("/api/admin/account/roles", { headers: { Authorization: `Bearer ${idToken}` }, cache: "no-store" }) : null;
-        const adminRoles = adminRolesResponse?.ok ? await adminRolesResponse.json().catch(() => ({})) : null;
-        if (adminRoles && !cancelled) setIsAdminAccount(true);
-        const isAdminPerformer = adminRoles?.activeRole === "performer";
-        if (adminRoles?.activeRole === "facility") { window.location.replace("/facility/home"); return; }
-
-        const cached = getHomeSession<UserProfile>(
-          "performer",
-          accessToken
-        );
-
-        if (cached) {
-          if (!cancelled) {
-            setProfile(cached.profile);
-            setCoinBalance(cached.coinBalance);
-            setAuthLoading(false);
-            setCoinLoading(false);
-          }
-
-          void (async () => {
-            try {
-              const [userResponse, performerResponse] = await Promise.all([
-                fetch("/api/users", { headers: { Authorization: `Bearer ${accessToken}` }, cache: "no-store" }),
-                fetch("/api/performers/profile", { headers: { Authorization: `Bearer ${accessToken}` }, cache: "no-store" }),
-              ]);
-              const [userData, performerData] = await Promise.all([
-                userResponse.json().catch(() => ({})),
-                performerResponse.json().catch(() => ({})),
-              ]);
-              if (userResponse.ok && userData.user && performerResponse.ok && performerData.performer && !cancelled) {
-                setProfile({
-                  ...(userData.user as UserProfile),
-                  display_name: performerData.performer.name ?? null,
-                  user_type: "performer",
-                });
-              }
-            } catch (error) {
-              console.error("演奏者プロフィール表示情報更新エラー:", error);
-            }
-          })();
-
-          const refreshBalance = async () => {
-            try {
-              const response = await fetch("/api/coins/balance", {
-                headers: {
-                  Authorization: `Bearer ${accessToken}`,
-                },
-                cache: "no-store",
-              });
-
-              if (response.status === 401 || response.status === 404) {
-                window.location.replace("/");
-                return;
-              }
-
-              const data = await response.json().catch(() => ({}));
-
-              if (!response.ok) {
-                throw new Error(
-                  data.error || "コイン残高の更新に失敗しました"
-                );
-              }
-
-              const balance = Number(data.coinBalance ?? 0);
-
-              if (!cancelled) {
-                setCoinBalance(balance);
-              }
-
-              updateHomeCoinBalance(
-                "performer",
-                accessToken,
-                balance
-              );
-            } catch (error) {
-              console.error("コイン残高更新エラー:", error);
-            }
-          };
-
-          void refreshBalance();
-          return;
-        }
-
-        const headers = {
-          Authorization: `Bearer ${accessToken}`,
-        };
-
-        const profileResponse = await fetch("/api/users", {
-          headers,
+        const bootstrapResponse = await fetch("/api/home/bootstrap", {
+          headers: { Authorization: `Bearer ${accessToken}` },
           cache: "no-store",
         });
-
-        if (
-          profileResponse.status === 401 ||
-          profileResponse.status === 404
-        ) {
+        if (bootstrapResponse.status === 401 || bootstrapResponse.status === 404) {
           window.location.replace("/");
           return;
         }
-
-        const profileData = await profileResponse.json().catch(() => ({}));
-
-        if (!profileResponse.ok || !profileData.user) {
-          throw new Error(
-            profileData.error || "ユーザー情報を確認できません"
-          );
+        const bootstrapData = await bootstrapResponse.json().catch(() => ({}));
+        if (!bootstrapResponse.ok || !bootstrapData.user) {
+          throw new Error(bootstrapData.error || "アカウント情報を取得できません");
         }
-
-        if (profileData.user.account_status === "pending_approval") {
+        if (bootstrapData.user.account_status === "pending_approval") {
           window.location.replace("/lobby");
           return;
         }
-
-        if (profileData.user.user_type !== "performer" && !isAdminPerformer) {
-          if (profileData.user.user_type === "facility") {
-            window.location.replace("/facility/home");
+        if (bootstrapData.role !== "performer") {
+          if (bootstrapData.role === "performer" || bootstrapData.role === "facility") {
+            window.location.replace(`/${bootstrapData.role}/home`);
             return;
           }
-
           throw new Error("アカウント種別を確認できません");
         }
-
-        const performerResponse = await fetch(
-          "/api/performers/profile",
-          {
-            headers,
-            cache: "no-store",
-          }
-        );
-
-        if (performerResponse.status === 404) {
+        if (!bootstrapData.performer) {
           window.location.replace("/performer");
           return;
         }
-
-        const performerData = await performerResponse.json().catch(() => ({}));
-        if (!performerResponse.ok || !performerData.performer) {
-          throw new Error(
-            performerData.error || "演奏者プロフィールを確認できません"
-          );
-        }
-
-        const user = {
-          ...(profileData.user as UserProfile),
-          display_name: performerData.performer?.name ?? null,
-          user_type: isAdminPerformer ? "performer" as const : profileData.user.user_type,
+        const normalizedUser: UserProfile = {
+          ...(bootstrapData.user as UserProfile),
+          display_name: bootstrapData.performer.name ?? null,
+          user_type: "performer",
         };
-
         if (!cancelled) {
-          setProfile(user);
+          setProfile(normalizedUser);
+          setCoinBalance(Number(bootstrapData.coinBalance ?? 0));
+          setIsAdminAccount(Boolean(bootstrapData.isAdminAccount));
         }
-
-        const coinResponse = await fetch("/api/coins/balance", {
-          headers,
-          cache: "no-store",
-        });
-
-        if (
-          coinResponse.status === 401 ||
-          coinResponse.status === 404
-        ) {
-          window.location.replace("/");
-          return;
-        }
-
-        const coinData = await coinResponse.json().catch(() => ({}));
-
-        if (!coinResponse.ok) {
-          throw new Error(
-            coinData.error || "コイン残高の取得に失敗しました"
-          );
-        }
-
-        const balance = Number(coinData.coinBalance ?? 0);
-
-        setHomeSession("performer", accessToken, user, balance);
-
-        if (!cancelled) {
-          setCoinBalance(balance);
-        }
+        setHomeSession("performer", accessToken, normalizedUser, Number(bootstrapData.coinBalance ?? 0));
       } catch (error) {
         console.error("ユーザー情報取得エラー:", error);
 
@@ -559,7 +416,7 @@ export default function PerformerHomePage() {
     <main className="min-h-screen bg-gray-50">
       <div className="mx-auto min-h-screen max-w-md px-4 py-6">
         {isAdminAccount && <button type="button" onClick={() => window.location.assign("/admin/role-select")} className="mb-3 w-full rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-sm font-semibold text-blue-800">管理者ロールを切り替える</button>}
-        <AnnouncementTicker />
+        <div className="mb-3 flex min-w-0 items-center gap-2"><div className="min-w-0 flex-1"><AnnouncementTicker /></div><button type="button" onClick={() => router.push("/information?returnTo=performer")} className="shrink-0 rounded-lg px-1 py-0.5 text-blue-700 active:bg-blue-50" aria-label="インフォメーションを開く" title="インフォメーション"><span className="relative inline-flex items-center justify-center text-2xl leading-none"><span aria-hidden="true">💬</span><span aria-hidden="true" className="absolute left-1/2 top-[42%] -translate-x-1/2 -translate-y-1/2 text-[10px] font-extrabold text-white">i</span></span></button></div>
 
         <header className="pt-2">
           <div className="flex items-start justify-between gap-3">
@@ -615,7 +472,6 @@ export default function PerformerHomePage() {
               <button type="button" onClick={() => router.push("/coins/history")} className="rounded-full border border-amber-200 bg-white px-3 py-2 text-sm font-bold text-amber-600 shadow-sm active:bg-amber-50" aria-label="コイン履歴を開く">
                 🪙{" "}{coinLoading ? "..." : (coinBalance ?? 0).toLocaleString()}コイン
               </button>
-              <button type="button" onClick={() => router.push("/information")} className="flex h-10 w-10 items-center justify-center rounded-full border border-blue-200 bg-white text-lg font-bold text-blue-700 shadow-sm active:bg-blue-50" aria-label="インフォメーションを開く" title="インフォメーション">ℹ️</button>
             </div>
           </div>
 
