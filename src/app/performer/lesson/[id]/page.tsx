@@ -41,6 +41,7 @@ type LessonOffer = {
   status: string;
   created_at?: string;
   is_mine: boolean;
+  my_application_status?: string | null;
   performers?: Performer | Performer[] | null;
 };
 
@@ -605,7 +606,8 @@ export default function LessonDetailPage() {
 
       <PublicMediaGallery scopeType="lesson_offer" scopeId={offer.id} title="募集画像" />
 
-      {offer.is_mine && applications.some((application) => ["matched", "completed"].includes(application.status)) && (
+      {((offer.is_mine && applications.some((application) => application.status === "matched")) ||
+        (!offer.is_mine && offer.my_application_status === "matched")) && (
         <button
           type="button"
           onClick={() => router.push(`/performer/lesson/${offer.id}/chat`)}
