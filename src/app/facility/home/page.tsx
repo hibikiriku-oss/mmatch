@@ -76,40 +76,44 @@ export default function FacilityHomePage() {
           return;
         }
 
-        const idToken = liff.getIDToken();
-        if (!idToken) {
-          throw new Error("LINEの本人確認情報を取得できません。再ログインしてください。");
+        const bootstrapResponse = await fetch("/api/home/bootstrap", {
+          headers: { Authorization: `Bearer ${accessToken}` },
+          cache: "no-store",
+        });
+        if (bootstrapResponse.status === 401 || bootstrapResponse.status === 404) {
+          window.location.replace("/");
+          return;
         }
-
-        const adminRolesResponse = await fetch("/api/admin/account/roles", { headers: { Authorization: `Bearer ${idToken}` }, cache: "no-store" });
-        const adminRoles = adminRolesResponse.ok ? await adminRolesResponse.json().catch(() => ({})) : null;
-        if (adminRoles && !cancelled) setIsAdminAccount(true);
-        const isAdminFacility = adminRoles?.activeRole === "facility";
-        if (adminRoles?.activeRole === "performer") { window.location.replace("/performer/home"); return; }
-
-        const cached = getHomeSession<UserProfile>("facility", idToken);
-        if (cached) {
-          setProfile(cached.profile);
-          void (async () => {
-            try {
-              const [userResponse, facilityResponse] = await Promise.all([
-                fetch("/api/users", { headers: { Authorization: `Bearer ${idToken}` }, cache: "no-store" }),
-                fetch("/api/facilities", { headers: { Authorization: `Bearer ${idToken}` }, cache: "no-store" }),
-              ]);
-              const [userData, facilityData] = await Promise.all([
-                userResponse.json().catch(() => ({})),
-                facilityResponse.json().catch(() => ({})),
-              ]);
-              if (userResponse.ok && userData.user && facilityResponse.ok && facilityData.facility && !cancelled) {
-                setProfile({
-                  ...(userData.user as UserProfile),
-                  display_name: facilityData.facility.name ?? null,
-                  picture_url: facilityData.facility.picture_url ?? null,
-                  avatar_type: facilityData.facility.avatar_type ?? "line",
-                  avatar_emoji: facilityData.facility.avatar_emoji ?? null,
-                });
-              }
-            } catch (error) {
+        const bootstrapData = await bootstrapResponse.json().catch(() => ({}));
+        if (!bootstrapResponse.ok || !bootstrapData.user) {
+          throw new Error(bootstrapData.error || "アカウント情報を取得できません");
+        }
+        if (bootstrapData.user.account_status === "pending_approval") {
+          window.location.replace("/lobby");
+          return;
+        }
+        if (bootstrapData.role !== "facility") {
+          if (bootstrapData.role === "performer" || bootstrapData.role === "facility") {
+            window.location.replace(`/${bootstrapData.role}/home`);
+            return;
+          }
+          throw new Error("アカウント種別を確認できません");
+        }
+        if (!bootstrapData.facility) {
+          throw new Error("施設プロフィールを取得できません");
+        }
+        const normalizedUser: UserProfile = {
+          ...(bootstrapData.user as UserProfile),
+          display_name: bootstrapData.facility.name ?? null,
+          user_type: "facility",
+        };
+        if (!cancelled) {
+          setProfile(normalizedUser);
+          setCoinBalance(Number(bootstrapData.coinBalance ?? 0));
+          setIsAdminAccount(Boolean(bootstrapData.isAdminAccount));
+        }
+        setHomeSession("facility", accessToken, normalizedUser, Number(bootstrapData.coinBalance ?? 0));
+      } catch (error) {
               console.error("施設プロフィール表示情報更新エラー:", error);
             }
           })();

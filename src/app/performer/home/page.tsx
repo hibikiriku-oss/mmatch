@@ -297,44 +297,45 @@ export default function PerformerHomePage() {
           );
         }
 
-        const idToken = liff.getIDToken();
-        const adminRolesResponse = idToken ? await fetch("/api/admin/account/roles", { headers: { Authorization: `Bearer ${idToken}` }, cache: "no-store" }) : null;
-        const adminRoles = adminRolesResponse?.ok ? await adminRolesResponse.json().catch(() => ({})) : null;
-        if (adminRoles && !cancelled) setIsAdminAccount(true);
-        const isAdminPerformer = adminRoles?.activeRole === "performer";
-        if (adminRoles?.activeRole === "facility") { window.location.replace("/facility/home"); return; }
-
-        const cached = getHomeSession<UserProfile>(
-          "performer",
-          accessToken
-        );
-
-        if (cached) {
-          if (!cancelled) {
-            setProfile(cached.profile);
-            setCoinBalance(cached.coinBalance);
-            setAuthLoading(false);
-            setCoinLoading(false);
+        const bootstrapResponse = await fetch("/api/home/bootstrap", {
+          headers: { Authorization: `Bearer ${accessToken}` },
+          cache: "no-store",
+        });
+        if (bootstrapResponse.status === 401 || bootstrapResponse.status === 404) {
+          window.location.replace("/");
+          return;
+        }
+        const bootstrapData = await bootstrapResponse.json().catch(() => ({}));
+        if (!bootstrapResponse.ok || !bootstrapData.user) {
+          throw new Error(bootstrapData.error || "アカウント情報を取得できません");
+        }
+        if (bootstrapData.user.account_status === "pending_approval") {
+          window.location.replace("/lobby");
+          return;
+        }
+        if (bootstrapData.role !== "performer") {
+          if (bootstrapData.role === "performer" || bootstrapData.role === "facility") {
+            window.location.replace(`/${bootstrapData.role}/home`);
+            return;
           }
-
-          void (async () => {
-            try {
-              const [userResponse, performerResponse] = await Promise.all([
-                fetch("/api/users", { headers: { Authorization: `Bearer ${accessToken}` }, cache: "no-store" }),
-                fetch("/api/performers/profile", { headers: { Authorization: `Bearer ${accessToken}` }, cache: "no-store" }),
-              ]);
-              const [userData, performerData] = await Promise.all([
-                userResponse.json().catch(() => ({})),
-                performerResponse.json().catch(() => ({})),
-              ]);
-              if (userResponse.ok && userData.user && performerResponse.ok && performerData.performer && !cancelled) {
-                setProfile({
-                  ...(userData.user as UserProfile),
-                  display_name: performerData.performer.name ?? null,
-                  user_type: "performer",
-                });
-              }
-            } catch (error) {
+          throw new Error("アカウント種別を確認できません");
+        }
+        if (!bootstrapData.performer) {
+          window.location.replace("/performer");
+          return;
+        }
+        const normalizedUser: UserProfile = {
+          ...(bootstrapData.user as UserProfile),
+          display_name: bootstrapData.performer.name ?? null,
+          user_type: "performer",
+        };
+        if (!cancelled) {
+          setProfile(normalizedUser);
+          setCoinBalance(Number(bootstrapData.coinBalance ?? 0));
+          setIsAdminAccount(Boolean(bootstrapData.isAdminAccount));
+        }
+        setHomeSession("performer", accessToken, normalizedUser, Number(bootstrapData.coinBalance ?? 0));
+      } catch (error) {
               console.error("演奏者プロフィール表示情報更新エラー:", error);
             }
           })();
