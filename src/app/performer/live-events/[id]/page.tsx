@@ -21,7 +21,8 @@ type LiveEventDetail = {
   status: string;
   participant_count: number;
   is_mine: boolean;
-  has_joined: boolean;\n  has_participated: boolean;
+  has_joined: boolean;
+  has_participated: boolean;
   performers: { name: string | null; users?: { display_name: string | null } | null } | null;
   participants: { name: string }[];
 };
