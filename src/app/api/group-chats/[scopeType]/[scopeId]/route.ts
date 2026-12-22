@@ -79,17 +79,30 @@ async function resolveMembership(scopeType: "live_event" | "lesson_offer", scope
 
     role = isHost ? "host" : "participant";
     if (event.status === "cancelled") {
-      // Cancellation snapshot is written by the DB trigger only for participants
-      // who were confirmed when the event itself was cancelled.
+      // The host may always read the room after cancellation. Other users need
+      // the DB snapshot created only for those confirmed at event cancellation.
       roomId = await ensureRoom(scopeType, scopeId);
+      if (isHost) {
+        role = "host";
+        const { data: hostMember, error: hostError } = await supabase
+          .from("group_chat_members").upsert({
+            room_id: roomId, user_id: userId, performer_id: performerId,
+            member_role: "host", access_mode: "read_only",
+            updated_at: new Date().toISOString(),
+          }, { onConflict: "room_id,user_id" })
+          .select("id, access_mode").single();
+        if (hostError) throw hostError;
+        return { roomId, member: hostMember };
+      }
       const { data: prior, error: priorError } = await supabase
         .from("group_chat_members").select("access_mode, member_role")
         .eq("room_id", roomId).eq("user_id", userId).maybeSingle();
       if (priorError) throw priorError;
-      if (!prior || prior.access_mode === "revoked") return null;
+      if (!prior || prior.access_mode !== "read_only") return null;
       authorized = true;
       accessMode = "read_only";
       role = prior.member_role;
+      return { roomId, member: prior };
     } else if (event.status === "completed") {
       authorized = isHost || participation?.status === "confirmed";
       accessMode = "read_only";
