@@ -1,0 +1,166 @@
+"use client";
+
+import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import liff from "@line/liff";
+
+type ScopeType = "live_event" | "lesson_offer";
+type Message = {
+  id: string;
+  message: string;
+  created_at: string;
+  sender_user_id: string;
+  sender_name: string;
+  isMine: boolean;
+};
+
+type Props = {
+  scopeType: ScopeType;
+  scopeId: string;
+  title: string;
+  backPath: string;
+};
+
+function token() {
+  const value = liff.getIDToken();
+  if (!value) throw new Error("LINEの本人確認情報を取得できません。再ログインしてください。");
+  return value;
+}
+
+function formatTime(value: string) {
+  return new Date(value).toLocaleString("ja-JP", {
+    month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit",
+  });
+}
+
+export default function GroupChat({ scopeType, scopeId, title, backPath }: Props) {
+  const router = useRouter();
+  const [messages, setMessages] = useState<Message[]>([]);
+  const [messageText, setMessageText] = useState("");
+  const [canPost, setCanPost] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [sending, setSending] = useState(false);
+  const [error, setError] = useState("");
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const endRef = useRef<HTMLDivElement | null>(null);
+
+  const load = useCallback(async (initial = false) => {
+    try {
+      const response = await fetch(
+        `/api/group-chats/${scopeType}/${scopeId}`,
+        { headers: { Authorization: `Bearer ${token()}` }, cache: "no-store" },
+      );
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "チャットを取得できませんでした。");
+      const container = containerRef.current;
+      const nearBottom = !container || container.scrollHeight - container.scrollTop - container.clientHeight < 140;
+      setMessages((previous) => {
+        const incoming = Array.isArray(data.messages) ? data.messages as Message[] : [];
+        const map = new Map(previous.map((item) => [item.id, item]));
+        for (const item of incoming) map.set(item.id, item);
+        return Array.from(map.values()).sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at));
+      });
+      setCanPost(data.canPost === true);
+      setError("");
+      if (initial || nearBottom) requestAnimationFrame(() => endRef.current?.scrollIntoView({ behavior: initial ? "auto" : "smooth" }));
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "チャットを取得できませんでした。");
+    } finally {
+      if (initial) setLoading(false);
+    }
+  }, [scopeType, scopeId]);
+
+  useEffect(() => {
+    let active = true;
+    let interval: ReturnType<typeof setInterval> | undefined;
+    (async () => {
+      try {
+        const liffId = process.env.NEXT_PUBLIC_LIFF_ID;
+        if (!liffId) throw new Error("LINEログインの設定がありません。");
+        await liff.init({ liffId, withLoginOnExternalBrowser: true });
+        if (!liff.isLoggedIn()) { liff.login(); return; }
+        if (!active) return;
+        await load(true);
+        if (active) interval = setInterval(() => { void load(false); }, 3000);
+      } catch (e) {
+        if (active) {
+          setError(e instanceof Error ? e.message : "チャットを初期化できませんでした。");
+          setLoading(false);
+        }
+      }
+    })();
+    return () => { active = false; if (interval) clearInterval(interval); };
+  }, [load]);
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const message = messageText.trim();
+    if (!message || sending || !canPost) return;
+    setSending(true);
+    setError("");
+    try {
+      const response = await fetch(`/api/group-chats/${scopeType}/${scopeId}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token()}` },
+        body: JSON.stringify({ message }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "メッセージを送信できませんでした。");
+      setMessageText("");
+      await load(false);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "メッセージを送信できませんでした。");
+    } finally {
+      setSending(false);
+    }
+  }
+
+  return (
+    <main className="mx-auto flex min-h-screen max-w-xl flex-col bg-gray-50 text-gray-900">
+      <header className="sticky top-0 z-10 border-b border-gray-800 bg-black px-4 pb-4 pt-3 text-white">
+        <button type="button" onClick={() => router.push(backPath)} className="py-2 text-sm text-gray-300">← 詳細に戻る</button>
+        <h1 className="mt-2 text-xl font-bold">💬 {title}</h1>
+        <p className="mt-1 text-xs text-gray-400">主催者・講師・参加確定者で共有するグループチャット</p>
+      </header>
+
+      {error && <p role="alert" className="mx-4 mt-3 rounded-xl bg-red-50 p-3 text-sm text-red-700">{error}</p>}
+
+      {loading ? (
+        <div className="flex flex-1 items-center justify-center text-sm text-gray-500">チャットを読み込み中…</div>
+      ) : (
+        <div ref={containerRef} className="flex-1 space-y-3 overflow-y-auto px-4 py-5 pb-32">
+          {messages.length === 0 ? (
+            <div className="flex min-h-[50vh] items-center justify-center text-center">
+              <div><div className="text-4xl">💬</div><p className="mt-3 font-semibold">まだメッセージはありません</p><p className="mt-1 text-sm text-gray-500">確認したいことや質問を共有しましょう。</p></div>
+            </div>
+          ) : messages.map((item) => (
+            <div key={item.id} className={`flex ${item.isMine ? "justify-end" : "justify-start"}`}>
+              <div className="flex max-w-[85%] flex-col">
+                {!item.isMine && <p className="mb-1 px-1 text-xs text-gray-500">{item.sender_name}</p>}
+                <div className={`rounded-2xl px-4 py-3 shadow-sm ${item.isMine ? "rounded-br-md bg-black text-white" : "rounded-bl-md border border-gray-100 bg-white"}`}>
+                  <p className="whitespace-pre-wrap break-words text-sm leading-6">{item.message}</p>
+                </div>
+                <p className={`mt-1 px-1 text-[11px] text-gray-400 ${item.isMine ? "text-right" : ""}`}>{formatTime(item.created_at)}</p>
+              </div>
+            </div>
+          ))}
+          <div ref={endRef} />
+        </div>
+      )}
+
+      {canPost ? (
+        <form onSubmit={submit} className="fixed bottom-0 left-0 right-0 border-t border-gray-200 bg-white/95 p-3 backdrop-blur">
+          <div className="mx-auto flex max-w-xl items-end gap-2">
+            <div className="flex-1 rounded-2xl border border-gray-200 bg-gray-50 px-3 py-2">
+              <textarea value={messageText} onChange={(event) => setMessageText(event.target.value)} rows={1} maxLength={1000} disabled={sending} placeholder="メッセージを入力…" className="max-h-32 w-full resize-y bg-transparent text-sm outline-none" />
+              <p className="text-right text-[10px] text-gray-400">{messageText.length}/1000</p>
+            </div>
+            <button type="submit" disabled={sending || !messageText.trim()} className="h-12 rounded-2xl bg-black px-4 font-bold text-white disabled:bg-gray-300">{sending ? "送信中…" : "送信"}</button>
+          </div>
+        </form>
+      ) : !loading ? (
+        <div className="border-t border-gray-200 bg-white px-4 py-4 text-center text-sm text-gray-500">このチャットは閲覧のみ利用できます。</div>
+      ) : null}
+    </main>
+  );
+}
