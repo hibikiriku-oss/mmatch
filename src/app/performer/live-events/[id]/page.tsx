@@ -21,7 +21,7 @@ type LiveEventDetail = {
   status: string;
   participant_count: number;
   is_mine: boolean;
-  has_joined: boolean;
+  has_joined: boolean;\n  has_participated: boolean;
   performers: { name: string | null; users?: { display_name: string | null } | null } | null;
   participants: { name: string }[];
 };
@@ -98,6 +98,15 @@ export default function PerformerLiveEventDetailPage() {
             <div><p className="text-gray-500">募集締切</p><p>{new Date(event.application_deadline).toLocaleString("ja-JP", { timeZone: "Asia/Tokyo" })}</p></div>
           </section>
           {event.description && <section><h2 className="font-bold">イベント内容</h2><p className="mt-2 whitespace-pre-wrap text-sm leading-6">{event.description}</p></section>}
+          {(event.is_mine || event.has_participated) && (
+            <button
+              type="button"
+              onClick={() => router.push(`/performer/live-events/${event.id}/chat`)}
+              className="w-full rounded-xl bg-black px-4 py-3 font-bold text-white"
+            >
+              💬 グループチャットを開く
+            </button>
+          )}
           <PublicMediaGallery scopeType="performer_profile" scopeId={event.host_performer_id} title="主催者プロフィール画像" />
           <section><h2 className="font-bold">観客</h2>{event.participants.length ? <ul className="mt-2 space-y-1 text-sm">{event.participants.map((participant, index) => <li key={index}>{participant.name}</li>)}</ul> : <p className="mt-2 text-sm text-gray-500">観客はまだいません</p>}</section>
         </article>
