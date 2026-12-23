@@ -630,9 +630,7 @@ export default function NewLessonOfferPage() {
             </h2>
 
             {estimatedRequiredCoins === null ? (
-              <p className="text-sm text-red-600">
-                レッスン料は0円以上の整数、定員は1〜100人で入力してください。
-              </p>
+              null
             ) : (
               <>
                 <p className="text-3xl font-bold text-gray-900">
@@ -667,7 +665,7 @@ export default function NewLessonOfferPage() {
           </div>
         </form>
       </div>
-    <FloatingFormError message={formError || (estimatedRequiredCoins === null ? "レッスン料は0円以上の整数、定員は1〜100人で入力してください。" : "")} onDismiss={() => setFormError("")} />
+    <FloatingFormError message={formError} onDismiss={() => setFormError("")} />
     </main>
   );
 }

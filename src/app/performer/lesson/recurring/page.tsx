@@ -513,9 +513,7 @@ export default function RecurringLessonPage() {
             ? `（${dates[0]} 〜 ${dates[dates.length - 1]}）`
             : ""}
         </p>
-        {dates.length > 16 && (
-          
-        )}
+
 
         <div className="grid grid-cols-2 gap-3">
           <label className="space-y-1">
