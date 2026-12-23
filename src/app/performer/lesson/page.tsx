@@ -310,7 +310,7 @@ export default function LessonListPage() {
             ← {returnToMyEvents ? "マイイベントに戻る" : viewMode === "mine" ? "募集するに戻る" : "各種オファーに戻る"}
           </button>
 
-          <div className="flex items-start justify-between gap-3">
+          <div>
             <div>
               <p className="text-sm text-gray-500">演奏者向け</p>
               <h1 className="text-2xl font-bold text-gray-900 mt-1">
@@ -326,18 +326,18 @@ export default function LessonListPage() {
             </div>
 
             {modeInitialized && LESSON_FEATURE_ENABLED && viewMode !== "others" && (
-              <div className="flex shrink-0 flex-col gap-2">
+              <div className="mt-4 flex flex-col gap-3">
                 <button
                   type="button"
                   onClick={() => router.push("/performer/lesson/new")}
-                  className="bg-black text-white rounded-xl px-3 py-3 text-sm font-bold"
+                  className="w-full rounded-xl bg-black px-4 py-3 text-sm font-bold text-white"
                 >
                   ＋ 単発募集
                 </button>
                 <button
                   type="button"
                   onClick={() => router.push("/performer/lesson/recurring")}
-                  className="border border-gray-300 bg-white text-gray-800 rounded-xl px-3 py-2 text-xs font-semibold"
+                  className="w-full rounded-xl border border-gray-300 bg-white px-4 py-3 text-sm font-bold text-gray-800"
                 >
                   🔁 定期募集
                 </button>
