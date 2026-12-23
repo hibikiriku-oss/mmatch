@@ -110,7 +110,16 @@ export default function LiveEventsPage() {
   }
 
   return <main className="mx-auto min-h-screen max-w-3xl px-4 py-6 text-gray-900">
-    <div className="mb-5 flex items-center justify-between gap-3"><div><button onClick={() => router.push(returnToMyEvents ? "/performer/my-events" : mode === "host" ? "/performer/home?menu=recruit" : "/performer/home?menu=offers")} className="mb-2 text-sm text-blue-700">← {returnToMyEvents ? "マイイベントに戻る" : mode === "host" ? "募集するに戻る" : "各種オファーに戻る"}</button><h1 className="text-2xl font-bold">{mode === "discover" ? "🎤 ライブを探す" : mode === "host" ? "🎤 ライブ集客" : "🎤 ライブ募集"}</h1><p className="mt-1 text-sm text-gray-600">{mode === "discover" ? "バンドや演奏者が主催するライブを探して観覧できます" : mode === "host" ? "自分のライブを登録して、観客を募集できます" : "ライブの観客を募集できます。観覧申込は1人ずつ受け付け、申し込みと同時に確定します"}</p></div>{modeInitialized && mode !== "discover" && <button onClick={() => setShowForm(!showForm)} className="rounded-xl bg-black px-4 py-3 text-sm font-semibold text-white">{showForm ? "閉じる" : "+ 募集する"}</button>}</div>
+    <div className="mb-5">
+      <div>
+        <button onClick={() => router.push(returnToMyEvents ? "/performer/my-events" : mode === "host" ? "/performer/home?menu=recruit" : "/performer/home?menu=offers")} className="mb-2 text-sm text-blue-700">← {returnToMyEvents ? "マイイベントに戻る" : mode === "host" ? "募集するに戻る" : "各種オファーに戻る"}</button>
+        <h1 className="text-2xl font-bold">{mode === "discover" ? "🎤 ライブを探す" : mode === "host" ? "🎤 ライブ集客" : "🎤 ライブ募集"}</h1>
+        <p className="mt-1 text-sm text-gray-600">{mode === "discover" ? "バンドや演奏者が主催するライブを探して観覧できます" : mode === "host" ? "自分のライブを登録して、観客を募集できます" : "ライブの観客を募集できます。観覧申込は1人ずつ受け付け、申し込みと同時に確定します"}</p>
+      </div>
+      {modeInitialized && mode !== "discover" && (
+        <button onClick={() => setShowForm(!showForm)} className="mt-4 w-full rounded-xl bg-black px-4 py-3 text-sm font-bold text-white">{showForm ? "閉じる" : "+ 募集する"}</button>
+      )}
+    </div>
     {error && <p role="alert" className="mb-4 rounded-xl bg-red-50 p-3 text-sm text-red-700">{error}</p>}{notice && <p className="mb-4 rounded-xl bg-green-50 p-3 text-sm text-green-800">{notice}</p>}
     {modeInitialized && mode !== "discover" && showForm && <form onSubmit={submit} className="mb-6 space-y-3 rounded-2xl border border-gray-200 p-4 shadow-sm"><h2 className="text-lg font-bold">ライブ募集を作成</h2>
       <label className="block text-sm font-medium">募集タイトル<input required maxLength={100} className={`${field} mt-1`} value={form.title} onChange={e => setForm({ ...form, title: e.target.value })} placeholder="例：週末ジャムセッション" /></label>
