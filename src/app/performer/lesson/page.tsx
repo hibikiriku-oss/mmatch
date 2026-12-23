@@ -507,9 +507,9 @@ export default function LessonListPage() {
             {filteredOffers.map((offer) => {
               const teacher = offer.performers;
               const teacherName =
-                teacher?.users?.display_name ||
                 teacher?.name ||
-                "演奏者";
+                teacher?.users?.display_name ||
+                "先生";
 
               const targetLevels = (offer.target_levels || []).filter(
                 (level) => levelOptions.includes(level)
