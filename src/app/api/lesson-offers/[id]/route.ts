@@ -302,6 +302,7 @@ const performer = await getCurrentPerformer(verified.userId);
       endTime,
       lessonFee,
       capacity,
+      address,
     } = body;
 
     if (
@@ -422,8 +423,19 @@ const performer = await getCurrentPerformer(verified.userId);
       );
     }
 
+    if (
+      address !== undefined &&
+      address !== null &&
+      (typeof address !== "string" || address.trim().length > 500)
+    ) {
+      return NextResponse.json(
+        { error: "住所は500文字以内で入力してください" },
+        { status: 400 }
+      );
+    }
+
     const { data, error } = await supabase.rpc(
-      "update_lesson_offer_with_levels",
+      "update_lesson_offer_with_address",
       {
         p_offer_id: id,
         p_performer_id: performer.id,
@@ -438,6 +450,7 @@ const performer = await getCurrentPerformer(verified.userId);
         p_lesson_fee: lessonFee,
         p_capacity: capacity,
         p_target_levels: normalizedTargetLevels,
+        p_address: typeof address === "string" ? address.trim() : "",
       }
     );
 
