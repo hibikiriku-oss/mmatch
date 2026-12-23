@@ -34,6 +34,26 @@ export default function MediaAssetManager({
     });
     const data = await response.json();
     if (!response.ok) throw new Error(data.error || "画像を取得できませんでした");
+    if (!didAttemptPreviousReuse.current) {
+      didAttemptPreviousReuse.current = true;
+      const previousMedia = Array.isArray(data.previousMedia) ? data.previousMedia : [];
+      if (!(data.media ?? []).length && previousMedia.length) {
+        for (const previous of previousMedia) {
+          const form = new FormData();
+          form.set("scopeType", scopeType);
+          form.set("scopeId", scopeId);
+          form.set("slotIndex", String(previous.slotIndex));
+          form.set("sourceAssetId", previous.id);
+          const reuseResponse = await fetch("/api/media-assets", { method: "POST", headers: { Authorization: "Bearer " + token() }, body: form });
+          const reuseData = await reuseResponse.json();
+          if (!reuseResponse.ok) throw new Error(reuseData.error || "前回の画像を引き継げませんでした");
+        }
+        setReusedPrevious(true);
+        const refreshed = await fetch("/api/media-assets?scopeType=" + encodeURIComponent(scopeType) + "&scopeId=" + encodeURIComponent(scopeId), { headers: { Authorization: "Bearer " + token() }, cache: "no-store" });
+        data = await refreshed.json();
+        if (!refreshed.ok) throw new Error(data.error || "引き継いだ画像を取得できませんでした");
+      }
+    }
     setItems(data.media ?? []);
     setCanUseExtra(Boolean(data.canUseExtraImages));
     if (scopeType !== "performer_profile" && scopeType !== "facility_profile") {
