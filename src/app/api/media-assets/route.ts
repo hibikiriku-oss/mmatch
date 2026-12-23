@@ -329,7 +329,27 @@ export async function GET(request: NextRequest) {
         width: asset.width, height: asset.height, createdAt: asset.created_at,
       };
     }));
-    return NextResponse.json({ success: true, media, canUseExtraImages: isProfile ? false : canViewExtra }, {
+    // Reuse images from the most recent still-owned listing when this is a new empty listing.
+    let previousMedia: Array<{ id: string; slotIndex: number; url: string; width: number; height: number }> = [];
+    if (!isProfile && visibleAssets.length === 0) {
+      const { data: recent } = await db.from("media_assets")
+        .select("scope_id").eq("owner_user_id", user.id).eq("scope_type", scope)
+        .eq("is_deleted", false).neq("scope_id", scopeId)
+        .order("created_at", { ascending: false }).limit(1).maybeSingle();
+      if (recent?.scope_id && await ownsScope(db, user.id, scope, recent.scope_id)) {
+        const { data: recentAssets } = await db.from("media_assets")
+          .select("id,slot_index,storage_path,width,height")
+          .eq("owner_user_id", user.id).eq("scope_type", scope).eq("scope_id", recent.scope_id)
+          .eq("is_deleted", false).order("slot_index", { ascending: true });
+        const eligible = (recentAssets ?? []).filter((asset) => asset.slot_index === 0 || canViewExtra);
+        previousMedia = await Promise.all(eligible.map(async (asset) => {
+          const { data: signed, error: signedError } = await db.storage.from(BUCKET).createSignedUrl(asset.storage_path, 300);
+          if (signedError || !signed?.signedUrl) throw signedError ?? new Error("Previous media URL signing failed");
+          return { id: asset.id, slotIndex: asset.slot_index, url: signed.signedUrl, width: asset.width, height: asset.height };
+        }));
+      }
+    }
+    return NextResponse.json({ success: true, media, previousMedia, canUseExtraImages: isProfile ? false : canViewExtra }, {
       headers: { "Cache-Control": "no-store, no-cache, must-revalidate" },
     });
   } catch (error) {
