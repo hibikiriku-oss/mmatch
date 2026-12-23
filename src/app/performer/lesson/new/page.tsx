@@ -329,7 +329,7 @@ export default function NewLessonOfferPage() {
       <h1 className="text-xl font-bold">レッスン募集を登録しました</h1>
       <p className="text-sm text-gray-600">掲載する画像があれば追加してください。画像の追加は後からでも行えます。</p>
       <MediaAssetManager scopeType="lesson_offer" scopeId={createdOfferId} title="レッスン募集画像" />
-      <button type="button" onClick={() => { window.location.href = "/performer/lesson"; }} className="w-full rounded-xl bg-black py-3 font-bold text-white">完了</button>
+      <button type="button" onClick={() => { router.push("/performer/lesson"); }} className="w-full rounded-xl bg-black py-3 font-bold text-white">完了</button>
     </div></main>;
   }
 
@@ -340,7 +340,7 @@ export default function NewLessonOfferPage() {
           <button
             type="button"
             onClick={() => {
-              window.location.href = "/performer/lesson";
+              router.push("/performer/lesson");
             }}
             className="text-sm text-gray-500 mb-4"
           >
