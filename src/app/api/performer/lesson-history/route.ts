@@ -133,18 +133,14 @@ export async function GET(request: NextRequest) {
       status
     `;
 
-    // 講師として作成した募集
-    const { data: ownedOffers, error: ownedError } = await supabase
-      .from("lesson_offers")
-      .select(offerColumns)
-      .eq("performer_id", performerId)
-      .order("created_at", { ascending: false });
-
-    if (ownedError) throw ownedError;
-
-    // 受講者として応募した履歴
-    const { data: applications, error: applicationsError } =
-      await supabase
+    // 講師募集と受講応募は独立した取得なので並列化する。
+    const [ownedResult, applicationsResult] = await Promise.all([
+      supabase
+        .from("lesson_offers")
+        .select(offerColumns)
+        .eq("performer_id", performerId)
+        .order("created_at", { ascending: false }),
+      supabase
         .from("lesson_applications")
         .select(`
           id,
@@ -156,9 +152,13 @@ export async function GET(request: NextRequest) {
           created_at
         `)
         .eq("applicant_performer_id", performerId)
-        .order("created_at", { ascending: false });
+        .order("created_at", { ascending: false }),
+    ]);
 
-    if (applicationsError) throw applicationsError;
+    if (ownedResult.error) throw ownedResult.error;
+    if (applicationsResult.error) throw applicationsResult.error;
+    const ownedOffers = ownedResult.data || [];
+    const applications = applicationsResult.data || [];
 
     const offerIds = Array.from(
       new Set((applications || []).map((item) => item.lesson_offer_id))
