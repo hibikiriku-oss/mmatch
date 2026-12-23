@@ -210,7 +210,20 @@ if (idToken) {
               offer.performer_id === currentPerformerId
           ),
           my_application_status: myApplicationStatus,
-          my_application: myApplication,
+          my_application: myApplication ? {
+            id: myApplication.id,
+            lessonOfferId: id,
+            message: null,
+            status: myApplication.status,
+            matchedAt: null,
+            createdAt: "",
+            applicant: null,
+            teacherCompletionReportedAt: myApplication.teacher_completion_reported_at,
+            studentCompletionReportedAt: myApplication.student_completion_reported_at,
+            completedAt: myApplication.completed_at,
+            completionDisputedAt: myApplication.completion_disputed_at,
+            completionDisputeReason: myApplication.completion_dispute_reason,
+          } : null,
         },
       },
       { headers: { "Cache-Control": "no-store, no-cache, must-revalidate" } }
