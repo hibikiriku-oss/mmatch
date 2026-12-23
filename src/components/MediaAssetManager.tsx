@@ -17,6 +17,8 @@ export default function MediaAssetManager({
   const [busy, setBusy] = useState(false);
   const [busyLabel, setBusyLabel] = useState("");
   const [error, setError] = useState("");
+  const [reusedPrevious, setReusedPrevious] = useState(false);
+  const didAttemptPreviousReuse = useRef(false);
   const fileRef = useRef<HTMLInputElement>(null);
   const isProfile = scopeType === "performer_profile" || scopeType === "facility_profile";
 
