@@ -506,10 +506,7 @@ export default function LessonListPage() {
           <div className="space-y-4">
             {filteredOffers.map((offer) => {
               const teacher = offer.performers;
-              const teacherName =
-                teacher?.name ||
-                teacher?.users?.display_name ||
-                "先生";
+              const teacherName = teacher?.name || "先生";
 
               const targetLevels = (offer.target_levels || []).filter(
                 (level) => levelOptions.includes(level)
