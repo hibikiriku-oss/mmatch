@@ -114,6 +114,16 @@ export async function POST(request: NextRequest) {
     if (isPerformerScope && user.user_type !== "performer") return NextResponse.json({ error: "演奏者アカウントで操作してください" }, { status: 403 });
     if (!isPerformerScope && user.user_type !== "facility") return NextResponse.json({ error: "施設アカウントで操作してください" }, { status: 403 });
     if (!await ownsScope(db, user.id, scope, scopeId)) return NextResponse.json({ error: "対象データを編集する権限がありません" }, { status: 403 });
+    const { data: subscription } = await db.from("media_option_subscriptions").select("id")
+      .eq("user_id", user.id).eq("option_key", "listing_extra_images").in("status", ["active", "cancel_at_period_end"])
+      .gt("current_period_end", new Date().toISOString()).maybeSingle();
+    const isProfile = scope === "performer_profile" || scope === "facility_profile";
+    if (slot > 0 && (isProfile || !subscription)) {
+      return NextResponse.json({ error: "2枚目以降の画像には追加画像オプションが必要です" }, { status: 403 });
+    }
+    const { data: previousAsset } = await db.from("media_assets").select("storage_path")
+      .eq("scope_type", scope).eq("scope_id", scopeId).eq("slot_index", slot)
+      .eq("owner_user_id", user.id).eq("is_deleted", false).maybeSingle();
 
     if (isReuseRequest) {
       const { data: sourceAsset } = await db.from("media_assets")
@@ -134,9 +144,9 @@ export async function POST(request: NextRequest) {
         return NextResponse.json({ error: "前回の画像を引き継げませんでした" }, { status: 500 });
       }
       if (previousAsset?.storage_path && previousAsset.storage_path !== sourceAsset.storage_path) {
-        const { count } = await db.from("media_assets").select("id", { count: "exact", head: true })
+        const { count, error: referenceCountError } = await db.from("media_assets").select("id", { count: "exact", head: true })
           .eq("storage_path", previousAsset.storage_path).eq("is_deleted", false);
-        if ((count ?? 0) === 0) {
+        if (!referenceCountError && count === 0) {
           const { error: cleanupError } = await db.storage.from(BUCKET).remove([previousAsset.storage_path]);
           if (cleanupError) logSafeServerError("Previous media object cleanup deferred:", cleanupError);
         }
@@ -156,17 +166,6 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "画像はWebP形式・長辺1600px以内にしてください" }, { status: 400 });
     }
 
-    const { data: subscription } = await db.from("media_option_subscriptions").select("id")
-      .eq("user_id", user.id).eq("option_key", "listing_extra_images").in("status", ["active", "cancel_at_period_end"])
-      .gt("current_period_end", new Date().toISOString()).maybeSingle();
-    const isProfile = scope === "performer_profile" || scope === "facility_profile";
-    if (slot > 0 && (isProfile || !subscription)) {
-      return NextResponse.json({ error: "2枚目以降の画像には追加画像オプションが必要です" }, { status: 403 });
-    }
-
-    const { data: previousAsset } = await db.from("media_assets").select("storage_path")
-      .eq("scope_type", scope).eq("scope_id", scopeId).eq("slot_index", slot)
-      .eq("owner_user_id", user.id).eq("is_deleted", false).maybeSingle();
 
     const path = `${user.id}/${scope}/${scopeId}/${slot}-${crypto.randomUUID()}.webp`;
     const { error: uploadError } = await db.storage.from(BUCKET).upload(path, bytes, { contentType: "image/webp", upsert: true, cacheControl: "3600" });
@@ -185,9 +184,9 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "画像情報を保存できませんでした" }, { status: 500 });
     }
     if (previousAsset?.storage_path && previousAsset.storage_path !== path) {
-      const { count } = await db.from("media_assets").select("id", { count: "exact", head: true })
+      const { count, error: referenceCountError } = await db.from("media_assets").select("id", { count: "exact", head: true })
         .eq("storage_path", previousAsset.storage_path).eq("is_deleted", false);
-      if ((count ?? 0) === 0) {
+      if (!referenceCountError && count === 0) {
         const { error: cleanupError } = await db.storage.from(BUCKET).remove([previousAsset.storage_path]);
         if (cleanupError) logSafeServerError("Previous media object cleanup deferred:", cleanupError);
       }
@@ -273,9 +272,9 @@ export async function DELETE(request: NextRequest) {
     const { error } = await db.from("media_assets").update({ is_deleted: true, updated_at: new Date().toISOString() })
       .eq("id", asset.id).eq("owner_user_id", user.id).eq("storage_path", asset.storage_path);
     if (error) return NextResponse.json({ error: "画像情報を更新できませんでした" }, { status: 500 });
-    const { count } = await db.from("media_assets").select("id", { count: "exact", head: true })
+    const { count, error: referenceCountError } = await db.from("media_assets").select("id", { count: "exact", head: true })
       .eq("storage_path", asset.storage_path).eq("is_deleted", false);
-    if ((count ?? 0) === 0) {
+    if (!referenceCountError && count === 0) {
       const { error: removeError } = await db.storage.from(BUCKET).remove([asset.storage_path]);
       if (removeError) logSafeServerError("Media object cleanup deferred:", removeError);
     }
