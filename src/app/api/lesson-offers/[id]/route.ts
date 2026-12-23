@@ -206,9 +206,6 @@ if (idToken) {
                 : null,
             };
           })(),
-                };
-              })
-            : null,
           is_mine: Boolean(
             currentPerformerId &&
               offer.performer_id === currentPerformerId
