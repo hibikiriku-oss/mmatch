@@ -5,6 +5,8 @@ import FloatingFormError from "@/components/FloatingFormError";
 
 import { instrumentOptions, genreOptions } from "@/lib/music-options";
 import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import { initializeLiff } from "@/lib/liff-client";
 import liff from "@line/liff";
 import MediaAssetManager from "@/components/MediaAssetManager";
 import { LESSON_FEATURE_ENABLED } from "@/lib/feature-flags";
@@ -41,6 +43,7 @@ function parseCustomValues(value: string) {
 }
 
 export default function NewLessonOfferPage() {
+  const router = useRouter();
   const [createdOfferId, setCreatedOfferId] = useState("");
   const [lineUserId, setLineUserId] = useState("");
   const [title, setTitle] = useState("");
@@ -109,16 +112,7 @@ export default function NewLessonOfferPage() {
   useEffect(() => {
     async function initLiff() {
       try {
-        const liffId = process.env.NEXT_PUBLIC_LIFF_ID;
-
-        if (!liffId) {
-          throw new Error("NEXT_PUBLIC_LIFF_IDが設定されていません");
-        }
-
-        await liff.init({
-          liffId,
-          withLoginOnExternalBrowser: true,
-        });
+        await initializeLiff();
 
         if (!liff.isLoggedIn()) {
           liff.login();
@@ -319,7 +313,7 @@ export default function NewLessonOfferPage() {
           : "レッスン募集を登録しました！"
       );
 
-      window.location.href = "/performer/lesson";
+      router.push("/performer/lesson");
     } catch (error) {
       console.error("レッスン募集登録エラー:", error);
       alert("通信エラーが発生しました。もう一度お試しください。");
