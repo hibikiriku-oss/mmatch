@@ -510,9 +510,9 @@ export default function LessonDetailPage() {
     : offer.performers;
 
   const teacherName =
-    performer?.users?.display_name ||
     performer?.name ||
-    "演奏者";
+    performer?.users?.display_name ||
+    "先生";
 
   const isOpen = offer.status === "open";
 
