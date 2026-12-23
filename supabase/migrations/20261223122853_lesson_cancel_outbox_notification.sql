@@ -7,7 +7,7 @@ DECLARE
 BEGIN
   SELECT pg_get_functiondef('public.cancel_lesson_application_with_refund(uuid,uuid)'::regprocedure)
     INTO v_def;
-  v_def := replace(v_def, E'\\r\\n', E'\\n');
+  v_def := replace(v_def, E'\r\n', E'\n');
   v_old := '  v_fee_amount integer;' || E'\n';
   v_new := v_old ||
     '  v_recipient_line_user_id text;' || E'\n' ||

@@ -8,7 +8,7 @@ DECLARE
 BEGIN
   SELECT pg_get_functiondef('public.cancel_lesson_application_with_refund(uuid,uuid)'::regprocedure)
     INTO v_def;
-  v_def := replace(v_def, E'\\r\\n', E'\\n');
+  v_def := replace(v_def, E'\r\n', E'\n');
   v_old := '  v_source_id uuid;' || E'\n';
   v_new := '  v_source_id uuid;' || E'\n' || '  v_fee_amount integer;' || E'\n';
   IF position(v_old in v_def) = 0 THEN
@@ -51,7 +51,7 @@ BEGIN
 
   SELECT pg_get_functiondef('public.withdraw_user_account(text)'::regprocedure)
     INTO v_def;
-  v_def := replace(v_def, E'\\r\\n', E'\\n');
+  v_def := replace(v_def, E'\r\n', E'\n');
   v_old := '    WHERE la.status = ''matched''' || E'\n' ||
     '      AND (' || E'\n' ||
     '        teacher.user_id = v_user.id' || E'\n' ||

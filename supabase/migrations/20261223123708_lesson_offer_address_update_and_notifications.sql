@@ -64,7 +64,7 @@ DO $notification$
 DECLARE v_def text; v_old text; v_new text;
 BEGIN
   SELECT pg_get_functiondef('public.enqueue_lesson_offer_update_line_notifications()'::regprocedure) INTO v_def;
-  v_def := replace(v_def, E'\\r\\n', E'\\n');
+  v_def := replace(v_def, E'\r\n', E'\n');
   v_old := '     AND NEW.area IS NOT DISTINCT FROM OLD.area' || E'\n';
   v_new := v_old || '     AND NEW.address IS NOT DISTINCT FROM OLD.address' || E'\n';
   IF position(v_old in v_def) = 0 THEN RAISE EXCEPTION 'lesson update notification comparison anchor changed'; END IF;
