@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
+import { drainLineNotificationOutbox } from "@/lib/line-notification-outbox";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -21,16 +22,17 @@ export async function GET(request: NextRequest) {
       console.error("レッスン自動完了RPCエラー:", error.code ?? error.name);
       return NextResponse.json({ error: "レッスン自動完了に失敗しました。" }, { status: 500 });
     }
-    const { data: rows, error: claimError } = await supabase.rpc("claim_line_notification_outbox", { p_limit: 5 });
-    let sent = 0;
-    let retried = 0;
-    if (!claimError) {
-      // The shared outbox cron performs actual LINE delivery; this endpoint only enqueues
-      // completion notices transactionally and leaves delivery to that existing worker.
-      const claimed = Array.isArray(rows) ? rows.length : 0;
-      return NextResponse.json({ success: true, completedCount: data ?? 0, outboxClaimed: claimed, deliveryDeferred: true });
-    }
-    return NextResponse.json({ success: true, completedCount: data ?? 0, deliveryDeferred: true });
+    const delivery = await drainLineNotificationOutbox(supabase, 5);
+    return NextResponse.json({
+      success: true,
+      completedCount: data ?? 0,
+      notifications: {
+        claimed: delivery.claimed,
+        sent: delivery.sent,
+        retried: delivery.retried,
+        failedToRecord: delivery.failedToRecord,
+      },
+    });
   } catch (error) {
     console.error("レッスン自動完了APIエラー:", error instanceof Error ? error.name : "UNKNOWN");
     return NextResponse.json({ error: "レッスン自動完了に失敗しました。" }, { status: 500 });
