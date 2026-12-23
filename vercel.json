@@ -13,6 +13,10 @@
       "schedule": "0 2 * * *"
     },
     {
+      "path": "/api/cron/auto-complete-lessons",
+      "schedule": "0 3 * * *"
+    },
+    {
       "path": "/api/cron/media-option-renewals",
       "schedule": "5 15 * * *"
     },
