@@ -1,5 +1,5 @@
 const SUPABASE_PROJECTS = {
-  preview: "extzbhouezlbwuiicnlz",
+  preview: "ejrprzejzypjkpcynhtf",
   production: "wfsgrtmnrjbachpimdpj",
 } as const;
 

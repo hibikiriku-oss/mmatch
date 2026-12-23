@@ -169,6 +169,20 @@ if (idToken) {
       );
     }
 
+    let myApplicationStatus: string | null = null;
+    let myApplication: any = null;
+    if (currentPerformerId && offer.performer_id !== currentPerformerId) {
+      const { data, error: myApplicationError } = await (supabase as any)
+        .from("lesson_applications")
+        .select("id, status, teacher_completion_reported_at, student_completion_reported_at, completed_at, completion_disputed_at, completion_dispute_reason")
+        .eq("lesson_offer_id", id)
+        .eq("applicant_performer_id", currentPerformerId)
+        .maybeSingle();
+      if (myApplicationError) throw myApplicationError;
+      myApplication = data;
+      myApplicationStatus = myApplication?.status ?? null;
+    }
+
     return NextResponse.json(
       {
         success: true,
@@ -195,6 +209,21 @@ if (idToken) {
             currentPerformerId &&
               offer.performer_id === currentPerformerId
           ),
+          my_application_status: myApplicationStatus,
+          my_application: myApplication ? {
+            id: myApplication.id,
+            lessonOfferId: id,
+            message: null,
+            status: myApplication.status,
+            matchedAt: null,
+            createdAt: "",
+            applicant: null,
+            teacherCompletionReportedAt: myApplication.teacher_completion_reported_at,
+            studentCompletionReportedAt: myApplication.student_completion_reported_at,
+            completedAt: myApplication.completed_at,
+            completionDisputedAt: myApplication.completion_disputed_at,
+            completionDisputeReason: myApplication.completion_dispute_reason,
+          } : null,
         },
       },
       { headers: { "Cache-Control": "no-store, no-cache, must-revalidate" } }
@@ -273,6 +302,7 @@ const performer = await getCurrentPerformer(verified.userId);
       endTime,
       lessonFee,
       capacity,
+      address,
     } = body;
 
     if (
@@ -393,8 +423,19 @@ const performer = await getCurrentPerformer(verified.userId);
       );
     }
 
+    if (
+      address !== undefined &&
+      address !== null &&
+      (typeof address !== "string" || address.trim().length > 500)
+    ) {
+      return NextResponse.json(
+        { error: "住所は500文字以内で入力してください" },
+        { status: 400 }
+      );
+    }
+
     const { data, error } = await supabase.rpc(
-      "update_lesson_offer_with_levels",
+      "update_lesson_offer_with_address",
       {
         p_offer_id: id,
         p_performer_id: performer.id,
@@ -409,6 +450,7 @@ const performer = await getCurrentPerformer(verified.userId);
         p_lesson_fee: lessonFee,
         p_capacity: capacity,
         p_target_levels: normalizedTargetLevels,
+        p_address: typeof address === "string" ? address.trim() : "",
       }
     );
 

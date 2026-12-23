@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createLazySupabaseClient } from "@/lib/supabase-server";
 import { verifyLineIdToken } from "@/lib/line-auth";
+import { drainLineNotificationOutbox } from "@/lib/line-notification-outbox";
 
 const supabase = createLazySupabaseClient(undefined);
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -33,6 +34,13 @@ export async function POST(
       return NextResponse.json({ error: "レッスンのキャンセルに失敗しました" }, { status: 409 });
     }
     if (!data?.success) return NextResponse.json({ error: data?.errorMessage ?? "キャンセルできませんでした" }, { status: 409 });
+    if (!data.alreadyCancelled) {
+      try {
+        await drainLineNotificationOutbox(supabase, 5);
+      } catch (notificationError) {
+        console.error("レッスンキャンセル通知Outbox処理エラー:", notificationError instanceof Error ? notificationError.name : "UNKNOWN");
+      }
+    }
     return NextResponse.json({
       success: true,
       refundAmount: data.refundAmount ?? 0,

@@ -37,11 +37,30 @@ export async function GET(request: NextRequest, context: Context) {
     const { data, error } = await supabase.from("live_events").select(`id,host_performer_id,title,description,area,venue,event_date,start_time,end_time,spectator_fee_yen_per_person,capacity,min_participants,application_deadline,status,created_at,performers!live_events_host_performer_id_fkey(name,users!inner(display_name,picture_url)),live_event_participants(id,performer_id,status,joined_at,performers(name,users(display_name,picture_url)))`).eq("id", id).maybeSingle();
     if (error) throw error;
     if (!data) return NextResponse.json({ error: "募集が見つかりません" }, { status: 404 });
-    const participants = (data.live_event_participants || []).filter((p: any) => p.status === "confirmed");
-    const host = Array.isArray(data.performers) ? data.performers[0] : data.performers;
-    return NextResponse.json({ success: true, event: { ...data, performers: host ? { name: host.name, users: Array.isArray(host.users) ? host.users[0] : host.users } : null,
-      participant_count: participants.length, is_mine: data.host_performer_id === auth.performerId,
-      has_joined: participants.some((p: any) => p.performer_id === auth.performerId),
+    // Do not return the raw participant relation: it contains internal IDs,
+    // performer IDs, and join timestamps that the client does not need.
+    const {
+      live_event_participants: participantRows,
+      performers: hostRelation,
+      ...eventFields
+    } = data;
+    const participants = (participantRows || []).filter((p: any) => p.status === "confirmed");
+    const host = Array.isArray(hostRelation) ? hostRelation[0] : hostRelation;
+    const isMine = data.host_performer_id === auth.performerId;
+    const hasJoined = participants.some((p: any) => p.performer_id === auth.performerId);
+    let hasParticipated = isMine || hasJoined;
+    if (data.status === "cancelled" && !isMine) {
+      hasParticipated = false;
+      const { data: room } = await supabase.from("group_chat_rooms").select("id").eq("live_event_id", id).maybeSingle();
+      if (room) {
+        const { data: member } = await supabase.from("group_chat_members").select("id").eq("room_id", room.id).eq("performer_id", auth.performerId).eq("access_mode", "read_only").maybeSingle();
+        hasParticipated = Boolean(member);
+      }
+    }
+    return NextResponse.json({ success: true, event: { ...eventFields, performers: host ? { name: host.name, users: Array.isArray(host.users) ? host.users[0] : host.users } : null,
+      participant_count: participants.length, is_mine: isMine,
+      has_joined: hasJoined,
+      has_participated: hasParticipated,
       participants: participants.map((p: any) => { const performer = Array.isArray(p.performers) ? p.performers[0] : p.performers; const user = performer?.users; return { name: performer?.name || (Array.isArray(user) ? user[0]?.display_name : user?.display_name) || "参加者" }; }) } }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     console.error("ライブ募集詳細APIエラー:", error instanceof Error ? error.name : "UNKNOWN");

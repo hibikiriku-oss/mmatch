@@ -34,6 +34,7 @@ type LessonOffer = {
   instruments: string[] | null;
   genres: string[] | null;
   area: string | null;
+  address?: string | null;
   lesson_date: string | null;
   start_time: string | null;
   end_time: string | null;
@@ -93,6 +94,7 @@ export default function EditLessonOfferPage() {
   const [description, setDescription] = useState("");
   const [prefecture, setPrefecture] = useState("愛知県");
   const [municipality, setMunicipality] = useState("");
+  const [address, setAddress] = useState("");
 
   const [instruments, setInstruments] = useState<string[]>([]);
   const [customInstruments, setCustomInstruments] = useState("");
@@ -207,6 +209,7 @@ const loadOffer = useCallback(
       setDescription(offer.description || "");
       setPrefecture(areaParts.prefecture);
       setMunicipality(areaParts.municipality);
+      setAddress(offer.address || "");
 
       const savedInstruments = offer.instruments || [];
       setInstruments(savedInstruments.filter((item) => instrumentOptions.includes(item)));
@@ -374,6 +377,7 @@ const response = await fetch(`/api/lesson-offers/${offerId}`, {
           area: municipality.trim()
             ? `${prefecture}${municipality.trim()}`
             : prefecture,
+          address: address.trim(),
           lessonDate: lessonDate || null,
           startTime: startTime || null,
           endTime: endTime || null,
@@ -610,6 +614,16 @@ const response = await fetch(`/api/lesson-offers/${offerId}`, {
               value={municipality}
               onChange={(e) => setMunicipality(e.target.value)}
               placeholder="例：名古屋市中区"
+            />
+          </label>
+          <label style={{ display: "block", marginTop: 12 }}>
+            住所・会場の詳細（任意）
+            <input
+              style={inputStyle}
+              value={address}
+              onChange={(e) => setAddress(e.target.value)}
+              maxLength={500}
+              placeholder="例：会場名、建物名、番地など"
             />
           </label>
         </section>

@@ -41,6 +41,7 @@ type LessonOffer = {
   status: string;
   created_at?: string;
   is_mine: boolean;
+  my_application_status?: string | null;
   performers?: Performer | Performer[] | null;
 };
 
@@ -65,6 +66,11 @@ type LessonApplication = {
   matchedAt: string | null;
   createdAt: string;
   applicant: LessonApplicant | null;
+  teacherCompletionReportedAt?: string | null;
+  studentCompletionReportedAt?: string | null;
+  completedAt?: string | null;
+  completionDisputedAt?: string | null;
+  completionDisputeReason?: string | null;
 };
 
 function listText(values?: string[] | null) {
@@ -160,6 +166,8 @@ export default function LessonDetailPage() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [applications, setApplications] = useState<LessonApplication[]>([]);
+  const [myApplication, setMyApplication] = useState<LessonApplication | null>(null);
+  const [completionActionId, setCompletionActionId] = useState("");
   const [applicationsLoading, setApplicationsLoading] = useState(false);
   const [applicationsError, setApplicationsError] = useState("");
 
@@ -243,6 +251,7 @@ export default function LessonDetailPage() {
       }
 
       setOffer(data.offer);
+      setMyApplication(data.offer.my_application ?? null);
 
       if (data.offer?.is_mine) {
         await loadApplications(data.offer.id);
@@ -431,6 +440,46 @@ export default function LessonDetailPage() {
     }
   }
 
+  async function handleCompletionReport(applicationId: string) {
+    if (completionActionId) return;
+    const confirmed = window.confirm("このレッスンの実施が完了したことを報告しますか？\n双方が報告すると直ちに完了となり、片方のみの場合は7日後に自動完了します。");
+    if (!confirmed) return;
+    setCompletionActionId(applicationId); setError(""); setNotice("");
+    try {
+      const idToken = liff.getIDToken();
+      if (!idToken) throw new Error("LINEの本人確認情報を取得できません。再ログインしてください。");
+      const response = await fetch(`/api/lesson-applications/${applicationId}/completion`, {
+        method: "POST", headers: { Authorization: `Bearer ${idToken}` }, cache: "no-store",
+      });
+      const data = await response.json();
+      if (!response.ok || !data.success) throw new Error(data.error || "完了報告できませんでした。");
+      setNotice(data.completed ? "双方の完了報告が揃い、レッスンが完了しました。" : "完了報告を受け付けました。相手の報告後、または7日後に完了します。");
+      await loadOffer();
+    } catch (e) { setError(e instanceof Error ? e.message : "完了報告に失敗しました。"); }
+    finally { setCompletionActionId(""); }
+  }
+
+  async function handleCompletionDispute(applicationId: string) {
+    if (completionActionId) return;
+    const reason = window.prompt("異議申し立ての理由を入力してください（2000文字以内）。");
+    if (!reason || !reason.trim()) return;
+    setCompletionActionId(applicationId); setError(""); setNotice("");
+    try {
+      const idToken = liff.getIDToken();
+      if (!idToken) throw new Error("LINEの本人確認情報を取得できません。再ログインしてください。");
+      const response = await fetch(`/api/lesson-applications/${applicationId}/dispute`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${idToken}` },
+        body: JSON.stringify({ reason: reason.trim() }), cache: "no-store",
+      });
+      const data = await response.json();
+      if (!response.ok || !data.success) throw new Error(data.error || "異議申し立てできませんでした。");
+      setNotice("異議申し立てを受け付けました。管理者が確認するまで完了処理を保留します。");
+      await loadOffer();
+    } catch (e) { setError(e instanceof Error ? e.message : "異議申し立てに失敗しました。"); }
+    finally { setCompletionActionId(""); }
+  }
+
   if (loading) {
     return (
       <main className="mx-auto max-w-xl p-4">
@@ -604,6 +653,41 @@ export default function LessonDetailPage() {
       </section>
 
       <PublicMediaGallery scopeType="lesson_offer" scopeId={offer.id} title="募集画像" />
+
+      {((offer.is_mine && applications.some((application) => application.status === "matched")) ||
+        (!offer.is_mine && offer.my_application_status === "matched")) && (
+        <button
+          type="button"
+          onClick={() => router.push(`/performer/lesson/${offer.id}/chat`)}
+          className="w-full rounded-xl bg-black px-4 py-3 font-bold text-white"
+        >
+          💬 レッスンのグループチャットを開く
+        </button>
+      )}
+
+      {!offer.is_mine && myApplication?.status === "matched" && (
+        <section className="space-y-3 rounded-2xl border border-blue-200 bg-blue-50 p-4">
+          <h2 className="font-bold text-blue-900">レッスンの実施状況</h2>
+          <p className="text-sm text-blue-800">
+            先生の完了報告：{myApplication.teacherCompletionReportedAt ? formatDateTime(myApplication.teacherCompletionReportedAt) : "未報告"}<br />
+            あなたの完了報告：{myApplication.studentCompletionReportedAt ? formatDateTime(myApplication.studentCompletionReportedAt) : "未報告"}
+          </p>
+          {myApplication.completedAt ? (
+            <p className="font-semibold text-green-700">レッスン完了：{formatDateTime(myApplication.completedAt)}</p>
+          ) : myApplication.completionDisputedAt ? (
+            <p className="font-semibold text-amber-800">異議申し立て中です。完了処理は保留されています。</p>
+          ) : (
+            <button type="button" disabled={completionActionId===myApplication.id} onClick={() => void handleCompletionReport(myApplication.id)} className="w-full rounded-xl bg-blue-700 px-4 py-3 font-bold text-white disabled:opacity-50">
+              {completionActionId===myApplication.id ? "処理中…" : "レッスン完了を報告する"}
+            </button>
+          )}
+          {!myApplication.completionDisputedAt && !myApplication.completedAt && (
+            <button type="button" disabled={completionActionId===myApplication.id} onClick={() => void handleCompletionDispute(myApplication.id)} className="w-full rounded-xl border border-amber-400 bg-white px-4 py-2 text-sm font-semibold text-amber-800 disabled:opacity-50">
+              完了状況に異議を申し立てる
+            </button>
+          )}
+        </section>
+      )}
 
       {offer.is_mine ? (
         <>
@@ -791,6 +875,23 @@ export default function LessonDetailPage() {
                         <p className="mt-3 text-xs text-green-700">
                           マッチング日時：{formatDateTime(application.matchedAt)}
                         </p>
+                      )}
+                      {application.status === "matched" && (
+                        <div className="mt-3 space-y-2 rounded-lg bg-blue-50 p-3">
+                          <p className="text-xs text-blue-900">
+                            先生の完了報告：{application.teacherCompletionReportedAt ? formatDateTime(application.teacherCompletionReportedAt) : "未報告"} / 生徒の完了報告：{application.studentCompletionReportedAt ? formatDateTime(application.studentCompletionReportedAt) : "未報告"}
+                          </p>
+                          {application.completedAt ? (
+                            <p className="text-sm font-bold text-green-700">レッスン完了：{formatDateTime(application.completedAt)}</p>
+                          ) : application.completionDisputedAt ? (
+                            <p className="text-sm font-bold text-amber-800">異議申し立て中・完了保留</p>
+                          ) : (
+                            <div className="flex flex-wrap gap-2">
+                              <button type="button" disabled={completionActionId===application.id} onClick={() => void handleCompletionReport(application.id)} className="rounded-lg bg-blue-700 px-3 py-2 text-xs font-bold text-white disabled:opacity-50">完了を報告</button>
+                              <button type="button" disabled={completionActionId===application.id} onClick={() => void handleCompletionDispute(application.id)} className="rounded-lg border border-amber-400 bg-white px-3 py-2 text-xs font-bold text-amber-800 disabled:opacity-50">異議申し立て</button>
+                            </div>
+                          )}
+                        </div>
                       )}
                     </article>
                   );

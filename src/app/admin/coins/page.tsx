@@ -8,6 +8,8 @@ import {
 } from "@/lib/admin-liff-auth";
 import AdminAnnouncementPanel from "@/components/AdminAnnouncementPanel";
 import AdminDisputesPanel from "@/components/AdminDisputesPanel";
+import AdminLessonDisputesPanel from "@/components/AdminLessonDisputesPanel";
+import AdminNotificationOutboxPanel from "@/components/AdminNotificationOutboxPanel";
 import AdminPaymentSettingsPanel from "@/components/AdminPaymentSettingsPanel";
 
 type AdminUser = {
@@ -53,6 +55,8 @@ type AdminTab =
   | "rates"
   | "announcements"
   | "disputes"
+  | "lesson_disputes"
+  | "notification_outbox"
   | "payments";
 
 const CATEGORY_LABELS: Record<string, string> = {
@@ -737,6 +741,14 @@ export default function AdminCoinsPage() {
           <button
             type="button"
             role="tab"
+            aria-selected={activeTab === "notification_outbox"}
+            onClick={() => { setActiveTab("notification_outbox"); setError(""); setNotice(""); }}
+            className={`rounded-xl px-2 py-3 text-sm font-bold ${activeTab === "notification_outbox" ? "bg-black text-white" : "bg-gray-100 text-gray-700"}`}
+          >LINE通知エラー</button>
+
+          <button
+            type="button"
+            role="tab"
             aria-selected={activeTab === "payments"}
             onClick={() => {
               setActiveTab("payments");
@@ -750,6 +762,24 @@ export default function AdminCoinsPage() {
             }`}
           >
             💳 決済設定
+          </button>
+
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === "lesson_disputes"}
+            onClick={() => {
+              setActiveTab("lesson_disputes");
+              setError("");
+              setNotice("");
+            }}
+            className={`rounded-xl px-2 py-3 text-sm font-bold ${
+              activeTab === "lesson_disputes"
+                ? "bg-black text-white"
+                : "bg-gray-100 text-gray-700"
+            }`}
+          >
+            レッスン異議申し立て
           </button>
 
           <button
@@ -789,8 +819,12 @@ export default function AdminCoinsPage() {
           </div>
         )}
 
-        {activeTab === "payments" ? (
+        {activeTab === "notification_outbox" ? (
+          <AdminNotificationOutboxPanel token={idToken} />
+        ) : activeTab === "payments" ? (
           <AdminPaymentSettingsPanel token={idToken} />
+        ) : activeTab === "lesson_disputes" ? (
+          <AdminLessonDisputesPanel token={idToken} />
         ) : activeTab === "disputes" ? (
           <AdminDisputesPanel token={idToken} />
         ) : activeTab === "announcements" ? (
