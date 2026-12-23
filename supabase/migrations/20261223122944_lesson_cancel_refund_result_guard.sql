@@ -9,6 +9,7 @@ DECLARE
 BEGIN
   SELECT pg_get_functiondef('public.cancel_lesson_application_with_refund(uuid,uuid)'::regprocedure)
     INTO v_def;
+  v_def := replace(v_def, E'\\r\\n', E'\\n');
 
   v_old := '  IF v_source_id IS NOT NULL THEN' || E'\n' ||
     '    v_refund := public.refund_coin_transaction(v_source_id,''レッスン成立後キャンセル'');' || E'\n' ||
