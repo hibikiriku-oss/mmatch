@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createLazySupabaseClient } from "@/lib/supabase-server";
 import { verifyLineIdToken } from "@/lib/line-auth";
+import { drainLineNotificationOutbox } from "@/lib/line-notification-outbox";
 
 export const dynamic = "force-dynamic";
 const supabase = createLazySupabaseClient(undefined);
@@ -45,6 +46,10 @@ export async function POST(
       return NextResponse.json({ error: "異議申し立てを登録できませんでした。" }, { status: 409 });
     }
     if (!data?.success) return NextResponse.json({ error: data?.errorMessage ?? "異議申し立てできませんでした。" }, { status: 409 });
+    try { await drainLineNotificationOutbox(supabase, 5); }
+    catch (notificationError) {
+      console.error("異議申し立て通知Outbox処理エラー:", notificationError instanceof Error ? notificationError.name : "UNKNOWN");
+    }
     return NextResponse.json(data, { headers: { "Cache-Control": "no-store, no-cache, must-revalidate" } });
   } catch (error) {
     console.error("レッスン異議申し立てAPIエラー:", error instanceof Error ? error.name : "UNKNOWN");

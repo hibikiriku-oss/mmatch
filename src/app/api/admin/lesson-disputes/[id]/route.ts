@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createLazySupabaseClient } from "@/lib/supabase-server";
 import { requireAdmin } from "@/lib/admin-auth";
+import { drainLineNotificationOutbox } from "@/lib/line-notification-outbox";
 
 export const dynamic = "force-dynamic";
 const supabase = createLazySupabaseClient(undefined) as any;
@@ -35,6 +36,12 @@ export async function PATCH(request: NextRequest, context: { params: Promise<{ i
       }
       console.error("レッスン異議申し立て管理RPCエラー:", error.code ?? error.name);
       return NextResponse.json({ error: "案件を更新できませんでした。" }, { status: 500 });
+    }
+    if (actionType === "completed") {
+      try { await drainLineNotificationOutbox(supabase, 5); }
+      catch (notificationError) {
+        console.error("管理者完了確定通知Outbox処理エラー:", notificationError instanceof Error ? notificationError.name : "UNKNOWN");
+      }
     }
     return NextResponse.json({ success: true, result: data }, { headers: { "Cache-Control": "no-store, no-cache, must-revalidate" } });
   } catch (error) {
