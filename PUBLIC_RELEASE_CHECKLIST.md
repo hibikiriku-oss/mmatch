@@ -1869,7 +1869,7 @@ Hakotohito独自のmigration history tableは存在しないため、Supabase SQ
 ## 2026-12-23 Preview repair progress — not yet released to Production
 
 基準ブランチ：`feature/group-chat-engine`
-最新修正コミット：`9d54035542b4228322e8d219cc63134396ff58c8`
+最新修正コミット（コード・SQL修正）：`db3130b099b3e3378d0b38aa9ee3cb344fabc5fa`
 Preview Supabase：`ejrprzejzypjkpcynhtf`
 Production：**未変更**（DB migration適用・データ変更・Production deployなし）
 
@@ -1895,3 +1895,10 @@ Production：**未変更**（DB migration適用・データ変更・Production d
 - [ ] Production／Preview双方で同じコード・機能・DB schemaになったことをpostflight確認。
 
 **重要：** Previewへの修正反映はProductionリリース完了を意味しない。Productionの既存ユーザーデータは上書きしない。Production DB・deployへの変更は、差分と手順を提示して明示承認を得てから行う。
+
+### Production migration互換性の追加確認
+- [x] Productionの取消RPC・退会RPC・募集更新通知関数の定義がCRLF改行であることを確認。
+- [x] Productionでも動くよう、取消・退会・募集住所更新の動的SQLパッチmigrationでCRLFをLFに正規化してから関数定義を置換するよう修正。
+- [x] Productionのlesson_fee_snapshots（fee_amount_coins／coin_transaction_id）とOutbox列がPreviewの修正で必要な構成を持つことをread-onlyで確認。
+- [x] Previewの最新Preview deployment（commit `db3130b`）がREADY。
+- [ ] Preview実機E2EとProduction適用前postflightは未完了。

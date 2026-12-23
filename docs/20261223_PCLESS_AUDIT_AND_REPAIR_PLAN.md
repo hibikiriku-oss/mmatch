@@ -122,3 +122,10 @@ DB実体にはOutbox・グループチャット関連テーブル／関数／ト
 - Previewに適用したmigrationをProductionへそのまま無条件適用しない。Productionの実関数定義・既存データ・migration履歴と照合してから実施する。
 - Productionのユーザーデータ・決済履歴・Outboxは上書きしない。
 - ProductionへのDB変更・deployは別途明示承認後にのみ実施。
+
+### Production適用前の互換性確認（2026-12-23）
+- Productionの既存cancel RPC・withdraw RPC・lesson offer notification triggerはCRLF改行の定義だった。LF前提の動的文字列置換はProductionで一致しないため、対象migrationでCRLF→LF正規化を追加。
+- Productionにはlesson_fee_snapshots.fee_amount_coins / coin_transaction_id と、今回必要なOutbox列が存在する。
+- Productionにはgroup chat 3テーブル、lesson completion 6カラム、lesson dispute tablesは存在しない。
+- Preview最新コードcommit `db3130b099b3e3378d0b38aa9ee3cb344fabc5fa` のVercel Preview deploymentはREADY。
+- Production DB・Production deploymentは未変更。Preview実機E2E後にmainへのマージとProduction migration適用手順を確定する。
