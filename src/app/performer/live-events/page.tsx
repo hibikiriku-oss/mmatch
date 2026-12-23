@@ -24,6 +24,7 @@ export default function LiveEventsPage() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [showForm, setShowForm] = useState(false);
+  const [editingEventId, setEditingEventId] = useState("");
   const [mode, setMode] = useState<"" | "discover" | "host">("");
   const [modeInitialized, setModeInitialized] = useState(false);
   const [returnToMyEvents, setReturnToMyEvents] = useState(false);
@@ -66,6 +67,33 @@ export default function LiveEventsPage() {
   useEffect(() => { void load(); }, [load]);
 
   useEffect(() => {
+    if (!events.length || !modeInitialized) return;
+    const editId = new URLSearchParams(window.location.search).get("edit");
+    if (!editId || editingEventId) return;
+    const target = events.find((event) => event.id === editId && event.is_mine);
+    if (!target) return;
+    const deadline = new Date(target.application_deadline);
+    const localDeadline = Number.isNaN(deadline.getTime())
+      ? ""
+      : new Date(deadline.getTime() - deadline.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+    setForm({
+      title: target.title,
+      description: target.description || "",
+      area: target.area,
+      venue: target.venue || "",
+      event_date: target.event_date,
+      start_time: target.start_time?.slice(0, 5) || "19:00",
+      end_time: target.end_time?.slice(0, 5) || "",
+      spectator_fee_yen_per_person: String(target.spectator_fee_yen_per_person),
+      capacity: String(target.capacity),
+      min_participants: String(target.min_participants),
+      application_deadline: localDeadline,
+    });
+    setEditingEventId(target.id);
+    setShowForm(true);
+  }, [events, modeInitialized, editingEventId]);
+
+  useEffect(() => {
     const ids = [...new Set(events.map((event) => event.host_performer_id).filter(Boolean))].slice(0, 100);
     if (!ids.length) { setHostMediaByPerformerId({}); return; }
     let active = true;
@@ -88,11 +116,13 @@ export default function LiveEventsPage() {
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); setBusy("create"); setError(""); setNotice("");
     try {
-      const response = await fetch("/api/live-events", { method: "POST", headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" }, body: JSON.stringify({ ...form, capacity: Number(form.capacity), min_participants: Number(form.min_participants), end_time: form.end_time, spectator_fee_yen_per_person: Number(form.spectator_fee_yen_per_person), application_deadline: new Date(form.application_deadline).toISOString() }) });
+      const response = await fetch(editingEventId ? `/api/live-events/${editingEventId}` : "/api/live-events", { method: editingEventId ? "PUT" : "POST", headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" }, body: JSON.stringify({ ...form, capacity: Number(form.capacity), min_participants: Number(form.min_participants), end_time: form.end_time, spectator_fee_yen_per_person: Number(form.spectator_fee_yen_per_person), application_deadline: new Date(form.application_deadline).toISOString() }) });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "登録できませんでした");
-      setShowForm(false); setForm({ title: "", description: "", area: "", venue: "", event_date: "", start_time: "19:00", end_time: "", spectator_fee_yen_per_person: "", capacity: "5", min_participants: "1", application_deadline: "" });
-      setNotice("ライブ募集を登録しました。"); await load();
+      setShowForm(false); setEditingEventId(""); setForm({ title: "", description: "", area: "", venue: "", event_date: "", start_time: "19:00", end_time: "", spectator_fee_yen_per_person: "", capacity: "5", min_participants: "1", application_deadline: "" });
+      setNotice(editingEventId ? "ライブ募集を更新しました。" : "ライブ募集を登録しました。");
+      if (editingEventId) router.replace("/performer/live-events?mode=host");
+      await load();
     } catch (e) { setError(e instanceof Error ? e.message : "登録できませんでした"); }
     finally { setBusy(""); }
   }
@@ -128,7 +158,7 @@ export default function LiveEventsPage() {
       <label className="block text-sm font-medium">会場（任意）<input maxLength={200} className={`${field} mt-1`} value={form.venue} onChange={e => setForm({ ...form, venue: e.target.value })} /></label>
       <div className="grid grid-cols-2 gap-3"><label className="text-sm font-medium">開催日<input required type="date" min={new Date().toLocaleDateString("en-CA")} className={`${field} mt-1`} value={form.event_date} onChange={e => setForm({ ...form, event_date: e.target.value })} /></label><label className="text-sm font-medium">開始時刻<input required type="time" className={`${field} mt-1`} value={form.start_time} onChange={e => setForm({ ...form, start_time: e.target.value })} /></label><label className="text-sm font-medium">終了時刻<input required type="time" className={`${field} mt-1`} value={form.end_time} onChange={e => setForm({ ...form, end_time: e.target.value })} /></label><label className="text-sm font-medium">観客料金（1人あたり・円）<input required type="number" min={0} max={1000000} step={1} className={`${field} mt-1`} value={form.spectator_fee_yen_per_person} onChange={e => setForm({ ...form, spectator_fee_yen_per_person: e.target.value })} placeholder="例：2000" /></label><label className="text-sm font-medium">最低参加人数<input required type="number" min={1} max={500} className={`${field} mt-1`} value={form.min_participants} onChange={e => setForm({ ...form, min_participants: e.target.value })} /></label><label className="text-sm font-medium">観客定員<input required type="number" min={1} max={500} className={`${field} mt-1`} value={form.capacity} onChange={e => setForm({ ...form, capacity: e.target.value })} /></label></div>
       <label className="block text-sm font-medium">募集締切<input required type="datetime-local" className={`${field} mt-1`} value={form.application_deadline} onChange={e => setForm({ ...form, application_deadline: e.target.value })} /></label>
-      <p className="text-xs text-gray-500">観覧申込は1人ずつ受け付け、申し込みと同時に確定します。観客料金は会場で主催者が直接徴収してください。MMatchは観客から決済・徴収しません。開催終了後、参加確定人数と観客料金を基準に共通手数料率で主催者からコインを自動徴収します。最低人数未達の場合は中止となり、徴収されません。</p><button disabled={busy === "create"} className="w-full rounded-xl bg-blue-700 px-4 py-3 font-semibold text-white disabled:opacity-50">{busy === "create" ? "登録中…" : "募集を登録する"}</button>
+      <p className="text-xs text-gray-500">観覧申込は1人ずつ受け付け、申し込みと同時に確定します。観客料金は会場で主催者が直接徴収してください。MMatchは観客から決済・徴収しません。開催終了後、参加確定人数と観客料金を基準に共通手数料率で主催者からコインを自動徴収します。最低人数未達の場合は中止となり、徴収されません。</p><button disabled={busy === "create"} className="w-full rounded-xl bg-blue-700 px-4 py-3 font-semibold text-white disabled:opacity-50">{busy === "create" ? (editingEventId ? "更新中…" : "登録中…") : (editingEventId ? "変更を保存する" : "募集を登録する")}</button>
     </form>}
     <h2 className="mb-3 text-lg font-bold">{mode === "host" ? "自分が主催するライブ" : mode === "discover" ? "参加できるライブ" : "募集中のライブ"}</h2>
     {loading || !modeInitialized ? <p className="py-10 text-center text-gray-500">読み込み中…</p> : visibleEvents.length === 0 ? <p className="rounded-xl bg-gray-50 p-6 text-center text-sm text-gray-600">{mode === "host" ? "主催中のライブ募集はありません。" : mode === "discover" ? "現在、観覧できるライブはありません。" : "現在、ライブ募集はありません。"}</p> : <div className="space-y-3">{visibleEvents.map(event => <article key={event.id} className="rounded-2xl border border-gray-200 p-4 shadow-sm"><div className="mb-2 flex items-start justify-between gap-3"><div className="flex min-w-0 items-start gap-3">{(hostMediaByPerformerId[event.host_performer_id] || event.performers?.users?.picture_url) && <img src={hostMediaByPerformerId[event.host_performer_id] || event.performers?.users?.picture_url || ""} alt="" loading="lazy" decoding="async" className="h-12 w-12 shrink-0 rounded-xl object-cover bg-gray-100" />}<h3 className="min-w-0 text-lg font-bold">{event.title}</h3></div><span className={`shrink-0 rounded-full px-2 py-1 text-xs ${event.status === "open" ? "bg-green-100 text-green-800" : "bg-gray-100 text-gray-600"}`}>{event.status === "open" ? "募集中" : event.status === "cancelled" ? "中止" : "受付終了"}</span></div><p className="text-sm text-gray-700">{dateLabel(event.event_date)} {event.start_time}{event.end_time ? `〜${event.end_time}` : "〜"}</p><p className="mt-1 text-sm text-gray-700">📍 {event.area}{event.venue ? ` / ${event.venue}` : ""}</p><p className="mt-1 text-sm text-gray-600">主催：{event.performers?.name || event.performers?.users?.display_name || "演奏者"} ・ 観客 {event.participant_count}/{event.capacity}人（最低{event.min_participants}人）</p><p className="mt-1 text-sm font-medium text-gray-800">観客料金：{event.spectator_fee_yen_per_person.toLocaleString("ja-JP")}円／人（会場で主催者へ支払い）</p>{event.description && <p className="mt-3 whitespace-pre-wrap text-sm text-gray-700">{event.description}</p>}<p className="mt-2 text-xs text-gray-500">募集締切：{new Date(event.application_deadline).toLocaleString("ja-JP", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" })}</p>
