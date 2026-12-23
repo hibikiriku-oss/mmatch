@@ -1865,3 +1865,33 @@ Hakotohito独自のmigration history tableは存在しないため、Supabase SQ
 - [ ] 演奏者プロフィールと過去履歴が保持されていることを確認
 
 詳細: `ADMIN_ACCOUNT_ROLE_SWITCH_20261208.md`
+
+## 2026-12-23 Preview repair progress — not yet released to Production
+
+基準ブランチ：`feature/group-chat-engine`
+最新修正コミット：`9d54035542b4228322e8d219cc63134396ff58c8`
+Preview Supabase：`ejrprzejzypjkpcynhtf`
+Production：**未変更**（DB migration適用・データ変更・Production deployなし）
+
+### Previewへ反映した修正
+- [x] レッスングループチャット：完了済み生徒を読み取り専用にし、未完了の参加者がいる間は教師と未完了生徒が投稿可能。全員完了後は教師も読み取り専用。DBトリガーでも制御。
+- [x] レッスン完了報告：教師・生徒双方の報告で即時完了。片側のみは最初の報告から7日後に専用Cronで自動完了。完了時にコイン・Stripe処理は行わない。
+- [x] レッスン異議申し立て：専用ケース／管理者アクション、管理者画面の「未完了」「完了」「保留」対応を追加。
+- [x] レッスン取消：完了・異議申し立て中の取消を拒否。返金スナップショット欠落・不整合・返金失敗時はfail-closed。
+- [x] 取消時、相手方へのLINE通知を同一DB transactionでOutbox登録し、APIでdrain。
+- [x] 退会判定：完了済みレッスンは退会を妨げず、未完了／異議申し立て中は引き続きブロック。
+- [x] レッスン募集の住所編集と、住所変更を含む参加者向けOutbox通知。
+- [x] LINE通知Outbox：失敗通知の管理者一覧、理由必須の手動再送、監査履歴を追加。
+- [x] PreviewのDB migration適用後、対象列・RPC・通知関数の存在をread-onlyで確認。
+- [x] Vercel Preview buildでコードコンパイル／TypeScript通過を確認した段階のコミットあり。最新コミットの最終build結果は別途確認する。
+
+### Production反映前に残る確認
+- [ ] Preview最新commitのVercel buildがREADYであることを確認。
+- [ ] PreviewのLINE実機で教師／生徒それぞれの完了報告、双方報告、7日自動完了、異議申し立て、管理者3操作、通知、退会、住所更新、チャット投稿制限を確認。
+- [ ] Production DBの現行関数・migration履歴・ACLとPreviewの修正migrationをread-onlyで再比較。
+- [ ] `feature/group-chat-engine` を `main` にマージし、コードを統合。
+- [ ] Productionへ必要なDB migrationを適用（別途明示承認後のみ）。
+- [ ] Production Vercel Build結果を確認し、承認後にProduction deploy。
+- [ ] Production／Preview双方で同じコード・機能・DB schemaになったことをpostflight確認。
+
+**重要：** Previewへの修正反映はProductionリリース完了を意味しない。Productionの既存ユーザーデータは上書きしない。Production DB・deployへの変更は、差分と手順を提示して明示承認を得てから行う。

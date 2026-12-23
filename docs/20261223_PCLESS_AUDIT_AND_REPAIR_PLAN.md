@@ -86,3 +86,39 @@ DB実体にはOutbox・グループチャット関連テーブル／関数／ト
 - Productionへのアクセス・変更。
 
 **判定:** PCなしで可能な読み取り監査は今回の対象範囲で完了。DBと密結合したコード修整は、Preview用migrationとセットで行う必要があるため安全上保留。Productionは未変更。
+
+---
+
+## 2026-12-23 修整進捗（Preview実装済み／Production未反映）
+
+最新コードブランチ：`feature/group-chat-engine`
+最新修正コミット：`9d54035542b4228322e8d219cc63134396ff58c8`
+
+### 実装・Preview DB適用済み
+1. グループチャットの完了状態制御とDB triggerのロック順序。
+2. レッスン完了報告・7日自動完了専用RPC／Cron・完了通知。
+3. レッスン専用異議申し立てケース／アクション／管理者API・画面。
+4. 取消時の完了・異議申し立てガード、返金snapshot fail-closed、返金失敗時ロールバック、相手方Outbox通知。
+5. 退会時に完了済みレッスンをblockerから除外。
+6. 募集住所の更新API／RPC／編集画面／更新通知。
+7. Outbox失敗一覧・監査履歴付き手動再送管理。
+
+### Previewで確認済みの事実
+- 完了関連6カラムの存在。
+- グループチャットDB triggerが完了・異議申し立て状態を確認すること。
+- 取消RPCの完了／異議申し立てガード、返金snapshot検証、返金成功確認、Outbox登録。
+- 退会RPCが未完了または異議申し立て中のレッスンだけをblockerにすること。
+- 住所更新RPCと通知triggerが住所を扱うこと。
+- 異議申し立て通知Outbox、通知手動再送RPCの存在。
+- ダミーIDを使ったread-only／no-op smoke確認で、完了・異議申し立て・管理者RPCの実行経路が対象なしを適切に返すこと。
+
+### 未完了
+- 最新Preview deploymentのREADY確認。
+- Preview LINE実機テスト。現時点でPreviewの対象テーブルには実データのケースがなく、実際の成立レッスンを使った完了・異議申し立て・チャット・取消・退会のE2E確認は未実施。
+- Productionとの差分を再照合し、同じmigrationが安全に適用できることを確認。
+- mainへのマージ、Production DB migration、Production deploy。いずれも未実施。
+
+### 注意点
+- Previewに適用したmigrationをProductionへそのまま無条件適用しない。Productionの実関数定義・既存データ・migration履歴と照合してから実施する。
+- Productionのユーザーデータ・決済履歴・Outboxは上書きしない。
+- ProductionへのDB変更・deployは別途明示承認後にのみ実施。
