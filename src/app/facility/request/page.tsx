@@ -356,7 +356,7 @@ export default function FacilityRequestPage() {
       <h1 className="text-xl font-bold">募集を登録しました</h1>
       <p className="text-sm text-gray-600">掲載する画像があれば追加してください。画像の追加は後からでも行えます。</p>
       <MediaAssetManager scopeType="performance_request" scopeId={createdRequestId} title="募集画像" />
-      <button type="button" onClick={() => { const returnTo = new URLSearchParams(window.location.search).get("returnTo"); window.location.href = returnTo === "/facility/requests" ? "/facility/requests" : "/facility/home"; }} className="w-full rounded-xl bg-black py-3 font-bold text-white">完了</button>
+      <button type="button" onClick={() => { const returnTo = new URLSearchParams(window.location.search).get("returnTo"); router.push(returnTo === "/facility/requests" ? "/facility/requests" : "/facility/home"); }} className="w-full rounded-xl bg-black py-3 font-bold text-white">完了</button>
     </div></main>;
   }
 
@@ -366,7 +366,7 @@ export default function FacilityRequestPage() {
         <header className="pb-6">
           <button
             type="button"
-            onClick={() => { const returnTo = new URLSearchParams(window.location.search).get("returnTo"); window.location.href = returnTo === "/facility/requests" ? "/facility/requests" : "/facility/home"; }}
+            onClick={() => { const returnTo = new URLSearchParams(window.location.search).get("returnTo"); router.push(returnTo === "/facility/requests" ? "/facility/requests" : "/facility/home"); }}
             className="text-sm text-gray-500 mb-4"
           >
             ← 戻る
