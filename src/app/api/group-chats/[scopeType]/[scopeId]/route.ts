@@ -144,19 +144,26 @@ async function resolveMembership(scopeType: "live_event" | "lesson_offer", scope
     if (!offer) return null;
     const isTeacher = offer.performer_id === performerId;
     const { data: applications, error: applicationsError } = await supabase
-      .from("lesson_applications").select("status")
+      .from("lesson_applications")
+      .select("id, applicant_performer_id, status, completed_at, completion_disputed_at")
       .eq("lesson_offer_id", scopeId).eq("status", "matched");
     if (applicationsError) throw applicationsError;
-    const ownApplication = (applications ?? []).length
-      ? await supabase.from("lesson_applications").select("status")
-          .eq("lesson_offer_id", scopeId).eq("applicant_performer_id", performerId)
-          .eq("status", "matched").maybeSingle()
-      : { data: null, error: null };
-    if (ownApplication.error) throw ownApplication.error;
 
-    authorized = (isTeacher && (applications ?? []).length > 0) || Boolean(ownApplication.data);
+    const ownApplication = (applications ?? []).find(
+      (application) => application.applicant_performer_id === performerId
+    ) ?? null;
+    const canTeacherPost = (applications ?? []).some(
+      (application) => !application.completed_at || Boolean(application.completion_disputed_at)
+    );
+    const canStudentPost = Boolean(
+      ownApplication && (!ownApplication.completed_at || ownApplication.completion_disputed_at)
+    );
+
+    authorized = isTeacher ? (applications ?? []).length > 0 : Boolean(ownApplication);
     role = isTeacher ? "teacher" : "student";
-    accessMode = "write";
+    accessMode = isTeacher
+      ? (canTeacherPost ? "write" : "read_only")
+      : (canStudentPost ? "write" : "read_only");
   }
 
   if (!authorized) return null;
