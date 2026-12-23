@@ -1,6 +1,8 @@
 
 "use client";
 
+import FloatingFormError from "@/components/FloatingFormError";
+
 import { instrumentOptions, genreOptions } from "@/lib/music-options";
 import ProfileVideoManager from "@/components/ProfileVideoManager";
 import { requireLineIdToken } from "@/lib/require-line-id-token";
@@ -276,6 +278,9 @@ export default function PerformerProfileEditPage() {
     }
   };
 
+  const [formError, setFormError] = useState("");
+
+
   useEffect(() => {
     let cancelled = false;
 
@@ -472,7 +477,7 @@ if (!response.ok || !data.performer) {
       finalGenres.length === 0 ||
       !statusLevel
     ) {
-      alert(
+      setFormError(
         "名前・活動エリア・楽器・音楽ジャンル・演奏レベルを入力してください"
       );
       return;
@@ -481,6 +486,7 @@ if (!response.ok || !data.performer) {
     try {
       setSaving(true);
       setError("");
+      setFormError("");
 
       const response = await fetch("/api/performers/profile", {
         method: "PATCH",
@@ -973,6 +979,7 @@ if (!response.ok || !data.performer) {
           </>
         )}
       </div>
+    <FloatingFormError message={formError} onDismiss={() => setFormError("")} />
     </main>
   );
 }

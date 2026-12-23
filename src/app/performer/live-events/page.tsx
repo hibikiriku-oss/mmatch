@@ -1,5 +1,7 @@
 "use client";
 
+import FloatingFormError from "@/components/FloatingFormError";
+
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import liff from "@line/liff";
@@ -29,6 +31,9 @@ export default function LiveEventsPage() {
   const [modeInitialized, setModeInitialized] = useState(false);
   const [returnToMyEvents, setReturnToMyEvents] = useState(false);
   const [form, setForm] = useState({ title: "", description: "", area: "", venue: "", event_date: "", start_time: "19:00", end_time: "", spectator_fee_yen_per_person: "", capacity: "5", min_participants: "1", application_deadline: "" });
+
+  const [formError, setFormError] = useState("");
+
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -114,7 +119,7 @@ export default function LiveEventsPage() {
   const visibleEvents = events.filter(event => mode === "discover" ? !event.is_mine && event.status === "open" : mode === "host" ? event.is_mine : true);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault(); setBusy("create"); setError(""); setNotice("");
+    event.preventDefault(); setBusy("create"); setError(""); setFormError(""); setNotice("");
     try {
       const response = await fetch(editingEventId ? `/api/live-events/${editingEventId}` : "/api/live-events", { method: editingEventId ? "PUT" : "POST", headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" }, body: JSON.stringify({ ...form, capacity: Number(form.capacity), min_participants: Number(form.min_participants), end_time: form.end_time, spectator_fee_yen_per_person: Number(form.spectator_fee_yen_per_person), application_deadline: new Date(form.application_deadline).toISOString() }) });
       const data = await response.json();
@@ -123,7 +128,7 @@ export default function LiveEventsPage() {
       setNotice(editingEventId ? "ライブ募集を更新しました。" : "ライブ募集を登録しました。");
       if (editingEventId) router.replace("/performer/live-events?mode=host");
       await load();
-    } catch (e) { setError(e instanceof Error ? e.message : "登録できませんでした"); }
+    } catch (e) { setFormError(e instanceof Error ? e.message : "登録できませんでした"); }
     finally { setBusy(""); }
   }
 
@@ -163,5 +168,6 @@ export default function LiveEventsPage() {
     <h2 className="mb-3 text-lg font-bold">{mode === "host" ? "自分が主催するライブ" : mode === "discover" ? "参加できるライブ" : "募集中のライブ"}</h2>
     {loading || !modeInitialized ? <p className="py-10 text-center text-gray-500">読み込み中…</p> : visibleEvents.length === 0 ? <p className="rounded-xl bg-gray-50 p-6 text-center text-sm text-gray-600">{mode === "host" ? "主催中のライブ募集はありません。" : mode === "discover" ? "現在、観覧できるライブはありません。" : "現在、ライブ募集はありません。"}</p> : <div className="space-y-3">{visibleEvents.map(event => <article key={event.id} className="rounded-2xl border border-gray-200 p-4 shadow-sm"><div className="mb-2 flex items-start justify-between gap-3"><div className="flex min-w-0 items-start gap-3">{(hostMediaByPerformerId[event.host_performer_id] || event.performers?.users?.picture_url) && <img src={hostMediaByPerformerId[event.host_performer_id] || event.performers?.users?.picture_url || ""} alt="" loading="lazy" decoding="async" className="h-12 w-12 shrink-0 rounded-xl object-cover bg-gray-100" />}<h3 className="min-w-0 text-lg font-bold">{event.title}</h3></div><span className={`shrink-0 rounded-full px-2 py-1 text-xs ${event.status === "open" ? "bg-green-100 text-green-800" : "bg-gray-100 text-gray-600"}`}>{event.status === "open" ? "募集中" : event.status === "cancelled" ? "中止" : "受付終了"}</span></div><p className="text-sm text-gray-700">{dateLabel(event.event_date)} {event.start_time}{event.end_time ? `〜${event.end_time}` : "〜"}</p><p className="mt-1 text-sm text-gray-700">📍 {event.area}{event.venue ? ` / ${event.venue}` : ""}</p><p className="mt-1 text-sm text-gray-600">主催：{event.performers?.name || event.performers?.users?.display_name || "演奏者"} ・ 観客 {event.participant_count}/{event.capacity}人（最低{event.min_participants}人）</p><p className="mt-1 text-sm font-medium text-gray-800">観客料金：{event.spectator_fee_yen_per_person.toLocaleString("ja-JP")}円／人（会場で主催者へ支払い）</p>{event.description && <p className="mt-3 whitespace-pre-wrap text-sm text-gray-700">{event.description}</p>}<p className="mt-2 text-xs text-gray-500">募集締切：{new Date(event.application_deadline).toLocaleString("ja-JP", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" })}</p>
       <div className="mt-3 flex flex-wrap gap-2">{!event.is_mine && event.status === "open" && !event.has_joined && <button disabled={busy === event.id} onClick={() => act(event.id, "join")} className="rounded-xl bg-blue-700 px-4 py-2 text-sm font-semibold text-white">観覧申込する</button>}{!event.is_mine && event.has_joined && <button disabled={busy === event.id} onClick={() => act(event.id, "cancel_participation")} className="rounded-xl border border-gray-300 px-4 py-2 text-sm">観覧申込をキャンセル</button>}{event.is_mine && ["open", "closed"].includes(event.status) && <button disabled={busy === event.id} onClick={() => { if (window.confirm("募集を中止し、観覧申込が確定した人も一括キャンセルします。よろしいですか？")) void act(event.id, "cancel_event"); }} className="rounded-xl border border-red-300 px-4 py-2 text-sm text-red-700">募集を中止</button>}{event.is_mine && ["open", "closed"].includes(event.status) && <button disabled={!!busy} onClick={() => { const deadline = new Date(event.application_deadline); const localDeadline = new Date(deadline.getTime() - deadline.getTimezoneOffset() * 60000).toISOString().slice(0, 16); setForm({ title: event.title, description: event.description || "", area: event.area, venue: event.venue || "", event_date: event.event_date, start_time: event.start_time?.slice(0, 5) || "19:00", end_time: event.end_time?.slice(0, 5) || "", spectator_fee_yen_per_person: String(event.spectator_fee_yen_per_person), capacity: String(event.capacity), min_participants: String(event.min_participants), application_deadline: localDeadline }); setEditingEventId(event.id); setShowForm(true); window.scrollTo({ top: 0, behavior: "smooth" }); }} className="rounded-xl border border-blue-300 px-4 py-2 text-sm font-semibold text-blue-700">編集</button>}{event.is_mine && <span className="self-center text-xs text-gray-500">あなたが主催</span>}</div></article>)}</div>}
-  </main>;
+  <FloatingFormError message={formError} onDismiss={() => setFormError("")} />
+    </main>;
 }

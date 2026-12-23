@@ -1,5 +1,7 @@
 "use client";
 
+import FloatingFormError from "@/components/FloatingFormError";
+
 import { useEffect, useState } from "react";
 import liff from "@line/liff";
 
@@ -26,6 +28,8 @@ export default function FacilityPage() {
   // =========================
   // LINE / LIFF 初期化
   // =========================
+  const [formError, setFormError] = useState("");
+
   useEffect(() => {
     if (new URLSearchParams(window.location.search).get("simulatorPreview") === "1") { setIsSimulatorPreview(true); return; }
     async function initLiff() {
@@ -117,9 +121,10 @@ export default function FacilityPage() {
     e: React.FormEvent<HTMLFormElement>
   ) => {
     e.preventDefault();
+    setFormError("");
 
     if (!name || !facilityType || !address) {
-      alert("必須項目を入力してください");
+      setFormError("必須項目を入力してください");
       return;
     }
 
@@ -473,6 +478,7 @@ export default function FacilityPage() {
           </div>
         </form>
       </div>
+    <FloatingFormError message={formError} onDismiss={() => setFormError("")} />
     </main>
   );
 }

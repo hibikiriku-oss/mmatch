@@ -1,6 +1,8 @@
 
 "use client";
 
+import FloatingFormError from "@/components/FloatingFormError";
+
 
 import { instrumentOptions, genreOptions } from "@/lib/music-options";
 import { requireLineIdToken } from "@/lib/require-line-id-token";
@@ -82,6 +84,9 @@ export default function PerformerPage() {
   const [isSimulatorPreview, setIsSimulatorPreview] = useState(false);
   const [checkingAccount, setCheckingAccount] = useState(true);
   const [accountCheckError, setAccountCheckError] = useState("");
+
+  const [formError, setFormError] = useState("");
+
 
   useEffect(() => {
     if (new URLSearchParams(window.location.search).get("simulatorPreview") === "1") { setIsSimulatorPreview(true); setCheckingAccount(false); return; }
@@ -175,7 +180,7 @@ export default function PerformerPage() {
     const area = areaInput.trim().replace(/\s+/g, " ");
 
     if (!area) {
-      alert("活動エリアを入力してください。");
+      setFormError("活動エリアを入力してください。");
       return;
     }
 
@@ -184,11 +189,12 @@ export default function PerformerPage() {
         (item) => item.toLocaleLowerCase() === area.toLocaleLowerCase()
       )
     ) {
-      alert("この活動エリアはすでに追加されています。");
+      setFormError("この活動エリアはすでに追加されています。");
       return;
     }
 
     setAreas((current) => [...current, area]);
+    setFormError("");
     setAreaInput("");
   };
 
@@ -196,6 +202,7 @@ export default function PerformerPage() {
     e: React.FormEvent<HTMLFormElement>
   ) => {
     e.preventDefault();
+    setFormError("");
 
     const inputArea = areaInput.trim().replace(/\s+/g, " ");
     const finalAreas = [...areas];
@@ -238,7 +245,7 @@ export default function PerformerPage() {
       missingFields.genres ||
       missingFields.statusLevel
     ) {
-      alert(
+      setFormError(
         `入力不足の項目：${
           [
             missingFields.name && "名前",
@@ -660,6 +667,7 @@ export default function PerformerPage() {
           </div>
         </form>
       </div>
+    <FloatingFormError message={formError} onDismiss={() => setFormError("")} />
     </main>
   );
 }

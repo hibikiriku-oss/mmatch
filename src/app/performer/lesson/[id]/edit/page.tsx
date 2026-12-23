@@ -1,5 +1,7 @@
 "use client";
 
+import FloatingFormError from "@/components/FloatingFormError";
+
 
 import { instrumentOptions, genreOptions } from "@/lib/music-options";
 import MediaAssetManager from "@/components/MediaAssetManager";
@@ -114,6 +116,9 @@ export default function EditLessonOfferPage() {
     lesson_match_fee_percent: 10,
     coin_purchase_yen_per_coin: 10,
   });
+
+  const [formError, setFormError] = useState("");
+
 
   useEffect(() => {
     let cancelled = false;
@@ -293,6 +298,7 @@ await loadOffer();
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setErrorMessage("");
+    setFormError("");
 
     if (!lineUserId) {
       setErrorMessage("LINEのログイン情報を取得できません。");
@@ -300,12 +306,12 @@ await loadOffer();
     }
 
     if (!title.trim()) {
-      setErrorMessage("募集タイトルを入力してください。");
+      setFormError("募集タイトルを入力してください。");
       return;
     }
 
     if (targetLevels.length === 0) {
-      setErrorMessage("対象ランクを1つ以上選択してください。");
+      setFormError("対象ランクを1つ以上選択してください。");
       return;
     }
 
@@ -313,14 +319,14 @@ await loadOffer();
       (lessonDate || startTime || endTime) &&
       !(lessonDate && startTime && endTime)
     ) {
-      setErrorMessage(
+      setFormError(
         "日時を設定する場合は、日付・開始時間・終了時間をすべて入力してください。"
       );
       return;
     }
 
     if (startTime && endTime && endTime <= startTime) {
-      setErrorMessage("終了時間は開始時間より後にしてください。");
+      setFormError("終了時間は開始時間より後にしてください。");
       return;
     }
 
@@ -328,7 +334,7 @@ await loadOffer();
     const seats = Number(capacity);
 
     if (!/^\d+$/.test(lessonFee) || !Number.isSafeInteger(fee) || fee < 0) {
-      setErrorMessage("料金は0以上の整数で入力してください。");
+      setFormError("料金は0以上の整数で入力してください。");
       return;
     }
 
@@ -338,7 +344,7 @@ await loadOffer();
       seats < 1 ||
       seats > 100
     ) {
-      setErrorMessage("定員は1〜100人で入力してください。");
+      setFormError("定員は1〜100人で入力してください。");
       return;
     }
 
@@ -767,6 +773,7 @@ const response = await fetch(`/api/lesson-offers/${offerId}`, {
         </button>
       </form>
       <div className="mt-6"><MediaAssetManager scopeType="lesson_offer" scopeId={offerId} title="レッスン募集画像" /></div>
+    <FloatingFormError message={formError} onDismiss={() => setFormError("")} />
     </main>
   );
 }

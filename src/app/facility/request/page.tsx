@@ -1,5 +1,7 @@
 "use client";
 
+import FloatingFormError from "@/components/FloatingFormError";
+
 import { useEffect, useState } from "react";
 import liff from "@line/liff";
 import MediaAssetManager from "@/components/MediaAssetManager";
@@ -98,6 +100,9 @@ export default function FacilityRequestPage() {
     ? shiftDate(performanceDate, -1)
     : undefined;
 
+  const [formError, setFormError] = useState("");
+
+
   useEffect(() => {
     async function initLiff() {
       try {
@@ -171,6 +176,7 @@ export default function FacilityRequestPage() {
     e: React.FormEvent<HTMLFormElement>
   ) => {
     e.preventDefault();
+    setFormError("");
 
     if (
       !title.trim() ||
@@ -179,7 +185,7 @@ export default function FacilityRequestPage() {
       !startTime ||
       !endTime
     ) {
-      alert("依頼タイトル・演奏日・応募期限・開始時間・終了時間を入力してください");
+      setFormError("依頼タイトル・演奏日・応募期限・開始時間・終了時間を入力してください");
       return;
     }
 
@@ -187,31 +193,31 @@ export default function FacilityRequestPage() {
     const today = getJapanToday();
 
     if (performanceDate <= today) {
-      alert("演奏日は明日以降の日付を選択してください");
+      setFormError("演奏日は明日以降の日付を選択してください");
       return;
     }
 
     if (applicationDeadline < today) {
-      alert("応募期限は今日以降の日付を選択してください");
+      setFormError("応募期限は今日以降の日付を選択してください");
       return;
     }
 
     if (requestType === "session" ? applicationDeadline > performanceDate : applicationDeadline >= performanceDate) {
-      alert(requestType === "session" ? "セッションの応募期限は開催日当日までに設定してください" : "応募期限は演奏日の前日までに設定してください");
+      setFormError(requestType === "session" ? "セッションの応募期限は開催日当日までに設定してください" : "応募期限は演奏日の前日までに設定してください");
       return;
     }
 
     if (startTime >= endTime) {
-      alert("終了時間は開始時間より後にしてください");
+      setFormError("終了時間は開始時間より後にしてください");
       return;
     }
 
     if (!isRentalRequest && targetLevels.length === 0) {
-      alert("募集する演奏者のレベルを1つ以上選択してください");
+      setFormError("募集する演奏者のレベルを1つ以上選択してください");
       return;
     }
     if (!isRentalRequest && !isSessionRequest && reward.trim() !== "" && Number(reward) > 0 && targetLevels.includes("beginner")) {
-      alert("謝礼ありの案件ではビギナーを募集対象にできません。アマチュア・プロから選択してください。");
+      setFormError("謝礼ありの案件ではビギナーを募集対象にできません。アマチュア・プロから選択してください。");
       return;
     }
 
@@ -221,7 +227,7 @@ export default function FacilityRequestPage() {
         !Number.isInteger(Number(maxParticipants)) ||
         Number(maxParticipants) < 1)
     ) {
-      alert("最大参加人数を1人以上で入力してください");
+      setFormError("最大参加人数を1人以上で入力してください");
       return;
     }
 
@@ -232,7 +238,7 @@ export default function FacilityRequestPage() {
         Number(minParticipants) < 0 ||
         Number(minParticipants) > Number(maxParticipants))
     ) {
-      alert("最低開催組数は0組以上で、最大募集組数以下にしてください");
+      setFormError("最低開催組数は0組以上で、最大募集組数以下にしてください");
       return;
     }
 
@@ -241,7 +247,7 @@ export default function FacilityRequestPage() {
       (!Number.isInteger(Number(participationFee)) ||
         Number(participationFee) < 0)
     ) {
-      alert("参加費は0円以上の整数で入力してください");
+      setFormError("参加費は0円以上の整数で入力してください");
       return;
     }
 
@@ -250,7 +256,7 @@ export default function FacilityRequestPage() {
       (!Number.isInteger(Number(rentalFee)) ||
         Number(rentalFee) < 0)
     ) {
-      alert("レンタル利用料金は0円以上の整数で入力してください");
+      setFormError("レンタル利用料金は0円以上の整数で入力してください");
       return;
     }
 
@@ -258,7 +264,7 @@ export default function FacilityRequestPage() {
       !isRentalRequest && !isSessionRequest && reward !== "" &&
       (!Number.isInteger(Number(reward)) || Number(reward) < 0)
     ) {
-      alert("謝礼は0円以上の整数で入力してください");
+      setFormError("謝礼は0円以上の整数で入力してください");
       return;
     }
 
@@ -271,7 +277,7 @@ export default function FacilityRequestPage() {
 
     const area = venueAddress.trim();
     if (!area) {
-      alert("開催場所の住所を入力してください");
+      setFormError("開催場所の住所を入力してください");
       return;
     }
 
@@ -334,7 +340,7 @@ export default function FacilityRequestPage() {
       const data = await response.json();
 
       if (!response.ok) {
-        alert(data.error || "登録に失敗しました");
+        setFormError(data.error || "登録に失敗しました");
         return;
       }
 
@@ -817,6 +823,7 @@ export default function FacilityRequestPage() {
           </div>
         </form>
       </div>
+    <FloatingFormError message={formError} onDismiss={() => setFormError("")} />
     </main>
   );
 }
