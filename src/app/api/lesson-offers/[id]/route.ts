@@ -188,20 +188,24 @@ if (idToken) {
         success: true,
         offer: {
           ...offer,
-          performers: Array.isArray(offer.performers)
-            ? offer.performers.map((performer) => {
-                const user = Array.isArray(performer.users)
-                  ? performer.users[0]
-                  : performer.users;
-
-                return {
-                  ...performer,
-                  users: user
-                    ? {
-                        display_name: user.display_name,
-                        picture_url: user.picture_url,
-                      }
-                    : null,
+          performers: (() => {
+            const performer = Array.isArray(offer.performers)
+              ? offer.performers[0]
+              : offer.performers;
+            if (!performer) return null;
+            const user = Array.isArray(performer.users)
+              ? performer.users[0]
+              : performer.users;
+            return {
+              ...performer,
+              users: user
+                ? {
+                    display_name: user.display_name,
+                    picture_url: user.picture_url,
+                  }
+                : null,
+            };
+          })(),
                 };
               })
             : null,
