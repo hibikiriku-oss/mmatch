@@ -292,8 +292,8 @@ export default function PerformerPage() {
         return;
       }
 
-      alert("プロフィールを登録しました！");
-      window.location.href = "/performer/home";
+      alert("プロフィールを登録しました！続けて画像・動画を設定できます。");
+      window.location.href = "/performer/profile/edit?setupMedia=1";
     } catch (error) {
       console.error("登録エラー:", error);
       alert("通信エラーが発生しました");

@@ -158,9 +158,9 @@ export default function FacilityPage() {
         return;
       }
 
-      alert("施設プロフィールを登録しました！");
+      alert("施設プロフィールを登録しました！続けて画像・動画を設定できます。");
 
-      window.location.href = "/facility/home";
+      window.location.href = "/facility/profile/edit?setupMedia=1";
     } catch (error) {
       console.error("施設プロフィール登録エラー:", error instanceof Error ? error.name : "UnknownError");
       alert("通信エラーが発生しました");
