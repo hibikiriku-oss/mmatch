@@ -98,13 +98,15 @@ export async function POST(request: NextRequest) {
     const scopeId = String(form.get("scopeId") ?? "");
     const slot = Number(form.get("slotIndex"));
     const file = form.get("file");
+    const sourceAssetId = String(form.get("sourceAssetId") ?? "");
+    const isReuseRequest = sourceAssetId.length > 0;
 
     if (!["performer_profile", "facility_profile", "performance_request", "lesson_offer"].includes(scope) ||
         !UUID.test(scopeId) || !Number.isInteger(slot) || slot < 0 || slot > 4 ||
-        !(file instanceof File)) {
+        (isReuseRequest ? !UUID.test(sourceAssetId) : !(file instanceof File))) {
       return NextResponse.json({ error: "画像情報が正しくありません" }, { status: 400 });
     }
-    if (file.size < 1 || file.size > MAX_BYTES || file.type !== "image/webp") {
+    if (!isReuseRequest && file instanceof File && (file.size < 1 || file.size > MAX_BYTES || file.type !== "image/webp")) {
       return NextResponse.json({ error: "WebP画像は1MB以内にしてください" }, { status: 400 });
     }
 
@@ -113,6 +115,41 @@ export async function POST(request: NextRequest) {
     if (!isPerformerScope && user.user_type !== "facility") return NextResponse.json({ error: "施設アカウントで操作してください" }, { status: 403 });
     if (!await ownsScope(db, user.id, scope, scopeId)) return NextResponse.json({ error: "対象データを編集する権限がありません" }, { status: 403 });
 
+    if (isReuseRequest) {
+      const { data: sourceAsset } = await db.from("media_assets")
+        .select("id,scope_type,scope_id,storage_path,byte_size,width,height")
+        .eq("id", sourceAssetId).eq("owner_user_id", user.id)
+        .eq("scope_type", scope).eq("is_deleted", false).maybeSingle();
+      if (!sourceAsset || !await ownsScope(db, user.id, scope, sourceAsset.scope_id)) {
+        return NextResponse.json({ error: "引き継ぐ画像が見つからないか、利用権限がありません" }, { status: 404 });
+      }
+      const { error: reuseError } = await db.from("media_assets").upsert({
+        owner_user_id: user.id, scope_type: scope, scope_id: scopeId, slot_index: slot,
+        storage_path: sourceAsset.storage_path, mime_type: "image/webp",
+        byte_size: sourceAsset.byte_size, width: sourceAsset.width, height: sourceAsset.height,
+        is_deleted: false,
+      }, { onConflict: "scope_type,scope_id,slot_index" });
+      if (reuseError) {
+        console.error("Media reference save failed:", reuseError.code ?? "UNKNOWN");
+        return NextResponse.json({ error: "前回の画像を引き継げませんでした" }, { status: 500 });
+      }
+      if (previousAsset?.storage_path && previousAsset.storage_path !== sourceAsset.storage_path) {
+        const { count } = await db.from("media_assets").select("id", { count: "exact", head: true })
+          .eq("storage_path", previousAsset.storage_path).eq("is_deleted", false);
+        if ((count ?? 0) === 0) {
+          const { error: cleanupError } = await db.storage.from(BUCKET).remove([previousAsset.storage_path]);
+          if (cleanupError) logSafeServerError("Previous media object cleanup deferred:", cleanupError);
+        }
+      }
+      const { data: signed, error: signedError } = await db.storage.from(BUCKET).createSignedUrl(sourceAsset.storage_path, 300);
+      if (signedError || !signed?.signedUrl) {
+        logSafeServerError("Reused media preview URL signing failed:", signedError);
+        return NextResponse.json({ error: "画像URLを発行できませんでした" }, { status: 500 });
+      }
+      return NextResponse.json({ success: true, slotIndex: slot, url: signed.signedUrl, reused: true }, { headers: { "Cache-Control": "no-store" } });
+    }
+
+    if (!(file instanceof File)) return NextResponse.json({ error: "画像ファイルがありません" }, { status: 400 });
     const bytes = new Uint8Array(await file.arrayBuffer());
     const dimensions = webpDimensions(bytes);
     if (!dimensions || dimensions.width < 1 || dimensions.height < 1 || dimensions.width > 1600 || dimensions.height > 1600) {
@@ -148,8 +185,12 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "画像情報を保存できませんでした" }, { status: 500 });
     }
     if (previousAsset?.storage_path && previousAsset.storage_path !== path) {
-      const { error: cleanupError } = await db.storage.from(BUCKET).remove([previousAsset.storage_path]);
-      if (cleanupError) logSafeServerError("Previous media object cleanup deferred:", cleanupError);
+      const { count } = await db.from("media_assets").select("id", { count: "exact", head: true })
+        .eq("storage_path", previousAsset.storage_path).eq("is_deleted", false);
+      if ((count ?? 0) === 0) {
+        const { error: cleanupError } = await db.storage.from(BUCKET).remove([previousAsset.storage_path]);
+        if (cleanupError) logSafeServerError("Previous media object cleanup deferred:", cleanupError);
+      }
     }
     const { data: signed, error: signedError } = await db.storage.from(BUCKET).createSignedUrl(path, 300);
     if (signedError || !signed?.signedUrl) {
@@ -232,8 +273,12 @@ export async function DELETE(request: NextRequest) {
     const { error } = await db.from("media_assets").update({ is_deleted: true, updated_at: new Date().toISOString() })
       .eq("id", asset.id).eq("owner_user_id", user.id).eq("storage_path", asset.storage_path);
     if (error) return NextResponse.json({ error: "画像情報を更新できませんでした" }, { status: 500 });
-    const { error: removeError } = await db.storage.from(BUCKET).remove([asset.storage_path]);
-    if (removeError) logSafeServerError("Media object cleanup deferred:", removeError);
+    const { count } = await db.from("media_assets").select("id", { count: "exact", head: true })
+      .eq("storage_path", asset.storage_path).eq("is_deleted", false);
+    if ((count ?? 0) === 0) {
+      const { error: removeError } = await db.storage.from(BUCKET).remove([asset.storage_path]);
+      if (removeError) logSafeServerError("Media object cleanup deferred:", removeError);
+    }
     return NextResponse.json({ success: true });
   } catch (error) {
     console.error("Media delete API failed:", error instanceof Error ? error.name : "UNKNOWN");
