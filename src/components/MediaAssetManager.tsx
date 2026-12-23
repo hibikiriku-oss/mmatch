@@ -32,7 +32,7 @@ export default function MediaAssetManager({
     const response = await fetch(`/api/media-assets?scopeType=${encodeURIComponent(scopeType)}&scopeId=${encodeURIComponent(scopeId)}`, {
       headers: { Authorization: `Bearer ${token()}` }, cache: "no-store",
     });
-    const data = await response.json();
+    let data = await response.json();
     if (!response.ok) throw new Error(data.error || "画像を取得できませんでした");
     if (!didAttemptPreviousReuse.current) {
       didAttemptPreviousReuse.current = true;
