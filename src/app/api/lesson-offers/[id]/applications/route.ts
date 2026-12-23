@@ -173,7 +173,7 @@ const lineUserId = verified.userId;
       await supabase
         .from("lesson_applications")
         .select(
-          "id, lesson_offer_id, applicant_performer_id, message, status, matched_at, created_at"
+          "id, lesson_offer_id, applicant_performer_id, message, status, matched_at, created_at, teacher_completion_reported_at, student_completion_reported_at, completed_at, completion_disputed_at, completion_dispute_reason"
         )
         .eq("lesson_offer_id", lessonOfferId)
         .order("created_at", { ascending: false });
@@ -314,6 +314,11 @@ const lineUserId = verified.userId;
         message: application.message,
         status: application.status,
         matchedAt: application.matched_at,
+        teacherCompletionReportedAt: application.teacher_completion_reported_at,
+        studentCompletionReportedAt: application.student_completion_reported_at,
+        completedAt: application.completed_at,
+        completionDisputedAt: application.completion_disputed_at,
+        completionDisputeReason: application.completion_dispute_reason,
         createdAt: application.created_at,
         applicant: performer
           ? {

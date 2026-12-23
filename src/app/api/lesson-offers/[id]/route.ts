@@ -170,14 +170,16 @@ if (idToken) {
     }
 
     let myApplicationStatus: string | null = null;
+    let myApplication: any = null;
     if (currentPerformerId && offer.performer_id !== currentPerformerId) {
-      const { data: myApplication, error: myApplicationError } = await supabase
+      const { data, error: myApplicationError } = await (supabase as any)
         .from("lesson_applications")
-        .select("status")
+        .select("id, status, teacher_completion_reported_at, student_completion_reported_at, completed_at, completion_disputed_at, completion_dispute_reason")
         .eq("lesson_offer_id", id)
         .eq("applicant_performer_id", currentPerformerId)
         .maybeSingle();
       if (myApplicationError) throw myApplicationError;
+      myApplication = data;
       myApplicationStatus = myApplication?.status ?? null;
     }
 
@@ -208,6 +210,7 @@ if (idToken) {
               offer.performer_id === currentPerformerId
           ),
           my_application_status: myApplicationStatus,
+          my_application: myApplication,
         },
       },
       { headers: { "Cache-Control": "no-store, no-cache, must-revalidate" } }
