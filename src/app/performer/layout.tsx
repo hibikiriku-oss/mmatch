@@ -5,6 +5,7 @@ import { requireLineIdToken } from "@/lib/require-line-id-token";
 import { useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import liff from "@line/liff";
+import { initializeLiff } from "@/lib/liff-client";
 
 type ProxyTarget = {
   display_name: string | null;
@@ -88,26 +89,7 @@ export default function PerformerLayout({
           return;
         }
 
-        const liffId = process.env.NEXT_PUBLIC_LIFF_ID;
-
-        if (!liffId) {
-          throw new Error("LINEログインの設定がありません");
-        }
-
-        try {
-          await liff.init({
-            liffId,
-            withLoginOnExternalBrowser: true,
-          });
-        } catch (initError) {
-          // 個別画面ですでにLIFFを初期化している場合は、
-          // 初期化済みかを確認してから処理を続行する
-          try {
-            liff.isLoggedIn();
-          } catch {
-            throw initError;
-          }
-        }
+        await initializeLiff();
 
         if (!liff.isLoggedIn()) {
           liff.login();
