@@ -387,7 +387,7 @@ export default function FacilityRequestEditPage() {
         );
       }
     } catch (err) {
-      setError(
+      setFormError(
         err instanceof Error ? err.message : "料金の入力を確認してください"
       );
       return;
