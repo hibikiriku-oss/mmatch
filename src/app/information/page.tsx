@@ -79,6 +79,28 @@ export default function InformationPage() {
           ))}
         </div>
 
+        {activeTab === "guide" && (
+          <>
+            <article className="rounded-2xl border border-green-200 bg-white p-4 shadow-sm">
+              <p className="text-xs font-semibold text-green-700">通知を受け取るための設定</p>
+              <h2 className="mt-1 text-lg font-bold text-gray-900">MMatch公式LINEを友だち追加してください</h2>
+              <p className="mt-2 text-sm leading-6 text-gray-700">応募・マッチング、ライブ・レッスン、チャットなどのお知らせを受け取るには、アプリ登録とは別に公式LINEの友だち追加が必要です。</p>
+              <a href={LINE_FRIEND_URL} target="_blank" rel="noopener noreferrer" className="mt-3 block rounded-lg bg-[#06C755] px-4 py-3 text-center text-sm font-bold text-white active:opacity-90">LINE公式アカウントを友だち追加</a>
+              <p className="mt-2 text-xs text-gray-500">QRコードは「注意」タブにも掲載しています。</p>
+            </article>
+            <article className="rounded-2xl border border-blue-200 bg-white p-4 shadow-sm">
+              <p className="text-xs font-semibold text-blue-700">便利な使い方</p>
+              <h2 className="mt-1 text-lg font-bold text-gray-900">MMatchをホーム画面に追加する方法</h2>
+              <p className="mt-2 text-sm leading-6 text-gray-700">ホーム画面に追加すると、次回からアイコンをタップしてMMatchをすぐに開けます。</p>
+              <div className="mt-3 space-y-3 text-sm leading-6 text-gray-700">
+                <div><p className="font-bold">iPhone（Safari）</p><p>1. Safariで <a className="break-all font-semibold text-blue-700 underline" href="https://mmatch-app.vercel.app/">https://mmatch-app.vercel.app/</a> を開く</p><p>2. 画面下部の共有ボタンをタップ</p><p>3.「ホーム画面に追加」を選び、「追加」をタップ</p></div>
+                <div><p className="font-bold">Android（Chrome）</p><p>1. Chromeで <a className="break-all font-semibold text-blue-700 underline" href="https://mmatch-app.vercel.app/">https://mmatch-app.vercel.app/</a> を開く</p><p>2. 右上の「︙」メニューをタップ</p><p>3.「ホーム画面に追加」または「アプリをインストール」を選ぶ</p></div>
+              </div>
+              <p className="mt-3 text-xs leading-5 text-gray-500">※LINE内ブラウザで追加メニューが見つからない場合は、メニューからSafariまたはChromeで開いて操作してください。</p>
+            </article>
+          </>
+        )}
+
         {activeTab === "attention" && (
           <article className="rounded-2xl border border-amber-200 bg-white p-4 shadow-sm">
             <p className="text-xs font-semibold text-amber-700">大切なお知らせ</p>
@@ -112,12 +134,25 @@ export default function InformationPage() {
         )}
 
         {activeTab === "question" && (
+          <div className="space-y-3">\n          <div className="mb-4 space-y-3">
+            <article className="rounded-xl border border-green-200 bg-white p-4">
+              <h2 className="font-bold text-gray-900">LINE通知が届かないとき</h2>
+              <p className="mt-2 text-sm leading-6 text-gray-700">MMatch公式LINEを友だち追加しているか、ブロックしていないかをご確認ください。</p>
+              <a href={LINE_FRIEND_URL} target="_blank" rel="noopener noreferrer" className="mt-3 block rounded-lg bg-[#06C755] px-4 py-3 text-center text-sm font-bold text-white">公式LINEを友だち追加</a>
+            </article>
+            <article className="rounded-xl border border-blue-200 bg-white p-4">
+              <h2 className="font-bold text-gray-900">ホーム画面にMMatchのアイコンを置くには？</h2>
+              <p className="mt-2 text-sm leading-6 text-gray-700">iPhoneはSafariの共有ボタンから「ホーム画面に追加」、AndroidはChrome右上の「︙」から「ホーム画面に追加」または「アプリをインストール」を選んでください。</p>
+              <p className="mt-2 text-xs text-gray-500">LINE内で操作できない場合は、SafariまたはChromeでMMatchを開いてください。</p>
+              <a href="https://mmatch-app.vercel.app/" className="mt-3 block text-center text-sm font-semibold text-blue-700 underline">MMatchを開く</a>
+            </article>
+          </div>
           <div className="rounded-xl border border-blue-200 bg-blue-50 p-4">
             <p className="text-sm leading-6 text-blue-900">掲載内容で解決しない場合は、マイページのお問い合わせからご連絡ください。</p>
             <button type="button" onClick={openInquiry} className="mt-3 w-full rounded-lg bg-blue-700 px-4 py-3 text-sm font-bold text-white active:bg-blue-800">
               お問い合わせ画面へ
             </button>
-          </div>
+          </div>\n          </div>
         )}
 
         {loading ? (
