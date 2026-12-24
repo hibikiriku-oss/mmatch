@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { notifyAdminActionRequired } from "@/lib/admin-action-notification";
 import { createLazySupabaseClient } from "@/lib/supabase-server";
 import { verifyLineIdToken } from "@/lib/line-auth";
 
@@ -246,6 +247,12 @@ export async function POST(request: NextRequest) {
         500
       );
     }
+
+    await notifyAdminActionRequired(
+      supabase,
+      `admin:new-inquiry:${inquiry.id}`,
+      `【MMatch 新しい問い合わせ】対応が必要な問い合わせが届きました。カテゴリ: ${category}。管理画面で内容を確認してください。`,
+    );
 
     return jsonResponse(
       {
