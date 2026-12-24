@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import liff from "@line/liff";
 import { compressMediaImage } from "@/lib/media-image";
 
-type MediaScope = "performer_profile" | "facility_profile" | "performance_request" | "lesson_offer";
+type MediaScope = "performer_profile" | "facility_profile" | "performance_request" | "lesson_offer" | "live_event";
 type MediaItem = { id: string; slotIndex: number; url: string; width: number; height: number; isAvatar?: boolean };
 
 export default function MediaAssetManager({

@@ -4,7 +4,7 @@ import { createClient } from "@supabase/supabase-js";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-const scopes = new Set(["performer_profile", "facility_profile", "performance_request", "lesson_offer"]);
+const scopes = new Set(["performer_profile", "facility_profile", "performance_request", "lesson_offer", "live_event"]);
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const MAX_SCOPE_IDS = 100;
 
@@ -42,10 +42,17 @@ export async function GET(request: NextRequest) {
         .gte("application_deadline", today).eq("facilities.users.account_status", "active");
       if (error) throw error;
       visibleIds = (data ?? []).map((item: { id: string }) => item.id);
-    } else {
+    } else if (scopeType === "lesson_offer") {
       const { data, error } = await supabase.from("lesson_offers")
         .select("id,performers!inner(users!inner(account_status))")
         .in("id", scopeIds).eq("status", "open")
+        .eq("performers.users.account_status", "active");
+      if (error) throw error;
+      visibleIds = (data ?? []).map((item: { id: string }) => item.id);
+    } else {
+      const { data, error } = await supabase.from("live_events")
+        .select("id,performers!live_events_host_performer_id_fkey(users!inner(account_status))")
+        .in("id", scopeIds).in("status", ["open", "closed"])
         .eq("performers.users.account_status", "active");
       if (error) throw error;
       visibleIds = (data ?? []).map((item: { id: string }) => item.id);

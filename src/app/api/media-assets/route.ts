@@ -11,7 +11,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const BUCKET = "hakotohito-media";
 const MAX_BYTES = 1024 * 1024;
 
-type Scope = "performer_profile" | "facility_profile" | "performance_request" | "lesson_offer";
+type Scope = "performer_profile" | "facility_profile" | "performance_request" | "lesson_offer" | "live_event";
 
 function serviceClient() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -82,6 +82,14 @@ async function ownsScope(db: ReturnType<typeof serviceClient>, userId: string, s
     const facility = data?.facilities as unknown as { user_id?: string } | null;
     return facility?.user_id === userId;
   }
+  if (scope === "live_event") {
+    const { data } = await db.from("live_events")
+      .select("id,performers!live_events_host_performer_id_fkey(user_id)")
+      .eq("id", scopeId).maybeSingle();
+    const relation = data?.performers as unknown as { user_id?: string } | { user_id?: string }[] | null;
+    const performer = Array.isArray(relation) ? relation[0] : relation;
+    return performer?.user_id === userId;
+  }
   const { data } = await db.from("lesson_offers").select("id,performers!inner(user_id)").eq("id", scopeId).maybeSingle();
   const performer = data?.performers as unknown as { user_id?: string } | null;
   return performer?.user_id === userId;
@@ -101,7 +109,7 @@ export async function POST(request: NextRequest) {
     const sourceAssetId = String(form.get("sourceAssetId") ?? "");
     const isReuseRequest = sourceAssetId.length > 0;
 
-    if (!["performer_profile", "facility_profile", "performance_request", "lesson_offer"].includes(scope) ||
+    if (!["performer_profile", "facility_profile", "performance_request", "lesson_offer", "live_event"].includes(scope) ||
         !UUID.test(scopeId) || !Number.isInteger(slot) || slot < 0 || slot > 4 ||
         (isReuseRequest ? !UUID.test(sourceAssetId) : !(file instanceof File))) {
       return NextResponse.json({ error: "画像情報が正しくありません" }, { status: 400 });
@@ -110,7 +118,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "WebP画像は1MB以内にしてください" }, { status: 400 });
     }
 
-    const isPerformerScope = scope === "performer_profile" || scope === "lesson_offer";
+    const isPerformerScope = scope === "performer_profile" || scope === "lesson_offer" || scope === "live_event";
     if (isPerformerScope && user.user_type !== "performer") return NextResponse.json({ error: "演奏者アカウントで操作してください" }, { status: 403 });
     if (!isPerformerScope && user.user_type !== "facility") return NextResponse.json({ error: "施設アカウントで操作してください" }, { status: 403 });
     if (!await ownsScope(db, user.id, scope, scopeId)) return NextResponse.json({ error: "対象データを編集する権限がありません" }, { status: 403 });
@@ -292,10 +300,10 @@ export async function GET(request: NextRequest) {
     if (!user) return NextResponse.json({ error: "ログイン状態を確認できません" }, { status: 401 });
     const scope = request.nextUrl.searchParams.get("scopeType") as Scope | null;
     const scopeId = request.nextUrl.searchParams.get("scopeId") ?? "";
-    if (!scope || !["performer_profile", "facility_profile", "performance_request", "lesson_offer"].includes(scope) || !UUID.test(scopeId)) {
+    if (!scope || !["performer_profile", "facility_profile", "performance_request", "lesson_offer", "live_event"].includes(scope) || !UUID.test(scopeId)) {
       return NextResponse.json({ error: "対象指定が正しくありません" }, { status: 400 });
     }
-    const isPerformerScope = scope === "performer_profile" || scope === "lesson_offer";
+    const isPerformerScope = scope === "performer_profile" || scope === "lesson_offer" || scope === "live_event";
     if ((isPerformerScope && user.user_type !== "performer") || (!isPerformerScope && user.user_type !== "facility")) {
       return NextResponse.json({ error: "アカウント種別が一致しません" }, { status: 403 });
     }
