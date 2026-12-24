@@ -1,3 +1,4 @@
+import { isAllowedDescription } from "@/lib/description-validation";
 import { NextRequest, NextResponse } from "next/server";
 import { logSafeServerError } from "@/lib/safe-server-log";
 import { createLazySupabaseClient } from "@/lib/supabase-server";
@@ -292,6 +293,7 @@ const performer = await getCurrentPerformer(verified.userId);
       typeof body.description === "string"
         ? body.description.trim()
         : "";
+    if (!isAllowedDescription(description)) return NextResponse.json({ error: "募集説明には日本語・英数字・空白・句読点（、。）のみ使用できます。記号や絵文字は使用できません。" }, { status: 400 });
 
     const area =
       typeof body.area === "string" ? body.area.trim() : "";
