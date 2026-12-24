@@ -47,6 +47,8 @@ export default function NewLessonOfferPage() {
   const router = useRouter();
   const [createdOfferId, setCreatedOfferId] = useState("");
   const [selectedImages, setSelectedImages] = useState<File[]>([]);
+  const [previousMedia, setPreviousMedia] = useState<{ id: string; slotIndex: number; url: string; width: number; height: number }[]>([]);
+  const [selectedPreviousIds, setSelectedPreviousIds] = useState<string[]>([]);
   const [imageUploadError, setImageUploadError] = useState("");
   const [lineUserId, setLineUserId] = useState("");
   const [title, setTitle] = useState("");
@@ -124,6 +126,15 @@ export default function NewLessonOfferPage() {
 
         const profile = await liff.getProfile();
         setLineUserId(profile.userId);
+        const idToken = liff.getIDToken();
+        if (idToken) {
+          const mediaResponse = await fetch("/api/media-assets?scopeType=lesson_offer&previous=true", { headers: { Authorization: `Bearer ${idToken}` }, cache: "no-store" });
+          const mediaData = await mediaResponse.json();
+          if (mediaResponse.ok) {
+            setPreviousMedia(mediaData.previousMedia ?? []);
+            setSelectedPreviousIds((mediaData.previousMedia ?? []).map((item: { id: string }) => item.id));
+          }
+        }
       } catch (error) {
         console.error("レッスン登録LIFFエラー:", error);
         alert("LINE情報の取得に失敗しました。画面を開き直してください。");
@@ -308,12 +319,23 @@ export default function NewLessonOfferPage() {
 
       if (data.offer?.id) {
         try {
-          for (let index = 0; index < selectedImages.length; index++) {
-            const compressed = await compressMediaImage(selectedImages[index]);
+          for (let index = 0; index < selectedPreviousIds.length; index++) {
             const imageForm = new FormData();
             imageForm.set("scopeType", "lesson_offer");
             imageForm.set("scopeId", data.offer.id);
             imageForm.set("slotIndex", String(index));
+            imageForm.set("sourceAssetId", selectedPreviousIds[index]);
+            const imageResponse = await fetch("/api/media-assets", { method: "POST", headers: { Authorization: `Bearer ${idToken}` }, body: imageForm });
+            const imageData = await imageResponse.json();
+            if (!imageResponse.ok) throw new Error(imageData.error || "前回の画像を引き継げませんでした");
+          }
+          for (let index = 0; index < selectedImages.length; index++) {
+            const slotIndex = selectedPreviousIds.length + index;
+            const compressed = await compressMediaImage(selectedImages[index]);
+            const imageForm = new FormData();
+            imageForm.set("scopeType", "lesson_offer");
+            imageForm.set("scopeId", data.offer.id);
+            imageForm.set("slotIndex", String(slotIndex));
             imageForm.set("file", compressed);
             const imageResponse = await fetch("/api/media-assets", { method: "POST", headers: { Authorization: `Bearer ${idToken}` }, body: imageForm });
             const imageData = await imageResponse.json();
@@ -670,8 +692,9 @@ export default function NewLessonOfferPage() {
 
           <section className="rounded-2xl border border-gray-200 bg-white p-5 space-y-2">
             <h2 className="font-bold text-gray-900">募集画像</h2>
-            <p className="text-xs text-gray-500">画像は募集内容の登録と同時に保存されます。WebP形式に圧縮して登録します。</p>
-            <input type="file" accept="image/*" multiple onChange={(e) => setSelectedImages(Array.from(e.target.files ?? []).slice(0, 5))} className="block w-full text-sm" />
+            <p className="text-xs text-gray-500">前回の画像は初期選択されています。不要な画像はチェックを外せます。新しい画像も追加できます。</p>
+            {previousMedia.map((item) => <label key={item.id} className="flex items-center gap-3 text-sm"><input type="checkbox" checked={selectedPreviousIds.includes(item.id)} onChange={(e) => setSelectedPreviousIds((current) => e.target.checked ? [...current, item.id] : current.filter((id) => id !== item.id))} /><img src={item.url} alt="前回の募集画像" className="h-14 w-14 rounded-lg object-cover" /><span>前回の画像</span></label>)}
+            <input type="file" accept="image/*" multiple onChange={(e) => setSelectedImages(Array.from(e.target.files ?? []).slice(0, Math.max(0, 5 - selectedPreviousIds.length)))} className="block w-full text-sm" />
             {selectedImages.length > 0 && <p className="text-xs text-gray-600">{selectedImages.map((file) => file.name).join("、")}</p>}
           </section>
           <div className="pt-1 pb-6">

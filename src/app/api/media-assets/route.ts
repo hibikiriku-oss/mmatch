@@ -300,6 +300,34 @@ export async function GET(request: NextRequest) {
     if (!user) return NextResponse.json({ error: "ログイン状態を確認できません" }, { status: 401 });
     const scope = request.nextUrl.searchParams.get("scopeType") as Scope | null;
     const scopeId = request.nextUrl.searchParams.get("scopeId") ?? "";
+    const isPreviousRequest = request.nextUrl.searchParams.get("previous") === "true";
+    if (isPreviousRequest) {
+      if (!["lesson_offer", "live_event"].includes(scope ?? "")) return NextResponse.json({ error: "対象指定が正しくありません" }, { status: 400 });
+      if (user.user_type !== "performer") return NextResponse.json({ error: "演奏者アカウントで操作してください" }, { status: 403 });
+      const { data: latestAsset } = await db.from("media_assets")
+        .select("scope_id").eq("owner_user_id", user.id).eq("scope_type", scope!)
+        .eq("is_deleted", false).order("created_at", { ascending: false }).limit(1).maybeSingle();
+      let previousMedia: Array<{ id: string; slotIndex: number; url: string; width: number; height: number }> = [];
+      let canUseExtraImages = false;
+      if (latestAsset?.scope_id && await ownsScope(db, user.id, scope!, latestAsset.scope_id)) {
+        const { data: subscription } = await db.from("media_option_subscriptions").select("id")
+          .eq("user_id", user.id).eq("option_key", "listing_extra_images")
+          .in("status", ["active", "cancel_at_period_end"]).gt("current_period_end", new Date().toISOString()).maybeSingle();
+        canUseExtraImages = Boolean(subscription);
+        const { data: assets, error: assetsError } = await db.from("media_assets")
+          .select("id,slot_index,storage_path,width,height").eq("owner_user_id", user.id)
+          .eq("scope_type", scope!).eq("scope_id", latestAsset.scope_id).eq("is_deleted", false)
+          .order("slot_index", { ascending: true });
+        if (assetsError) return NextResponse.json({ error: "前回の画像を取得できませんでした" }, { status: 500 });
+        const eligible = (assets ?? []).filter((asset) => asset.slot_index === 0 || canUseExtraImages);
+        previousMedia = await Promise.all(eligible.map(async (asset) => {
+          const { data: signed, error: signedError } = await db.storage.from(BUCKET).createSignedUrl(asset.storage_path, 300);
+          if (signedError || !signed?.signedUrl) throw signedError ?? new Error("Previous media URL signing failed");
+          return { id: asset.id, slotIndex: asset.slot_index, url: signed.signedUrl, width: asset.width, height: asset.height };
+        }));
+      }
+      return NextResponse.json({ success: true, previousMedia, canUseExtraImages }, { headers: { "Cache-Control": "no-store, no-cache, must-revalidate" } });
+    }
     if (!scope || !["performer_profile", "facility_profile", "performance_request", "lesson_offer", "live_event"].includes(scope) || !UUID.test(scopeId)) {
       return NextResponse.json({ error: "対象指定が正しくありません" }, { status: 400 });
     }

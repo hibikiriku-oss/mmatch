@@ -26,6 +26,8 @@ export default function LiveEventsPage() {
   const [hostMediaByPerformerId, setHostMediaByPerformerId] = useState<Record<string, string>>({});
   const [mediaByEventId, setMediaByEventId] = useState<Record<string, string>>({});
   const [selectedImages, setSelectedImages] = useState<File[]>([]);
+  const [previousMedia, setPreviousMedia] = useState<{ id: string; slotIndex: number; url: string; width: number; height: number }[]>([]);
+  const [selectedPreviousIds, setSelectedPreviousIds] = useState<string[]>([]);
   const [imageUploadError, setImageUploadError] = useState("");
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState("");
@@ -142,6 +144,22 @@ export default function LiveEventsPage() {
     return () => { active = false; };
   }, [events]);
 
+  useEffect(() => {
+    if (!token || !modeInitialized || mode === "discover" || !showForm || editingEventId) return;
+    let active = true;
+    fetch("/api/media-assets?scopeType=live_event&previous=true", { headers: { Authorization: `Bearer ${token}` }, cache: "no-store" })
+      .then(async (response) => {
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || "前回の画像を取得できません");
+        if (active) {
+          setPreviousMedia(data.previousMedia ?? []);
+          setSelectedPreviousIds((data.previousMedia ?? []).map((item: { id: string }) => item.id));
+        }
+      })
+      .catch(() => { if (active) { setPreviousMedia([]); setSelectedPreviousIds([]); } });
+    return () => { active = false; };
+  }, [token, modeInitialized, mode, showForm, editingEventId]);
+
   const visibleEvents = events.filter((event) => {
     if (event.status === "cancelled" || event.status === "canceled") return false;
     if (mode === "discover" && (event.is_mine || event.status !== "open")) return false;
@@ -165,18 +183,29 @@ export default function LiveEventsPage() {
       const savedEventId = wasEditing ? editingEventId : data.id;
       if (typeof savedEventId !== "string" || !savedEventId) throw new Error("募集IDを取得できませんでした");
       if (!wasEditing) setEditingEventId(savedEventId);
-      for (let index = 0; index < selectedImages.length; index++) {
-        const compressed = await compressMediaImage(selectedImages[index]);
+      for (let index = 0; index < selectedPreviousIds.length; index++) {
         const imageForm = new FormData();
         imageForm.set("scopeType", "live_event");
         imageForm.set("scopeId", savedEventId);
         imageForm.set("slotIndex", String(index));
+        imageForm.set("sourceAssetId", selectedPreviousIds[index]);
+        const imageResponse = await fetch("/api/media-assets", { method: "POST", headers: { Authorization: `Bearer ${token}` }, body: imageForm });
+        const imageData = await imageResponse.json();
+        if (!imageResponse.ok) throw new Error(imageData.error || "前回の画像を引き継げませんでした");
+      }
+      for (let index = 0; index < selectedImages.length; index++) {
+        const slotIndex = selectedPreviousIds.length + index;
+        const compressed = await compressMediaImage(selectedImages[index]);
+        const imageForm = new FormData();
+        imageForm.set("scopeType", "live_event");
+        imageForm.set("scopeId", savedEventId);
+        imageForm.set("slotIndex", String(slotIndex));
         imageForm.set("file", compressed);
         const imageResponse = await fetch("/api/media-assets", { method: "POST", headers: { Authorization: `Bearer ${token}` }, body: imageForm });
         const imageData = await imageResponse.json();
         if (!imageResponse.ok) throw new Error(imageData.error || "画像を保存できませんでした");
       }
-      setShowForm(false); setEditingEventId(""); setSelectedImages([]);
+      setShowForm(false); setEditingEventId(""); setSelectedImages([]); setSelectedPreviousIds([]); setPreviousMedia([]);
       setForm({ title: "", description: "", area: "", venue: "", event_date: "", start_time: "19:00", end_time: "", spectator_fee_yen_per_person: "", capacity: "5", min_participants: "1", application_deadline: "" });
       setNotice(wasEditing ? "ライブ募集を更新しました。" : "ライブ募集を登録しました。");
       if (wasEditing) router.replace("/performer/live-events?mode=host");
@@ -207,7 +236,15 @@ export default function LiveEventsPage() {
         <p className="mt-1 text-sm text-gray-600">{mode === "discover" ? "バンドや演奏者が主催するライブを探して観覧できます" : mode === "host" ? "自分のライブを登録して、観客を募集できます" : "ライブの観客を募集できます。観覧申込は1人ずつ受け付け、申し込みと同時に確定します"}</p>
       </div>
       {modeInitialized && mode !== "discover" && (
-        <button onClick={() => setShowForm(!showForm)} className="mt-4 w-full rounded-xl bg-black px-4 py-3 text-sm font-bold text-white">{showForm ? "閉じる" : "+ 募集する"}</button>
+        <button onClick={() => {
+          if (showForm) { setShowForm(false); return; }
+          setEditingEventId("");
+          setForm({ title: "", description: "", area: "", venue: "", event_date: "", start_time: "19:00", end_time: "", spectator_fee_yen_per_person: "", capacity: "5", min_participants: "1", application_deadline: "" });
+          setSelectedImages([]); setSelectedPreviousIds([]); setPreviousMedia([]); setImageUploadError(""); setFormError("");
+          const nextUrl = new URL(window.location.href); nextUrl.searchParams.delete("edit");
+          router.replace(nextUrl.pathname + nextUrl.search);
+          setShowForm(true);
+        }} className="mt-4 w-full rounded-xl bg-black px-4 py-3 text-sm font-bold text-white">{showForm ? "閉じる" : "+ 募集する"}</button>
       )}
     </div>
     {error && <p role="alert" className="mb-4 rounded-xl bg-red-50 p-3 text-sm text-red-700">{error}</p>}{notice && <p className="mb-4 rounded-xl bg-green-50 p-3 text-sm text-green-800">{notice}</p>}
@@ -217,7 +254,7 @@ export default function LiveEventsPage() {
       <label className="block text-sm font-medium">開催エリア<input required maxLength={100} className={`${field} mt-1`} value={form.area} onChange={e => setForm({ ...form, area: e.target.value })} placeholder="例：名古屋市" /></label>
       <label className="block text-sm font-medium">会場（任意）<input maxLength={200} className={`${field} mt-1`} value={form.venue} onChange={e => setForm({ ...form, venue: e.target.value })} /></label>
       <div className="grid grid-cols-2 gap-3"><label className="text-sm font-medium">開催日<input required type="date" min={new Date().toLocaleDateString("en-CA")} className={`${field} mt-1`} value={form.event_date} onChange={e => setForm({ ...form, event_date: e.target.value })} /></label><label className="text-sm font-medium">開始時刻<input required type="time" className={`${field} mt-1`} value={form.start_time} onChange={e => setForm({ ...form, start_time: e.target.value })} /></label><label className="text-sm font-medium">終了時刻<input required type="time" className={`${field} mt-1`} value={form.end_time} onChange={e => setForm({ ...form, end_time: e.target.value })} /></label><label className="text-sm font-medium">観客料金（1人あたり・円）<input required type="number" min={0} max={1000000} step={1} className={`${field} mt-1`} value={form.spectator_fee_yen_per_person} onChange={e => setForm({ ...form, spectator_fee_yen_per_person: e.target.value })} placeholder="例：2000" /></label><label className="text-sm font-medium">最低参加人数<input required type="number" min={1} max={500} className={`${field} mt-1`} value={form.min_participants} onChange={e => setForm({ ...form, min_participants: e.target.value })} /></label><label className="text-sm font-medium">観客定員<input required type="number" min={1} max={500} className={`${field} mt-1`} value={form.capacity} onChange={e => setForm({ ...form, capacity: e.target.value })} /></label></div>
-      <label className="block text-sm font-medium">募集締切<input required type="datetime-local" className={`${field} mt-1`} value={form.application_deadline} onChange={e => setForm({ ...form, application_deadline: e.target.value })} /></label>{!editingEventId && <section className="rounded-xl border border-gray-200 p-3 space-y-2"><h3 className="text-sm font-bold">募集画像</h3><p className="text-xs text-gray-500">画像は募集登録と同じ操作で保存します。2枚目以降は追加画像オプションが必要です。</p><input type="file" accept="image/*" multiple onChange={(e) => setSelectedImages(Array.from(e.target.files ?? []).slice(0, 5))} className="block w-full text-sm" />{selectedImages.length > 0 && <p className="text-xs text-gray-600">{selectedImages.map((file) => file.name).join("、")}</p>}</section>}{imageUploadError && <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-700">{imageUploadError}</p>}
+      <label className="block text-sm font-medium">募集締切<input required type="datetime-local" className={`${field} mt-1`} value={form.application_deadline} onChange={e => setForm({ ...form, application_deadline: e.target.value })} /></label>{!editingEventId && <section className="rounded-xl border border-gray-200 p-3 space-y-2"><h3 className="text-sm font-bold">募集画像</h3><p className="text-xs text-gray-500">前回の画像は初期選択されています。不要な画像はチェックを外せます。新しい画像も追加できます。</p>{previousMedia.map((item) => <label key={item.id} className="flex items-center gap-3 text-sm"><input type="checkbox" checked={selectedPreviousIds.includes(item.id)} onChange={(e) => setSelectedPreviousIds((current) => e.target.checked ? [...current, item.id] : current.filter((id) => id !== item.id))} /><img src={item.url} alt="前回の募集画像" className="h-14 w-14 rounded-lg object-cover" /><span>前回の画像</span></label>)}<input type="file" accept="image/*" multiple onChange={(e) => setSelectedImages(Array.from(e.target.files ?? []).slice(0, Math.max(0, 5 - selectedPreviousIds.length)))} className="block w-full text-sm" />{selectedImages.length > 0 && <p className="text-xs text-gray-600">{selectedImages.map((file) => file.name).join("、")}</p>}</section>{imageUploadError && <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-700">{imageUploadError}</p>}
       <p className="text-xs text-gray-500">観覧申込は1人ずつ受け付け、申し込みと同時に確定します。観客料金は会場で主催者が直接徴収してください。MMatchは観客から決済・徴収しません。開催終了後、参加確定人数と観客料金を基準に共通手数料率で主催者からコインを自動徴収します。最低人数未達の場合は中止となり、徴収されません。</p><button disabled={busy === "create"} className="w-full rounded-xl bg-blue-700 px-4 py-3 font-semibold text-white disabled:opacity-50">{busy === "create" ? (editingEventId ? "更新中…" : "登録中…") : (editingEventId ? "変更を保存する" : "募集を登録する")}</button>
     </form>}
     <h2 className="mb-3 text-lg font-bold">{mode === "host" ? "自分が主催するライブ" : mode === "discover" ? "参加できるライブ" : "募集中のライブ"}</h2>
