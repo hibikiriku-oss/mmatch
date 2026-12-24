@@ -9,6 +9,7 @@ import { useRouter } from "next/navigation";
 import { initializeLiff } from "@/lib/liff-client";
 import liff from "@line/liff";
 import MediaAssetManager from "@/components/MediaAssetManager";
+import { compressMediaImage } from "@/lib/media-image";
 import { LESSON_FEATURE_ENABLED } from "@/lib/feature-flags";
 import LessonFeatureNotice from "@/components/LessonFeatureNotice";
 
@@ -45,6 +46,8 @@ function parseCustomValues(value: string) {
 export default function NewLessonOfferPage() {
   const router = useRouter();
   const [createdOfferId, setCreatedOfferId] = useState("");
+  const [selectedImages, setSelectedImages] = useState<File[]>([]);
+  const [imageUploadError, setImageUploadError] = useState("");
   const [lineUserId, setLineUserId] = useState("");
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
@@ -303,7 +306,21 @@ export default function NewLessonOfferPage() {
         return;
       }
 
-      if (data.offer?.id) { setCreatedOfferId(data.offer.id); return; }
+      if (data.offer?.id) {
+        setCreatedOfferId(data.offer.id);
+        for (let index = 0; index < selectedImages.length; index++) {
+          const compressed = await compressMediaImage(selectedImages[index]);
+          const imageForm = new FormData();
+          imageForm.set("scopeType", "lesson_offer");
+          imageForm.set("scopeId", data.offer.id);
+          imageForm.set("slotIndex", String(index));
+          imageForm.set("file", compressed);
+          const imageResponse = await fetch("/api/media-assets", { method: "POST", headers: { Authorization: `Bearer ${idToken}` }, body: imageForm });
+          const imageData = await imageResponse.json();
+          if (!imageResponse.ok) throw new Error(imageData.error || "画像を保存できませんでした");
+        }
+        return;
+      }
 
       const requiredCoins = Number(data.required_coins);
 
@@ -315,6 +332,7 @@ export default function NewLessonOfferPage() {
 
       router.push("/performer/lesson");
     } catch (error) {
+      setImageUploadError(error instanceof Error ? error.message : "画像を保存できませんでした");
       console.error("レッスン募集登録エラー:", error);
       alert("通信エラーが発生しました。もう一度お試しください。");
     } finally {
@@ -327,7 +345,7 @@ export default function NewLessonOfferPage() {
   if (createdOfferId) {
     return <main className="min-h-screen bg-gray-50"><div className="mx-auto max-w-md space-y-4 px-4 py-8">
       <h1 className="text-xl font-bold">レッスン募集を登録しました</h1>
-      <p className="text-sm text-gray-600">掲載する画像があれば追加してください。画像の追加は後からでも行えます。</p>
+      <p className="text-sm text-gray-600">募集内容と一緒に選択した画像を登録しました。画像の追加・変更もできます。</p>{imageUploadError && <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-700">{imageUploadError}</p>
       <MediaAssetManager scopeType="lesson_offer" scopeId={createdOfferId} title="レッスン募集画像" />
       <button type="button" onClick={() => { router.push("/performer/lesson"); }} className="w-full rounded-xl bg-black py-3 font-bold text-white">完了</button>
     </div></main>;
@@ -645,6 +663,12 @@ export default function NewLessonOfferPage() {
             )}
           </section>
 
+          <section className="rounded-2xl border border-gray-200 bg-white p-5 space-y-2">
+            <h2 className="font-bold text-gray-900">募集画像</h2>
+            <p className="text-xs text-gray-500">画像は募集内容の登録と同時に保存されます。WebP形式に圧縮して登録します。</p>
+            <input type="file" accept="image/*" multiple onChange={(e) => setSelectedImages(Array.from(e.target.files ?? []).slice(0, 5))} className="block w-full text-sm" />
+            {selectedImages.length > 0 && <p className="text-xs text-gray-600">{selectedImages.map((file) => file.name).join("、")}</p>}
+          </section>
           <div className="pt-1 pb-6">
             <button
               type="submit"

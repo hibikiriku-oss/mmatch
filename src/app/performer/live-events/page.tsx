@@ -15,6 +15,7 @@ type LiveEvent = {
   is_mine: boolean; has_joined: boolean; performers: { name: string | null; users?: { display_name: string | null; picture_url?: string | null } | null } | null;
 };
 const field = "w-full rounded-xl border border-gray-300 bg-white px-3 py-3 text-gray-900";
+const tokyoDateKey = () => new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Tokyo" });
 const dateLabel = (value: string) => new Date(`${value}T00:00:00`).toLocaleDateString("ja-JP", { year: "numeric", month: "long", day: "numeric", weekday: "short" });
 
 export default function LiveEventsPage() {
@@ -31,6 +32,7 @@ export default function LiveEventsPage() {
   const [showForm, setShowForm] = useState(false);
   const [editingEventId, setEditingEventId] = useState("");
   const [mode, setMode] = useState<"" | "discover" | "host">("");
+  const [periodTab, setPeriodTab] = useState<"upcoming" | "past">("upcoming");
   const [modeInitialized, setModeInitialized] = useState(false);
   const [returnToMyEvents, setReturnToMyEvents] = useState(false);
   const [form, setForm] = useState({ title: "", description: "", area: "", venue: "", event_date: "", start_time: "19:00", end_time: "", spectator_fee_yen_per_person: "", capacity: "5", min_participants: "1", application_deadline: "" });
@@ -137,7 +139,13 @@ export default function LiveEventsPage() {
     return () => { active = false; };
   }, [events]);
 
-  const visibleEvents = events.filter(event => mode === "discover" ? !event.is_mine && event.status === "open" : mode === "host" ? event.is_mine : true);
+  const visibleEvents = events.filter((event) => {
+    if (event.status === "cancelled" || event.status === "canceled") return false;
+    if (mode === "discover" && (event.is_mine || event.status !== "open")) return false;
+    if (mode === "host" && !event.is_mine) return false;
+    if (mode === "host") return periodTab === "upcoming" ? event.event_date >= tokyoDateKey() : event.event_date < tokyoDateKey();
+    return true;
+  });
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); setBusy("create"); setError(""); setFormError(""); setNotice("");
@@ -180,7 +188,7 @@ export default function LiveEventsPage() {
       )}
     </div>
     {error && <p role="alert" className="mb-4 rounded-xl bg-red-50 p-3 text-sm text-red-700">{error}</p>}{notice && <p className="mb-4 rounded-xl bg-green-50 p-3 text-sm text-green-800">{notice}</p>}
-    {modeInitialized && mode !== "discover" && showForm && <form onSubmit={submit} className="mb-6 space-y-3 rounded-2xl border border-gray-200 p-4 shadow-sm"><h2 className="text-lg font-bold">ライブ募集を作成</h2>
+    {modeInitialized && mode !== "discover" && showForm && <form onSubmit={submit} className="mb-6 space-y-3 rounded-2xl border border-gray-200 p-4 shadow-sm"><h2 className="text-lg font-bold">{editingEventId ? "ライブ募集を編集" : "ライブ募集を作成"}</h2>{editingEventId && <MediaAssetManager scopeType="live_event" scopeId={editingEventId} title="ライブ募集画像" />}
       <label className="block text-sm font-medium">募集タイトル<input required maxLength={100} className={`${field} mt-1`} value={form.title} onChange={e => setForm({ ...form, title: e.target.value })} placeholder="例：週末ジャムセッション" /></label>
       <label className="block text-sm font-medium">内容<textarea maxLength={3000} rows={3} className={`${field} mt-1`} value={form.description} onChange={e => setForm({ ...form, description: e.target.value })} /></label>
       <label className="block text-sm font-medium">開催エリア<input required maxLength={100} className={`${field} mt-1`} value={form.area} onChange={e => setForm({ ...form, area: e.target.value })} placeholder="例：名古屋市" /></label>
@@ -189,13 +197,6 @@ export default function LiveEventsPage() {
       <label className="block text-sm font-medium">募集締切<input required type="datetime-local" className={`${field} mt-1`} value={form.application_deadline} onChange={e => setForm({ ...form, application_deadline: e.target.value })} /></label>
       <p className="text-xs text-gray-500">観覧申込は1人ずつ受け付け、申し込みと同時に確定します。観客料金は会場で主催者が直接徴収してください。MMatchは観客から決済・徴収しません。開催終了後、参加確定人数と観客料金を基準に共通手数料率で主催者からコインを自動徴収します。最低人数未達の場合は中止となり、徴収されません。</p><button disabled={busy === "create"} className="w-full rounded-xl bg-blue-700 px-4 py-3 font-semibold text-white disabled:opacity-50">{busy === "create" ? (editingEventId ? "更新中…" : "登録中…") : (editingEventId ? "変更を保存する" : "募集を登録する")}</button>
     </form>}
-    {mediaEventId && <section className="mb-6 rounded-2xl border border-gray-200 bg-white p-4">
-      <div className="mb-3 flex items-center justify-between gap-3">
-        <h2 className="font-bold">ライブ募集画像</h2>
-        <button type="button" onClick={() => setMediaEventId("")} className="text-sm text-blue-700">閉じる</button>
-      </div>
-      <MediaAssetManager scopeType="live_event" scopeId={mediaEventId} title="ライブ募集画像" />
-    </section>}
     <h2 className="mb-3 text-lg font-bold">{mode === "host" ? "自分が主催するライブ" : mode === "discover" ? "参加できるライブ" : "募集中のライブ"}</h2>
     {loading || !modeInitialized ? <p className="py-10 text-center text-gray-500">読み込み中…</p> : visibleEvents.length === 0 ? <p className="rounded-xl bg-gray-50 p-6 text-center text-sm text-gray-600">{mode === "host" ? "主催中のライブ募集はありません。" : mode === "discover" ? "現在、観覧できるライブはありません。" : "現在、ライブ募集はありません。"}</p> : <div className="space-y-3">{visibleEvents.map(event => <article key={event.id} className="rounded-2xl border border-gray-200 p-4 shadow-sm"><div className="mb-2 flex items-start justify-between gap-3"><div className="flex min-w-0 items-start gap-3">{(mediaByEventId[event.id] || hostMediaByPerformerId[event.host_performer_id] || event.performers?.users?.picture_url) && <img src={mediaByEventId[event.id] || hostMediaByPerformerId[event.host_performer_id] || event.performers?.users?.picture_url || ""} alt="" loading="lazy" decoding="async" className="h-12 w-12 shrink-0 rounded-xl object-cover bg-gray-100" />}<h3 className="min-w-0 text-lg font-bold">{event.title}</h3></div><span className={`shrink-0 rounded-full px-2 py-1 text-xs ${event.status === "open" ? "bg-green-100 text-green-800" : "bg-gray-100 text-gray-600"}`}>{event.status === "open" ? "募集中" : event.status === "cancelled" ? "中止" : "受付終了"}</span></div><p className="text-sm text-gray-700">{dateLabel(event.event_date)} {event.start_time}{event.end_time ? `〜${event.end_time}` : "〜"}</p><p className="mt-1 text-sm text-gray-700">📍 {event.area}{event.venue ? ` / ${event.venue}` : ""}</p><p className="mt-1 text-sm text-gray-600">主催：{event.performers?.name || event.performers?.users?.display_name || "演奏者"} ・ 観客 {event.participant_count}/{event.capacity}人（最低{event.min_participants}人）</p><p className="mt-1 text-sm font-medium text-gray-800">観客料金：{event.spectator_fee_yen_per_person.toLocaleString("ja-JP")}円／人（会場で主催者へ支払い）</p>{event.description && <p className="mt-3 whitespace-pre-wrap text-sm text-gray-700">{event.description}</p>}<p className="mt-2 text-xs text-gray-500">募集締切：{new Date(event.application_deadline).toLocaleString("ja-JP", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" })}</p>
       <div className="mt-3 flex flex-wrap gap-2">{!event.is_mine && event.status === "open" && !event.has_joined && <button disabled={busy === event.id} onClick={() => act(event.id, "join")} className="rounded-xl bg-blue-700 px-4 py-2 text-sm font-semibold text-white">観覧申込する</button>}{!event.is_mine && event.has_joined && <button disabled={busy === event.id} onClick={() => act(event.id, "cancel_participation")} className="rounded-xl border border-gray-300 px-4 py-2 text-sm">観覧申込をキャンセル</button>}{event.is_mine && ["open", "closed"].includes(event.status) && <button disabled={busy === event.id} onClick={() => { if (window.confirm("募集を中止し、観覧申込が確定した人も一括キャンセルします。よろしいですか？")) void act(event.id, "cancel_event"); }} className="rounded-xl border border-red-300 px-4 py-2 text-sm text-red-700">募集を中止</button>}{event.is_mine && ["open", "closed"].includes(event.status) && <button disabled={!!busy} onClick={() => { const deadline = new Date(event.application_deadline); const localDeadline = new Date(deadline.getTime() - deadline.getTimezoneOffset() * 60000).toISOString().slice(0, 16); setForm({ title: event.title, description: event.description || "", area: event.area, venue: event.venue || "", event_date: event.event_date, start_time: event.start_time?.slice(0, 5) || "19:00", end_time: event.end_time?.slice(0, 5) || "", spectator_fee_yen_per_person: String(event.spectator_fee_yen_per_person), capacity: String(event.capacity), min_participants: String(event.min_participants), application_deadline: localDeadline }); setEditingEventId(event.id); setMediaEventId(event.id); setShowForm(true); window.scrollTo({ top: 0, behavior: "smooth" }); }} className="rounded-xl border border-blue-300 px-4 py-2 text-sm font-semibold text-blue-700">編集</button>}{event.is_mine && <span className="self-center text-xs text-gray-500">あなたが主催</span>}</div></article>)}</div>}

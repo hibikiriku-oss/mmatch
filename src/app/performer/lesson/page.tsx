@@ -82,6 +82,7 @@ export default function LessonListPage() {
   >({});
   const [offerFilter, setOfferFilter] = useState<OfferFilter>("all");
   const [viewMode, setViewMode] = useState<"" | "mine" | "others">("");
+  const [periodTab, setPeriodTab] = useState<"upcoming" | "past">("upcoming");
   const [modeInitialized, setModeInitialized] = useState(false);
   const [returnToMyEvents, setReturnToMyEvents] = useState(false);
 
@@ -213,9 +214,15 @@ export default function LessonListPage() {
     return () => { active = false; };
   }, [offers]);
 
+  const lessonDateKey = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Tokyo" });
   const filteredOffers = offers.filter((offer) => {
-    if (offerFilter === "mine") return offer.is_mine;
-    if (offerFilter === "others") return !offer.is_mine;
+    if (offerFilter === "mine" && !offer.is_mine) return false;
+    if (offerFilter === "others" && offer.is_mine) return false;
+    if (viewMode === "mine") {
+      if (["cancelled", "canceled", "withdrawn"].includes((offer.status || "").toLowerCase())) return false;
+      if (!offer.lesson_date) return periodTab === "upcoming";
+      return periodTab === "upcoming" ? offer.lesson_date >= lessonDateKey : offer.lesson_date < lessonDateKey;
+    }
     return true;
   });
 
@@ -325,6 +332,9 @@ export default function LessonListPage() {
               </p>
             </div>
 
+            {modeInitialized && viewMode === "mine" && <div className="mt-4 grid grid-cols-2 gap-2" role="tablist" aria-label="レッスン募集の期間">
+              {(["upcoming", "past"] as const).map((value) => <button key={value} type="button" role="tab" aria-selected={periodTab === value} onClick={() => setPeriodTab(value)} className={`rounded-xl border px-3 py-3 text-sm font-semibold ${periodTab === value ? "border-blue-700 bg-blue-700 text-white" : "border-gray-200 bg-white text-gray-700"}`}>{value === "upcoming" ? "これから" : "過去"}</button>)}
+            </div>}
             {modeInitialized && LESSON_FEATURE_ENABLED && viewMode !== "others" && (
               <div className="mt-4 flex flex-col gap-3">
                 <button
