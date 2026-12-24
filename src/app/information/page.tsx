@@ -19,6 +19,8 @@ const TABS: { id: Category; icon: string; label: string }[] = [
   { id: "question", icon: "❓", label: "クエスチョン" },
 ];
 
+const LINE_FRIEND_URL = "https://lin.ee/tMBiKTj";
+
 export default function InformationPage() {
   const router = useRouter();
   const [items, setItems] = useState<Post[]>([]);
@@ -77,6 +79,38 @@ export default function InformationPage() {
           ))}
         </div>
 
+        {activeTab === "attention" && (
+          <article className="rounded-2xl border border-amber-200 bg-white p-4 shadow-sm">
+            <p className="text-xs font-semibold text-amber-700">大切なお知らせ</p>
+            <h2 className="mt-1 text-lg font-bold text-gray-900">通知を受け取るには友だち登録が必要です</h2>
+            <p className="mt-3 text-sm leading-6 text-gray-700">
+              MMatchでは、応募・マッチングに関する連絡、ライブ・レッスンのお知らせ、チャットなど、重要なお知らせをLINEで通知する場合があります。
+              通知を受け取るには、MMatchへのアプリ登録とは別に、MMatch公式LINEを友だち追加してください。
+            </p>
+            <a
+              href={LINE_FRIEND_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="mt-4 block rounded-lg bg-[#06C755] px-4 py-3 text-center text-sm font-bold text-white active:opacity-90"
+            >
+              LINE公式アカウントを友だち追加
+            </a>
+            <div className="mt-4 rounded-xl bg-gray-50 p-3 text-center">
+              <p className="text-xs font-semibold text-gray-600">または、こちらのQRコードを読み取ってください</p>
+              <img
+                src="/line-friend-qr.svg"
+                alt="MMatch公式LINEの友だち追加QRコード"
+                width={540}
+                height={540}
+                className="mx-auto mt-2 h-auto w-full max-w-[280px]"
+              />
+            </div>
+            <p className="mt-3 text-xs leading-5 text-gray-500">
+              ※友だち追加後も、公式LINEをブロックしている場合などは通知が届きません。通知の種類や配信条件によっては、友だち追加以外の条件が適用される場合があります。
+            </p>
+          </article>
+        )}
+
         {activeTab === "question" && (
           <div className="rounded-xl border border-blue-200 bg-blue-50 p-4">
             <p className="text-sm leading-6 text-blue-900">掲載内容で解決しない場合は、マイページのお問い合わせからご連絡ください。</p>
@@ -91,9 +125,11 @@ export default function InformationPage() {
         ) : error ? (
           <p role="alert" className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">{error}</p>
         ) : visibleItems.length === 0 ? (
-          <p className="rounded-2xl bg-white p-6 text-center text-sm text-gray-500">
-            {activeTab === "guide" ? "現在公開中のご案内はありません。" : activeTab === "attention" ? "現在公開中の注意事項はありません。" : "現在公開中の回答例はありません。"}
-          </p>
+          activeTab !== "attention" && (
+            <p className="rounded-2xl bg-white p-6 text-center text-sm text-gray-500">
+              {activeTab === "guide" ? "現在公開中のご案内はありません。" : "現在公開中の回答例はありません。"}
+            </p>
+          )
         ) : visibleItems.map((item) => (
           <article key={item.id} className="rounded-2xl border border-gray-200 bg-white p-4 shadow-sm">
             <p className="text-xs text-gray-500">{new Date(item.created_at).toLocaleDateString("ja-JP")}</p>
