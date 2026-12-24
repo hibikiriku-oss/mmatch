@@ -307,18 +307,23 @@ export default function NewLessonOfferPage() {
       }
 
       if (data.offer?.id) {
-        setCreatedOfferId(data.offer.id);
-        for (let index = 0; index < selectedImages.length; index++) {
-          const compressed = await compressMediaImage(selectedImages[index]);
-          const imageForm = new FormData();
-          imageForm.set("scopeType", "lesson_offer");
-          imageForm.set("scopeId", data.offer.id);
-          imageForm.set("slotIndex", String(index));
-          imageForm.set("file", compressed);
-          const imageResponse = await fetch("/api/media-assets", { method: "POST", headers: { Authorization: `Bearer ${idToken}` }, body: imageForm });
-          const imageData = await imageResponse.json();
-          if (!imageResponse.ok) throw new Error(imageData.error || "画像を保存できませんでした");
+        try {
+          for (let index = 0; index < selectedImages.length; index++) {
+            const compressed = await compressMediaImage(selectedImages[index]);
+            const imageForm = new FormData();
+            imageForm.set("scopeType", "lesson_offer");
+            imageForm.set("scopeId", data.offer.id);
+            imageForm.set("slotIndex", String(index));
+            imageForm.set("file", compressed);
+            const imageResponse = await fetch("/api/media-assets", { method: "POST", headers: { Authorization: `Bearer ${idToken}` }, body: imageForm });
+            const imageData = await imageResponse.json();
+            if (!imageResponse.ok) throw new Error(imageData.error || "画像を保存できませんでした");
+          }
+        } catch (imageError) {
+          setCreatedOfferId(data.offer.id);
+          throw imageError;
         }
+        setCreatedOfferId(data.offer.id);
         return;
       }
 
@@ -345,7 +350,7 @@ export default function NewLessonOfferPage() {
   if (createdOfferId) {
     return <main className="min-h-screen bg-gray-50"><div className="mx-auto max-w-md space-y-4 px-4 py-8">
       <h1 className="text-xl font-bold">レッスン募集を登録しました</h1>
-      <p className="text-sm text-gray-600">募集内容と一緒に選択した画像を登録しました。画像の追加・変更もできます。</p>{imageUploadError && <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-700">{imageUploadError}</p>
+      <p className="text-sm text-gray-600">募集内容と一緒に選択した画像を登録しました。画像の追加・変更もできます。</p>{imageUploadError && <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-700">{imageUploadError}</p>}
       <MediaAssetManager scopeType="lesson_offer" scopeId={createdOfferId} title="レッスン募集画像" />
       <button type="button" onClick={() => { router.push("/performer/lesson"); }} className="w-full rounded-xl bg-black py-3 font-bold text-white">完了</button>
     </div></main>;

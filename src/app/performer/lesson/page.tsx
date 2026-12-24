@@ -161,6 +161,7 @@ export default function LessonListPage() {
       if (keyword.trim()) params.set("keyword", keyword.trim());
       if (instrument) params.set("instrument", instrument);
       if (genre) params.set("genre", genre);
+      if (viewMode === "mine") params.set("scope", "mine");
 
       const response = await fetch(
         `/api/lesson-offers?${params.toString()}`,
@@ -188,7 +189,7 @@ export default function LessonListPage() {
     } finally {
       setLoading(false);
     }
-  }, [lineUserId, keyword, instrument, genre]);
+  }, [lineUserId, keyword, instrument, genre, viewMode]);
 
   useEffect(() => {
     if (lineUserId) {

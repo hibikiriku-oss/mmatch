@@ -131,6 +131,8 @@ if (idToken) {
     const keyword = (searchParams.get("keyword") || "").trim();
     const instrument = (searchParams.get("instrument") || "").trim();
     const genre = (searchParams.get("genre") || "").trim();
+    const ownScope = searchParams.get("scope") === "mine";
+    if (ownScope && !currentPerformerId) return NextResponse.json({ error: "演奏者プロフィールが見つかりません" }, { status: 403 });
 
     let query = supabase
       .from("lesson_offers")
@@ -168,8 +170,9 @@ if (idToken) {
         )
       `)
       .eq("performers.users.account_status", "active")
-      .eq("status", "open")
       .order("created_at", { ascending: false });
+    if (ownScope) query = query.eq("performer_id", currentPerformerId!);
+    else query = query.eq("status", "open");
 
     if (instrument) {
       query = query.contains("instruments", [instrument]);
