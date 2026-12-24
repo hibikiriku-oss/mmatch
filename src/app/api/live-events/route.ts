@@ -1,3 +1,4 @@
+import { isAllowedDescription } from "@/lib/description-validation";
 import { NextRequest, NextResponse } from "next/server";
 import { createLazySupabaseClient } from "@/lib/supabase-server";
 import { verifyLineIdToken } from "@/lib/line-auth";
@@ -77,6 +78,7 @@ export async function POST(request: NextRequest) {
     const body = await request.json();
     const title = typeof body.title === "string" ? body.title.trim() : "";
     const description = typeof body.description === "string" ? body.description.trim() : null;
+    if (!isAllowedDescription(description)) return NextResponse.json({ error: "募集説明には日本語・英数字・空白・句読点（、。）のみ使用できます。記号や絵文字は使用できません。" }, { status: 400 });
     const area = typeof body.area === "string" ? body.area.trim() : "";
     const venue = typeof body.venue === "string" ? body.venue.trim() : null;
     const capacity = Number(body.capacity);

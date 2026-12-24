@@ -1,3 +1,4 @@
+import { isAllowedDescription } from "@/lib/description-validation";
 
 import { NextRequest, NextResponse } from "next/server";
 import { logSafeServerError } from "@/lib/safe-server-log";
@@ -257,6 +258,8 @@ export async function POST(request: NextRequest) {
       linePictureUrl,
     } = body;
 
+    if (!isAllowedDescription(description)) return privateJson({ error: "紹介文には日本語・英数字・空白・句読点（、。）のみ使用できます。記号や絵文字は使用できません。" }, { status: 400 });
+
     if (
       typeof name !== "string" ||
       !name.trim() ||
@@ -392,6 +395,7 @@ export async function PATCH(request: NextRequest) {
       typeof body.description === "string"
         ? body.description.trim()
         : "";
+    if (!isAllowedDescription(description)) return privateJson({ error: "紹介文には日本語・英数字・空白・句読点（、。）のみ使用できます。記号や絵文字は使用できません。" }, { status: 400 });
 
     const avatarType = body.avatarType;
     const linePictureUrl = body.linePictureUrl;

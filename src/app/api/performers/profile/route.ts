@@ -1,3 +1,4 @@
+import { isAllowedDescription } from "@/lib/description-validation";
 import { NextRequest, NextResponse } from "next/server";
 import { createLazySupabaseClient } from "@/lib/supabase-server";
 import { verifyLineBearerToken } from "@/lib/line-auth";
@@ -335,6 +336,7 @@ export async function PATCH(request: NextRequest) {
 
     const bio =
       typeof body.bio === "string" ? body.bio.trim() : "";
+    if (!isAllowedDescription(bio)) return privateJson({ error: "紹介文には日本語・英数字・空白・句読点（、。）のみ使用できます。記号や絵文字は使用できません。" }, { status: 400 });
 
     const statusLevel =
       typeof body.statusLevel === "string"
