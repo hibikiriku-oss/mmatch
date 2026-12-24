@@ -1,5 +1,6 @@
 
 import { NextRequest, NextResponse } from "next/server";
+import { notifyAdminActionRequired } from "@/lib/admin-action-notification";
 import { logSafeServerError } from "@/lib/safe-server-log";
 import { createLazySupabaseClient } from "@/lib/supabase-server";
 import {
@@ -313,6 +314,12 @@ export async function POST(request: NextRequest) {
         { status: 500, headers: noStoreHeaders }
       );
     }
+
+    await notifyAdminActionRequired(
+      supabase,
+      `admin:new-user:${insertedUser.id}`,
+      `【MMatch 新規登録】承認待ちの新規登録があります。種別: ${userType === "performer" ? "演奏者" : "施設"}。管理画面で本人確認・承認をお願いします。`,
+    );
 
     return NextResponse.json(
       { user: insertedUser },
