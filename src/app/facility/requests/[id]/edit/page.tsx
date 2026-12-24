@@ -1,5 +1,7 @@
 "use client";
 
+import FloatingFormError from "@/components/FloatingFormError";
+
 
 import { instrumentOptions, genreOptions } from "@/lib/music-options";
 import MediaAssetManager from "@/components/MediaAssetManager";
@@ -123,6 +125,9 @@ export default function FacilityRequestEditPage() {
     !!request && PARTICIPATION_TYPES.includes(request.request_type);
   const isRental = request?.request_type === "rental";
   const isSession = request?.request_type === "session";
+
+  const [formError, setFormError] = useState("");
+
 
   useEffect(() => {
     if (requestId) {
@@ -300,39 +305,40 @@ export default function FacilityRequestEditPage() {
 
   async function handleSave() {
     setError("");
+    setFormError("");
 
     if (!title.trim()) {
-      setError("オファータイトルを入力してください");
+      setFormError("オファータイトルを入力してください");
       return;
     }
 
     if (!isRental && targetLevels.length === 0) {
-      setError("募集対象ランクを1つ以上選択してください");
+      setFormError("募集対象ランクを1つ以上選択してください");
       return;
     }
 
     if (!performanceDate) {
-      setError("開催日を入力してください");
+      setFormError("開催日を入力してください");
       return;
     }
 
     if (!applicationDeadline) {
-      setError("募集期限を入力してください");
+      setFormError("募集期限を入力してください");
       return;
     }
 
     if (performanceDate <= getJapanToday()) {
-      setError("開催日は明日以降の日付を指定してください");
+      setFormError("開催日は明日以降の日付を指定してください");
       return;
     }
 
     if (applicationDeadline < getJapanToday()) {
-      setError("募集期限は今日以降の日付を指定してください");
+      setFormError("募集期限は今日以降の日付を指定してください");
       return;
     }
 
     if (isSession ? applicationDeadline > performanceDate : applicationDeadline >= performanceDate) {
-      setError(isSession ? "セッションの募集期限は開催日当日までに設定してください" : "募集期限は開催日の前日までに設定してください");
+      setFormError(isSession ? "セッションの募集期限は開催日当日までに設定してください" : "募集期限は開催日の前日までに設定してください");
       return;
     }
 
@@ -344,13 +350,13 @@ export default function FacilityRequestEditPage() {
         !Number.isInteger(minGroups) || minGroups < 1 ||
         minGroups > maxGroups
       ) {
-        setError("最低開催組数と最大募集組数を確認してください");
+        setFormError("最低開催組数と最大募集組数を確認してください");
         return;
       }
     }
 
     if (!startTime || !endTime) {
-      setError("開始時間と終了時間を入力してください");
+      setFormError("開始時間と終了時間を入力してください");
       return;
     }
 
@@ -358,7 +364,7 @@ export default function FacilityRequestEditPage() {
       const rewardNumber = Number(reward);
 
       if (!Number.isInteger(rewardNumber) || rewardNumber < 0) {
-        setError("謝礼は0以上の整数で入力してください");
+        setFormError("謝礼は0以上の整数で入力してください");
         return;
       }
     }
@@ -381,7 +387,7 @@ export default function FacilityRequestEditPage() {
         );
       }
     } catch (err) {
-      setError(
+      setFormError(
         err instanceof Error ? err.message : "料金の入力を確認してください"
       );
       return;
@@ -993,6 +999,7 @@ export default function FacilityRequestEditPage() {
           演奏者と施設をつなぐ、演奏マッチング
         </p>
       </div>
+    <FloatingFormError message={formError} onDismiss={() => setFormError("")} />
     </main>
   );
 }

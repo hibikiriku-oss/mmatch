@@ -1,6 +1,8 @@
 
 "use client";
 
+import FloatingFormError from "@/components/FloatingFormError";
+
 import { useEffect, useState } from "react";
 import ProfileVideoManager from "@/components/ProfileVideoManager";
 import { useRouter } from "next/navigation";
@@ -84,6 +86,9 @@ export default function FacilityProfileEditPage() {
   const [saving, setSaving] = useState(false);
   const [withdrawing, setWithdrawing] = useState(false);
   const [withdrawError, setWithdrawError] = useState("");
+
+  const [formError, setFormError] = useState("");
+
 
   useEffect(() => {
     async function loadProfile() {
@@ -181,14 +186,15 @@ export default function FacilityProfileEditPage() {
     e: React.FormEvent<HTMLFormElement>
   ) => {
     e.preventDefault();
+    setFormError("");
 
     if (!name.trim() || !facilityType || !addressDetail.trim() || !prefecture) {
-      alert("施設名・施設種類・住所は必須項目です");
+      setFormError("施設名・施設種類・住所は必須項目です");
       return;
     }
 
     if (avatarType === "emoji" && !avatarEmoji.trim()) {
-      alert("絵文字アイコンを選択してください");
+      setFormError("絵文字アイコンを選択してください");
       return;
     }
 
@@ -646,6 +652,7 @@ export default function FacilityProfileEditPage() {
           </button>
         </section>
       </div>
+    <FloatingFormError message={formError} onDismiss={() => setFormError("")} />
     </main>
   );
 }

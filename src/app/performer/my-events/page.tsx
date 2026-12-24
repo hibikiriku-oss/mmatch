@@ -92,24 +92,23 @@ export default function PerformerMyEventsPage() {
   const [lessons, setLessons] = useState<Lesson[]>([]);
   const [tab, setTab] = useState<Tab>("upcoming");
   const [loading, setLoading] = useState(true);
+  const [eventsLoading, setEventsLoading] = useState(true);
+  const [matchesLoading, setMatchesLoading] = useState(true);
+  const [lessonsLoading, setLessonsLoading] = useState(true);
   const [error, setError] = useState("");
 
   useEffect(() => {
     let alive = true;
 
+    const reportError = (message: string) => {
+      if (alive) setError((current) => current ? `${current}\n${message}` : message);
+    };
+
     (async () => {
       try {
         const liffId = process.env.NEXT_PUBLIC_LIFF_ID;
-
-        if (!liffId) {
-          throw new Error("LINEログインの設定がありません。");
-        }
-
-        await liff.init({
-          liffId,
-          withLoginOnExternalBrowser: true,
-        });
-
+        if (!liffId) throw new Error("LINEログインの設定がありません。");
+        await liff.init({ liffId, withLoginOnExternalBrowser: true });
         if (!liff.isLoggedIn()) {
           liff.login();
           return;
@@ -117,79 +116,68 @@ export default function PerformerMyEventsPage() {
 
         const idToken = liff.getIDToken();
         const accessToken = liff.getAccessToken();
-
         if (!idToken || !accessToken) {
-          throw new Error(
-            "LINEの本人確認情報を取得できません。再ログインしてください。"
-          );
+          throw new Error("LINEの本人確認情報を取得できません。再ログインしてください。");
         }
 
-        const [liveResponse, matchResponse, lessonResponse] =
-          await Promise.all([
-            fetch("/api/live-events?scope=personal", {
-              headers: {
-                Authorization: `Bearer ${idToken}`,
-              },
+        // 認証が終わった時点で画面を表示し、3種類の履歴は個別に反映する。
+        if (alive) setLoading(false);
+
+        const loadEvents = async () => {
+          try {
+            const response = await fetch("/api/live-events?scope=personal", {
+              headers: { Authorization: `Bearer ${idToken}` },
               cache: "no-store",
-            }),
-            fetch("/api/performer/matches", {
-              headers: {
-                Authorization: `Bearer ${accessToken}`,
-              },
+            });
+            const data = await response.json();
+            if (!response.ok) throw new Error(data.error || "イベント履歴を取得できません。");
+            if (alive) setEvents(Array.isArray(data.events) ? data.events : []);
+          } catch (e) {
+            reportError(e instanceof Error ? e.message : "イベント履歴を取得できません。");
+          } finally {
+            if (alive) setEventsLoading(false);
+          }
+        };
+
+        const loadMatches = async () => {
+          try {
+            const response = await fetch("/api/performer/matches", {
+              headers: { Authorization: `Bearer ${accessToken}` },
               cache: "no-store",
-            }),
-            fetch("/api/performer/lesson-history", {
-              headers: {
-                Authorization: `Bearer ${idToken}`,
-              },
+            });
+            const data = await response.json();
+            if (!response.ok) throw new Error(data.error || "演奏予定を取得できません。");
+            if (alive) setMatches(Array.isArray(data.matches) ? data.matches : []);
+          } catch (e) {
+            reportError(e instanceof Error ? e.message : "演奏予定を取得できません。");
+          } finally {
+            if (alive) setMatchesLoading(false);
+          }
+        };
+
+        const loadLessons = async () => {
+          try {
+            const response = await fetch("/api/performer/lesson-history", {
+              headers: { Authorization: `Bearer ${idToken}` },
               cache: "no-store",
-            }),
-          ]);
+            });
+            const data = await response.json();
+            if (!response.ok) throw new Error(data.error || "レッスン履歴を取得できません。");
+            if (alive) setLessons(Array.isArray(data.lessons) ? data.lessons : []);
+          } catch (e) {
+            reportError(e instanceof Error ? e.message : "レッスン履歴を取得できません。");
+          } finally {
+            if (alive) setLessonsLoading(false);
+          }
+        };
 
-        const [liveData, matchData, lessonData] = await Promise.all([
-          liveResponse.json(),
-          matchResponse.json(),
-          lessonResponse.json(),
-        ]);
-
-        if (!liveResponse.ok) {
-          throw new Error(
-            liveData.error || "イベント履歴を取得できません。"
-          );
-        }
-
-        if (!matchResponse.ok) {
-          throw new Error(
-            matchData.error || "演奏予定を取得できません。"
-          );
-        }
-
-        if (!lessonResponse.ok) {
-          throw new Error(
-            lessonData.error || "レッスン履歴を取得できません。"
-          );
-        }
-
-        if (alive) {
-          setEvents(
-            Array.isArray(liveData.events) ? liveData.events : []
-          );
-          setMatches(
-            Array.isArray(matchData.matches) ? matchData.matches : []
-          );
-          setLessons(
-            Array.isArray(lessonData.lessons)
-              ? lessonData.lessons
-              : []
-          );
-        }
+        await Promise.all([loadEvents(), loadMatches(), loadLessons()]);
       } catch (e) {
         if (alive) {
-          setError(
-            e instanceof Error
-              ? e.message
-              : "一覧を取得できませんでした。"
-          );
+          setError(e instanceof Error ? e.message : "一覧を取得できませんでした。");
+          setEventsLoading(false);
+          setMatchesLoading(false);
+          setLessonsLoading(false);
         }
       } finally {
         if (alive) setLoading(false);
@@ -333,7 +321,9 @@ export default function PerformerMyEventsPage() {
               </button>
             </div>
 
-            {visibleEvents.length === 0 ? (
+            {eventsLoading ? (
+              <p className="rounded-xl bg-gray-50 p-4 text-sm text-gray-500">イベントを読み込み中…</p>
+            ) : visibleEvents.length === 0 ? (
               <p className="rounded-xl bg-gray-50 p-4 text-sm text-gray-500">
                 該当するイベントはありません。
               </p>
@@ -408,7 +398,9 @@ export default function PerformerMyEventsPage() {
               </button>
             </div>
 
-            {visibleMatches.length === 0 ? (
+            {matchesLoading ? (
+              <p className="rounded-xl bg-gray-50 p-4 text-sm text-gray-500">演奏予定を読み込み中…</p>
+            ) : visibleMatches.length === 0 ? (
               <p className="rounded-xl bg-gray-50 p-4 text-sm text-gray-500">
                 該当する演奏予定はありません。
               </p>
@@ -487,7 +479,9 @@ export default function PerformerMyEventsPage() {
               </button>
             </div>
 
-            {visibleLessons.length === 0 ? (
+            {lessonsLoading ? (
+              <p className="rounded-xl bg-gray-50 p-4 text-sm text-gray-500">レッスン履歴を読み込み中…</p>
+            ) : visibleLessons.length === 0 ? (
               <p className="rounded-xl bg-gray-50 p-4 text-sm text-gray-500">
                 該当するレッスンはありません。
               </p>

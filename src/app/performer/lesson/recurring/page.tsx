@@ -1,6 +1,8 @@
 
 "use client";
 
+import FloatingFormError from "@/components/FloatingFormError";
+
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import liff from "@line/liff";
@@ -173,6 +175,9 @@ export default function RecurringLessonPage() {
     ]
   );
 
+  const [formError, setFormError] = useState("");
+
+
   useEffect(() => {
     let active = true;
 
@@ -244,6 +249,7 @@ export default function RecurringLessonPage() {
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setMessage("");
+    setFormError("");
 
     if (!token) {
       setMessage("LINEの本人確認が完了していません。");
@@ -251,22 +257,22 @@ export default function RecurringLessonPage() {
     }
 
     if (!startDate || !endDate || endDate < startDate) {
-      setMessage("終了日は初回開催日以降の日付を指定してください。");
+      setFormError("終了日は初回開催日以降の日付を指定してください。");
       return;
     }
 
     if (dates.length < 2 || dates.length > 16) {
-      setMessage("開催日が2〜16回になるよう、曜日や期間を調整してください。");
+      setFormError("開催日が2〜16回になるよう、曜日や期間を調整してください。");
       return;
     }
 
     if (!levels.length) {
-      setMessage("対象ランクを1つ以上選択してください。");
+      setFormError("対象ランクを1つ以上選択してください。");
       return;
     }
 
     if (endTime <= startTime) {
-      setMessage("終了時刻は開始時刻より後にしてください。");
+      setFormError("終了時刻は開始時刻より後にしてください。");
       return;
     }
 
@@ -507,11 +513,7 @@ export default function RecurringLessonPage() {
             ? `（${dates[0]} 〜 ${dates[dates.length - 1]}）`
             : ""}
         </p>
-        {dates.length > 16 && (
-          <p className="text-sm text-red-600">
-            16回を超えています。終了日や繰り返し条件を調整してください。
-          </p>
-        )}
+
 
         <div className="grid grid-cols-2 gap-3">
           <label className="space-y-1">
@@ -688,6 +690,7 @@ export default function RecurringLessonPage() {
           ))
         )}
       </section>
+    <FloatingFormError message={formError || (dates.length > 16 ? "16回を超えています。終了日や繰り返し条件を調整してください。" : "")} onDismiss={() => setFormError("")} />
     </main>
   );
 }

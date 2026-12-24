@@ -1,5 +1,7 @@
 "use client";
 
+import FloatingFormError from "@/components/FloatingFormError";
+
 import { requireLineIdToken } from "@/lib/require-line-id-token";
 import { useEffect, useState, type FormEvent } from "react";
 import { useParams, useRouter } from "next/navigation";
@@ -24,6 +26,9 @@ export default function PerformerMatchDisputePage() {
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
+
+  const [formError, setFormError] = useState("");
+
 
   useEffect(() => {
     async function loadMatch() {
@@ -86,16 +91,17 @@ export default function PerformerMatchDisputePage() {
     event.preventDefault();
 
     if (submitting || !match) return;
+    setFormError("");
 
     const trimmedReason = reason.trim();
 
     if (!trimmedReason) {
-      setError("申し立て理由を入力してください");
+      setFormError("申し立て理由を入力してください");
       return;
     }
 
     if (trimmedReason.length > 1000) {
-      setError("申し立て理由は1000文字以内で入力してください");
+      setFormError("申し立て理由は1000文字以内で入力してください");
       return;
     }
 
@@ -312,6 +318,7 @@ export default function PerformerMatchDisputePage() {
           </button>
         </div>
       </div>
+    <FloatingFormError message={formError} onDismiss={() => setFormError("")} />
     </main>
   );
 }

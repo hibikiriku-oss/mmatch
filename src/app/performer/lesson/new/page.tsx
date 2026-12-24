@@ -1,5 +1,7 @@
 "use client";
 
+import FloatingFormError from "@/components/FloatingFormError";
+
 
 import { instrumentOptions, genreOptions } from "@/lib/music-options";
 import { useEffect, useState } from "react";
@@ -101,6 +103,9 @@ export default function NewLessonOfferPage() {
       ? coinsPerPerson * capacityNumber
       : null;
 
+  const [formError, setFormError] = useState("");
+
+
   useEffect(() => {
     async function initLiff() {
       try {
@@ -199,14 +204,15 @@ export default function NewLessonOfferPage() {
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    setFormError("");
 
     if (!title.trim()) {
-      alert("レッスンタイトルを入力してください");
+      setFormError("レッスンタイトルを入力してください");
       return;
     }
 
     if (targetLevels.length === 0) {
-      alert("対象ランクを1つ以上選択してください");
+      setFormError("対象ランクを1つ以上選択してください");
       return;
     }
 
@@ -214,24 +220,24 @@ export default function NewLessonOfferPage() {
       (lessonDate || startTime || endTime) &&
       (!lessonDate || !startTime || !endTime)
     ) {
-      alert(
+      setFormError(
         "日時を設定する場合は、日付・開始時間・終了時間をすべて入力してください"
       );
       return;
     }
 
     if (startTime && endTime && startTime >= endTime) {
-      alert("終了時間は開始時間より後にしてください");
+      setFormError("終了時間は開始時間より後にしてください");
       return;
     }
 
     if (!validFee) {
-      alert("レッスン料は0円以上の整数で入力してください");
+      setFormError("レッスン料は0円以上の整数で入力してください");
       return;
     }
 
     if (!validCapacity) {
-      alert("定員は1〜100人で入力してください");
+      setFormError("定員は1〜100人で入力してください");
       return;
     }
 
@@ -299,7 +305,7 @@ export default function NewLessonOfferPage() {
           }
         }
 
-        alert(message);
+        setFormError(message);
         return;
       }
 
@@ -624,9 +630,7 @@ export default function NewLessonOfferPage() {
             </h2>
 
             {estimatedRequiredCoins === null ? (
-              <p className="text-sm text-red-600">
-                レッスン料は0円以上の整数、定員は1〜100人で入力してください。
-              </p>
+              null
             ) : (
               <>
                 <p className="text-3xl font-bold text-gray-900">
@@ -661,6 +665,7 @@ export default function NewLessonOfferPage() {
           </div>
         </form>
       </div>
+    <FloatingFormError message={formError} onDismiss={() => setFormError("")} />
     </main>
   );
 }

@@ -7,6 +7,16 @@ const supabase = createLazySupabaseClient(undefined);
 type Context = { params: Promise<{ id: string }> };
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+function isDate(value: unknown): value is string {
+  if (typeof value !== "string" || !/^\\d{4}-\\d{2}-\\d{2}$/.test(value)) return false;
+  const date = new Date(`${value}T00:00:00Z`);
+  return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;
+}
+
+function isTime(value: unknown): value is string {
+  return typeof value === "string" && /^([01]\\d|2[0-3]):[0-5]\\d$/.test(value);
+}
+
 type AuthResult = { performerId: string; response?: never } | { performerId?: never; response: NextResponse };
 
 async function authenticate(request: NextRequest): Promise<AuthResult> {
@@ -91,5 +101,71 @@ export async function POST(request: NextRequest, context: Context) {
   } catch (error) {
     console.error("ライブ募集操作APIエラー:", error instanceof Error ? error.name : "UNKNOWN");
     return NextResponse.json({ error: "操作に失敗しました" }, { status: 500 });
+  }
+}
+
+
+export async function PUT(request: NextRequest, context: Context) {
+  try {
+    const auth = await authenticate(request);
+    if (auth.response) return auth.response;
+    const { id } = await context.params;
+    if (!uuidPattern.test(id)) return NextResponse.json({ error: "募集IDが正しくありません" }, { status: 400 });
+
+    const body = await request.json().catch(() => ({}));
+    const title = typeof body.title === "string" ? body.title.trim() : "";
+    const description = typeof body.description === "string" ? body.description.trim() : null;
+    const area = typeof body.area === "string" ? body.area.trim() : "";
+    const venue = typeof body.venue === "string" ? body.venue.trim() : null;
+    const capacity = Number(body.capacity);
+    const minParticipants = Number(body.min_participants);
+    const spectatorFeeYenPerPerson = Number(body.spectator_fee_yen_per_person);
+
+    if (!title || title.length > 100 || !area || area.length > 100 ||
+      (description && description.length > 3000) || (venue && venue.length > 200) ||
+      !isDate(body.event_date) || !isTime(body.start_time) || !isTime(body.end_time) ||
+      !Number.isInteger(spectatorFeeYenPerPerson) || spectatorFeeYenPerPerson < 0 || spectatorFeeYenPerPerson > 1000000 ||
+      !Number.isInteger(capacity) || capacity < 1 || capacity > 500 ||
+      !Number.isInteger(minParticipants) || minParticipants < 1 || minParticipants > capacity ||
+      typeof body.application_deadline !== "string" || !Number.isFinite(Date.parse(body.application_deadline))) {
+      return NextResponse.json({ error: "入力内容を確認してください" }, { status: 400 });
+    }
+
+    const deadline = new Date(body.application_deadline);
+    const eventStart = new Date(`${body.event_date}T${body.start_time}:00+09:00`);
+    if (eventStart.getTime() <= Date.now() || deadline.getTime() <= Date.now() || deadline.getTime() >= eventStart.getTime()) {
+      return NextResponse.json({ error: "開催日時は未来に設定し、募集締切は開催開始時刻より前に設定してください" }, { status: 400 });
+    }
+    if (body.end_time <= body.start_time) {
+      return NextResponse.json({ error: "終了時刻は開始時刻より後に設定してください" }, { status: 400 });
+    }
+
+    const { data, error } = await supabase
+      .from("live_events")
+      .update({
+        title,
+        description,
+        area,
+        venue,
+        event_date: body.event_date,
+        start_time: body.start_time,
+        end_time: body.end_time,
+        spectator_fee_yen_per_person: spectatorFeeYenPerPerson,
+        capacity,
+        min_participants: minParticipants,
+        application_deadline: deadline.toISOString(),
+      })
+      .eq("id", id)
+      .eq("host_performer_id", auth.performerId)
+      .in("status", ["open", "closed"])
+      .select("id")
+      .maybeSingle();
+
+    if (error) throw error;
+    if (!data) return NextResponse.json({ error: "編集できる主催ライブが見つかりません。中止済みのライブは編集できません。" }, { status: 404 });
+    return NextResponse.json({ success: true, id: data.id });
+  } catch (error) {
+    console.error("ライブ募集更新APIエラー:", error instanceof Error ? error.name : "UNKNOWN");
+    return NextResponse.json({ error: "ライブ募集を更新できませんでした" }, { status: 500 });
   }
 }
