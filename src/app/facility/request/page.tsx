@@ -3,6 +3,8 @@
 import FloatingFormError from "@/components/FloatingFormError";
 
 import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import { initializeLiff } from "@/lib/liff-client";
 import liff from "@line/liff";
 import MediaAssetManager from "@/components/MediaAssetManager";
 import { instrumentOptions, genreOptions } from "@/lib/music-options";
@@ -56,6 +58,7 @@ function parseCustomValues(value: string) {
 }
 
 export default function FacilityRequestPage() {
+  const router = useRouter();
   const [createdRequestId, setCreatedRequestId] = useState("");
 
   const [title, setTitle] = useState("");
@@ -106,16 +109,7 @@ export default function FacilityRequestPage() {
   useEffect(() => {
     async function initLiff() {
       try {
-        const liffId = process.env.NEXT_PUBLIC_LIFF_ID;
-
-        if (!liffId) {
-          throw new Error("NEXT_PUBLIC_LIFF_IDが設定されていません");
-        }
-
-        await liff.init({
-          liffId,
-          withLoginOnExternalBrowser: true,
-        });
+        await initializeLiff();
 
         if (!liff.isLoggedIn()) {
           liff.login();
@@ -348,7 +342,7 @@ export default function FacilityRequestPage() {
 
       alert("オファーを登録しました！");
       const returnTo = new URLSearchParams(window.location.search).get("returnTo");
-      window.location.href = returnTo === "/facility/requests" ? "/facility/requests" : "/facility/home";
+      router.push(returnTo === "/facility/requests" ? "/facility/requests" : "/facility/home");
     } catch (error) {
       console.error("登録エラー:", error);
       alert("通信エラーが発生しました");
@@ -362,7 +356,7 @@ export default function FacilityRequestPage() {
       <h1 className="text-xl font-bold">募集を登録しました</h1>
       <p className="text-sm text-gray-600">掲載する画像があれば追加してください。画像の追加は後からでも行えます。</p>
       <MediaAssetManager scopeType="performance_request" scopeId={createdRequestId} title="募集画像" />
-      <button type="button" onClick={() => { const returnTo = new URLSearchParams(window.location.search).get("returnTo"); window.location.href = returnTo === "/facility/requests" ? "/facility/requests" : "/facility/home"; }} className="w-full rounded-xl bg-black py-3 font-bold text-white">完了</button>
+      <button type="button" onClick={() => { const returnTo = new URLSearchParams(window.location.search).get("returnTo"); router.push(returnTo === "/facility/requests" ? "/facility/requests" : "/facility/home"); }} className="w-full rounded-xl bg-black py-3 font-bold text-white">完了</button>
     </div></main>;
   }
 
@@ -372,7 +366,7 @@ export default function FacilityRequestPage() {
         <header className="pb-6">
           <button
             type="button"
-            onClick={() => { const returnTo = new URLSearchParams(window.location.search).get("returnTo"); window.location.href = returnTo === "/facility/requests" ? "/facility/requests" : "/facility/home"; }}
+            onClick={() => { const returnTo = new URLSearchParams(window.location.search).get("returnTo"); router.push(returnTo === "/facility/requests" ? "/facility/requests" : "/facility/home"); }}
             className="text-sm text-gray-500 mb-4"
           >
             ← 戻る

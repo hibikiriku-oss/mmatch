@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 type MediaItem = { id: string; slotIndex: number; url: string; width: number; height: number };
 
 export default function PublicMediaGallery({ scopeType, scopeId, title = "掲載画像" }: {
-  scopeType: "performer_profile" | "facility_profile" | "performance_request" | "lesson_offer";
+  scopeType: "performer_profile" | "facility_profile" | "performance_request" | "lesson_offer" | "live_event";
   scopeId: string;
   title?: string;
 }) {

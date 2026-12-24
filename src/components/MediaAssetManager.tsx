@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import liff from "@line/liff";
 import { compressMediaImage } from "@/lib/media-image";
 
-type MediaScope = "performer_profile" | "facility_profile" | "performance_request" | "lesson_offer";
+type MediaScope = "performer_profile" | "facility_profile" | "performance_request" | "lesson_offer" | "live_event";
 type MediaItem = { id: string; slotIndex: number; url: string; width: number; height: number; isAvatar?: boolean };
 
 export default function MediaAssetManager({
@@ -17,6 +17,8 @@ export default function MediaAssetManager({
   const [busy, setBusy] = useState(false);
   const [busyLabel, setBusyLabel] = useState("");
   const [error, setError] = useState("");
+  const [reusedPrevious, setReusedPrevious] = useState(false);
+  const didAttemptPreviousReuse = useRef(false);
   const fileRef = useRef<HTMLInputElement>(null);
   const isProfile = scopeType === "performer_profile" || scopeType === "facility_profile";
 
@@ -30,8 +32,28 @@ export default function MediaAssetManager({
     const response = await fetch(`/api/media-assets?scopeType=${encodeURIComponent(scopeType)}&scopeId=${encodeURIComponent(scopeId)}`, {
       headers: { Authorization: `Bearer ${token()}` }, cache: "no-store",
     });
-    const data = await response.json();
+    let data = await response.json();
     if (!response.ok) throw new Error(data.error || "画像を取得できませんでした");
+    if (!didAttemptPreviousReuse.current) {
+      didAttemptPreviousReuse.current = true;
+      const previousMedia = Array.isArray(data.previousMedia) ? data.previousMedia : [];
+      if (!(data.media ?? []).length && previousMedia.length) {
+        for (const previous of previousMedia) {
+          const form = new FormData();
+          form.set("scopeType", scopeType);
+          form.set("scopeId", scopeId);
+          form.set("slotIndex", String(previous.slotIndex));
+          form.set("sourceAssetId", previous.id);
+          const reuseResponse = await fetch("/api/media-assets", { method: "POST", headers: { Authorization: "Bearer " + token() }, body: form });
+          const reuseData = await reuseResponse.json();
+          if (!reuseResponse.ok) throw new Error(reuseData.error || "前回の画像を引き継げませんでした");
+        }
+        setReusedPrevious(true);
+        const refreshed = await fetch("/api/media-assets?scopeType=" + encodeURIComponent(scopeType) + "&scopeId=" + encodeURIComponent(scopeId), { headers: { Authorization: "Bearer " + token() }, cache: "no-store" });
+        data = await refreshed.json();
+        if (!refreshed.ok) throw new Error(data.error || "引き継いだ画像を取得できませんでした");
+      }
+    }
     setItems(data.media ?? []);
     setCanUseExtra(Boolean(data.canUseExtraImages));
     if (scopeType !== "performer_profile" && scopeType !== "facility_profile") {
@@ -135,6 +157,7 @@ export default function MediaAssetManager({
       <div>
         <h3 className="font-bold text-gray-900">{title}</h3>
         <p className="mt-1 text-xs leading-5 text-gray-500">画像は自動でWebP形式に圧縮し、長辺1600px以内・1MB以内で保存します。</p>
+        {reusedPrevious && <p className="mt-2 rounded-lg bg-blue-50 px-3 py-2 text-xs font-semibold text-blue-800">前回の募集画像を引き継ぎました。不要な画像は削除・変更できます。</p>}
       </div>
       {isProfile && <button type="button" disabled={busy} onClick={() => setAvatar("use-line-avatar")} className="w-full rounded-lg border border-gray-300 py-2 text-xs font-bold text-gray-700 disabled:opacity-50">LINEプロフィール画像に戻す</button>}
       <div className="grid grid-cols-2 gap-3">

@@ -11,7 +11,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const BUCKET = "hakotohito-media";
 const MAX_BYTES = 1024 * 1024;
 
-type Scope = "performer_profile" | "facility_profile" | "performance_request" | "lesson_offer";
+type Scope = "performer_profile" | "facility_profile" | "performance_request" | "lesson_offer" | "live_event";
 
 function serviceClient() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -82,6 +82,14 @@ async function ownsScope(db: ReturnType<typeof serviceClient>, userId: string, s
     const facility = data?.facilities as unknown as { user_id?: string } | null;
     return facility?.user_id === userId;
   }
+  if (scope === "live_event") {
+    const { data } = await db.from("live_events")
+      .select("id,performers!live_events_host_performer_id_fkey(user_id)")
+      .eq("id", scopeId).maybeSingle();
+    const relation = data?.performers as unknown as { user_id?: string } | { user_id?: string }[] | null;
+    const performer = Array.isArray(relation) ? relation[0] : relation;
+    return performer?.user_id === userId;
+  }
   const { data } = await db.from("lesson_offers").select("id,performers!inner(user_id)").eq("id", scopeId).maybeSingle();
   const performer = data?.performers as unknown as { user_id?: string } | null;
   return performer?.user_id === userId;
@@ -98,27 +106,22 @@ export async function POST(request: NextRequest) {
     const scopeId = String(form.get("scopeId") ?? "");
     const slot = Number(form.get("slotIndex"));
     const file = form.get("file");
+    const sourceAssetId = String(form.get("sourceAssetId") ?? "");
+    const isReuseRequest = sourceAssetId.length > 0;
 
-    if (!["performer_profile", "facility_profile", "performance_request", "lesson_offer"].includes(scope) ||
+    if (!["performer_profile", "facility_profile", "performance_request", "lesson_offer", "live_event"].includes(scope) ||
         !UUID.test(scopeId) || !Number.isInteger(slot) || slot < 0 || slot > 4 ||
-        !(file instanceof File)) {
+        (isReuseRequest ? !UUID.test(sourceAssetId) : !(file instanceof File))) {
       return NextResponse.json({ error: "画像情報が正しくありません" }, { status: 400 });
     }
-    if (file.size < 1 || file.size > MAX_BYTES || file.type !== "image/webp") {
+    if (!isReuseRequest && file instanceof File && (file.size < 1 || file.size > MAX_BYTES || file.type !== "image/webp")) {
       return NextResponse.json({ error: "WebP画像は1MB以内にしてください" }, { status: 400 });
     }
 
-    const isPerformerScope = scope === "performer_profile" || scope === "lesson_offer";
+    const isPerformerScope = scope === "performer_profile" || scope === "lesson_offer" || scope === "live_event";
     if (isPerformerScope && user.user_type !== "performer") return NextResponse.json({ error: "演奏者アカウントで操作してください" }, { status: 403 });
     if (!isPerformerScope && user.user_type !== "facility") return NextResponse.json({ error: "施設アカウントで操作してください" }, { status: 403 });
     if (!await ownsScope(db, user.id, scope, scopeId)) return NextResponse.json({ error: "対象データを編集する権限がありません" }, { status: 403 });
-
-    const bytes = new Uint8Array(await file.arrayBuffer());
-    const dimensions = webpDimensions(bytes);
-    if (!dimensions || dimensions.width < 1 || dimensions.height < 1 || dimensions.width > 1600 || dimensions.height > 1600) {
-      return NextResponse.json({ error: "画像はWebP形式・長辺1600px以内にしてください" }, { status: 400 });
-    }
-
     const { data: subscription } = await db.from("media_option_subscriptions").select("id")
       .eq("user_id", user.id).eq("option_key", "listing_extra_images").in("status", ["active", "cancel_at_period_end"])
       .gt("current_period_end", new Date().toISOString()).maybeSingle();
@@ -126,10 +129,51 @@ export async function POST(request: NextRequest) {
     if (slot > 0 && (isProfile || !subscription)) {
       return NextResponse.json({ error: "2枚目以降の画像には追加画像オプションが必要です" }, { status: 403 });
     }
-
     const { data: previousAsset } = await db.from("media_assets").select("storage_path")
       .eq("scope_type", scope).eq("scope_id", scopeId).eq("slot_index", slot)
       .eq("owner_user_id", user.id).eq("is_deleted", false).maybeSingle();
+
+    if (isReuseRequest) {
+      const { data: sourceAsset } = await db.from("media_assets")
+        .select("id,scope_type,scope_id,storage_path,byte_size,width,height")
+        .eq("id", sourceAssetId).eq("owner_user_id", user.id)
+        .eq("scope_type", scope).eq("is_deleted", false).maybeSingle();
+      if (!sourceAsset || !await ownsScope(db, user.id, scope, sourceAsset.scope_id)) {
+        return NextResponse.json({ error: "引き継ぐ画像が見つからないか、利用権限がありません" }, { status: 404 });
+      }
+      const { error: reuseError } = await db.from("media_assets").upsert({
+        owner_user_id: user.id, scope_type: scope, scope_id: scopeId, slot_index: slot,
+        storage_path: sourceAsset.storage_path, mime_type: "image/webp",
+        byte_size: sourceAsset.byte_size, width: sourceAsset.width, height: sourceAsset.height,
+        is_deleted: false,
+      }, { onConflict: "scope_type,scope_id,slot_index" });
+      if (reuseError) {
+        console.error("Media reference save failed:", reuseError.code ?? "UNKNOWN");
+        return NextResponse.json({ error: "前回の画像を引き継げませんでした" }, { status: 500 });
+      }
+      if (previousAsset?.storage_path && previousAsset.storage_path !== sourceAsset.storage_path) {
+        const { count, error: referenceCountError } = await db.from("media_assets").select("id", { count: "exact", head: true })
+          .eq("storage_path", previousAsset.storage_path).eq("is_deleted", false);
+        if (!referenceCountError && count === 0) {
+          const { error: cleanupError } = await db.storage.from(BUCKET).remove([previousAsset.storage_path]);
+          if (cleanupError) logSafeServerError("Previous media object cleanup deferred:", cleanupError);
+        }
+      }
+      const { data: signed, error: signedError } = await db.storage.from(BUCKET).createSignedUrl(sourceAsset.storage_path, 300);
+      if (signedError || !signed?.signedUrl) {
+        logSafeServerError("Reused media preview URL signing failed:", signedError);
+        return NextResponse.json({ error: "画像URLを発行できませんでした" }, { status: 500 });
+      }
+      return NextResponse.json({ success: true, slotIndex: slot, url: signed.signedUrl, reused: true }, { headers: { "Cache-Control": "no-store" } });
+    }
+
+    if (!(file instanceof File)) return NextResponse.json({ error: "画像ファイルがありません" }, { status: 400 });
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    const dimensions = webpDimensions(bytes);
+    if (!dimensions || dimensions.width < 1 || dimensions.height < 1 || dimensions.width > 1600 || dimensions.height > 1600) {
+      return NextResponse.json({ error: "画像はWebP形式・長辺1600px以内にしてください" }, { status: 400 });
+    }
+
 
     const path = `${user.id}/${scope}/${scopeId}/${slot}-${crypto.randomUUID()}.webp`;
     const { error: uploadError } = await db.storage.from(BUCKET).upload(path, bytes, { contentType: "image/webp", upsert: true, cacheControl: "3600" });
@@ -148,8 +192,12 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "画像情報を保存できませんでした" }, { status: 500 });
     }
     if (previousAsset?.storage_path && previousAsset.storage_path !== path) {
-      const { error: cleanupError } = await db.storage.from(BUCKET).remove([previousAsset.storage_path]);
-      if (cleanupError) logSafeServerError("Previous media object cleanup deferred:", cleanupError);
+      const { count, error: referenceCountError } = await db.from("media_assets").select("id", { count: "exact", head: true })
+        .eq("storage_path", previousAsset.storage_path).eq("is_deleted", false);
+      if (!referenceCountError && count === 0) {
+        const { error: cleanupError } = await db.storage.from(BUCKET).remove([previousAsset.storage_path]);
+        if (cleanupError) logSafeServerError("Previous media object cleanup deferred:", cleanupError);
+      }
     }
     const { data: signed, error: signedError } = await db.storage.from(BUCKET).createSignedUrl(path, 300);
     if (signedError || !signed?.signedUrl) {
@@ -232,8 +280,12 @@ export async function DELETE(request: NextRequest) {
     const { error } = await db.from("media_assets").update({ is_deleted: true, updated_at: new Date().toISOString() })
       .eq("id", asset.id).eq("owner_user_id", user.id).eq("storage_path", asset.storage_path);
     if (error) return NextResponse.json({ error: "画像情報を更新できませんでした" }, { status: 500 });
-    const { error: removeError } = await db.storage.from(BUCKET).remove([asset.storage_path]);
-    if (removeError) logSafeServerError("Media object cleanup deferred:", removeError);
+    const { count, error: referenceCountError } = await db.from("media_assets").select("id", { count: "exact", head: true })
+      .eq("storage_path", asset.storage_path).eq("is_deleted", false);
+    if (!referenceCountError && count === 0) {
+      const { error: removeError } = await db.storage.from(BUCKET).remove([asset.storage_path]);
+      if (removeError) logSafeServerError("Media object cleanup deferred:", removeError);
+    }
     return NextResponse.json({ success: true });
   } catch (error) {
     console.error("Media delete API failed:", error instanceof Error ? error.name : "UNKNOWN");
@@ -248,10 +300,38 @@ export async function GET(request: NextRequest) {
     if (!user) return NextResponse.json({ error: "ログイン状態を確認できません" }, { status: 401 });
     const scope = request.nextUrl.searchParams.get("scopeType") as Scope | null;
     const scopeId = request.nextUrl.searchParams.get("scopeId") ?? "";
-    if (!scope || !["performer_profile", "facility_profile", "performance_request", "lesson_offer"].includes(scope) || !UUID.test(scopeId)) {
+    const isPreviousRequest = request.nextUrl.searchParams.get("previous") === "true";
+    if (isPreviousRequest) {
+      if (!["lesson_offer", "live_event"].includes(scope ?? "")) return NextResponse.json({ error: "対象指定が正しくありません" }, { status: 400 });
+      if (user.user_type !== "performer") return NextResponse.json({ error: "演奏者アカウントで操作してください" }, { status: 403 });
+      const { data: latestAsset } = await db.from("media_assets")
+        .select("scope_id").eq("owner_user_id", user.id).eq("scope_type", scope!)
+        .eq("is_deleted", false).order("created_at", { ascending: false }).limit(1).maybeSingle();
+      let previousMedia: Array<{ id: string; slotIndex: number; url: string; width: number; height: number }> = [];
+      let canUseExtraImages = false;
+      if (latestAsset?.scope_id && await ownsScope(db, user.id, scope!, latestAsset.scope_id)) {
+        const { data: subscription } = await db.from("media_option_subscriptions").select("id")
+          .eq("user_id", user.id).eq("option_key", "listing_extra_images")
+          .in("status", ["active", "cancel_at_period_end"]).gt("current_period_end", new Date().toISOString()).maybeSingle();
+        canUseExtraImages = Boolean(subscription);
+        const { data: assets, error: assetsError } = await db.from("media_assets")
+          .select("id,slot_index,storage_path,width,height").eq("owner_user_id", user.id)
+          .eq("scope_type", scope!).eq("scope_id", latestAsset.scope_id).eq("is_deleted", false)
+          .order("slot_index", { ascending: true });
+        if (assetsError) return NextResponse.json({ error: "前回の画像を取得できませんでした" }, { status: 500 });
+        const eligible = (assets ?? []).filter((asset) => asset.slot_index === 0 || canUseExtraImages);
+        previousMedia = await Promise.all(eligible.map(async (asset) => {
+          const { data: signed, error: signedError } = await db.storage.from(BUCKET).createSignedUrl(asset.storage_path, 300);
+          if (signedError || !signed?.signedUrl) throw signedError ?? new Error("Previous media URL signing failed");
+          return { id: asset.id, slotIndex: asset.slot_index, url: signed.signedUrl, width: asset.width, height: asset.height };
+        }));
+      }
+      return NextResponse.json({ success: true, previousMedia, canUseExtraImages }, { headers: { "Cache-Control": "no-store, no-cache, must-revalidate" } });
+    }
+    if (!scope || !["performer_profile", "facility_profile", "performance_request", "lesson_offer", "live_event"].includes(scope) || !UUID.test(scopeId)) {
       return NextResponse.json({ error: "対象指定が正しくありません" }, { status: 400 });
     }
-    const isPerformerScope = scope === "performer_profile" || scope === "lesson_offer";
+    const isPerformerScope = scope === "performer_profile" || scope === "lesson_offer" || scope === "live_event";
     if ((isPerformerScope && user.user_type !== "performer") || (!isPerformerScope && user.user_type !== "facility")) {
       return NextResponse.json({ error: "アカウント種別が一致しません" }, { status: 403 });
     }
@@ -284,7 +364,27 @@ export async function GET(request: NextRequest) {
         width: asset.width, height: asset.height, createdAt: asset.created_at,
       };
     }));
-    return NextResponse.json({ success: true, media, canUseExtraImages: isProfile ? false : canViewExtra }, {
+    // Reuse images from the most recent still-owned listing when this is a new empty listing.
+    let previousMedia: Array<{ id: string; slotIndex: number; url: string; width: number; height: number }> = [];
+    if (!isProfile && visibleAssets.length === 0) {
+      const { data: recent } = await db.from("media_assets")
+        .select("scope_id").eq("owner_user_id", user.id).eq("scope_type", scope)
+        .eq("is_deleted", false).neq("scope_id", scopeId)
+        .order("created_at", { ascending: false }).limit(1).maybeSingle();
+      if (recent?.scope_id && await ownsScope(db, user.id, scope, recent.scope_id)) {
+        const { data: recentAssets } = await db.from("media_assets")
+          .select("id,slot_index,storage_path,width,height")
+          .eq("owner_user_id", user.id).eq("scope_type", scope).eq("scope_id", recent.scope_id)
+          .eq("is_deleted", false).order("slot_index", { ascending: true });
+        const eligible = (recentAssets ?? []).filter((asset) => asset.slot_index === 0 || canViewExtra);
+        previousMedia = await Promise.all(eligible.map(async (asset) => {
+          const { data: signed, error: signedError } = await db.storage.from(BUCKET).createSignedUrl(asset.storage_path, 300);
+          if (signedError || !signed?.signedUrl) throw signedError ?? new Error("Previous media URL signing failed");
+          return { id: asset.id, slotIndex: asset.slot_index, url: signed.signedUrl, width: asset.width, height: asset.height };
+        }));
+      }
+    }
+    return NextResponse.json({ success: true, media, previousMedia, canUseExtraImages: isProfile ? false : canViewExtra }, {
       headers: { "Cache-Control": "no-store, no-cache, must-revalidate" },
     });
   } catch (error) {

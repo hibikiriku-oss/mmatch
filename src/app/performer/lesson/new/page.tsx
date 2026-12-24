@@ -5,8 +5,11 @@ import FloatingFormError from "@/components/FloatingFormError";
 
 import { instrumentOptions, genreOptions } from "@/lib/music-options";
 import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import { initializeLiff } from "@/lib/liff-client";
 import liff from "@line/liff";
 import MediaAssetManager from "@/components/MediaAssetManager";
+import { compressMediaImage } from "@/lib/media-image";
 import { LESSON_FEATURE_ENABLED } from "@/lib/feature-flags";
 import LessonFeatureNotice from "@/components/LessonFeatureNotice";
 
@@ -41,7 +44,12 @@ function parseCustomValues(value: string) {
 }
 
 export default function NewLessonOfferPage() {
+  const router = useRouter();
   const [createdOfferId, setCreatedOfferId] = useState("");
+  const [selectedImages, setSelectedImages] = useState<File[]>([]);
+  const [previousMedia, setPreviousMedia] = useState<{ id: string; slotIndex: number; url: string; width: number; height: number }[]>([]);
+  const [selectedPreviousIds, setSelectedPreviousIds] = useState<string[]>([]);
+  const [imageUploadError, setImageUploadError] = useState("");
   const [lineUserId, setLineUserId] = useState("");
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
@@ -109,16 +117,7 @@ export default function NewLessonOfferPage() {
   useEffect(() => {
     async function initLiff() {
       try {
-        const liffId = process.env.NEXT_PUBLIC_LIFF_ID;
-
-        if (!liffId) {
-          throw new Error("NEXT_PUBLIC_LIFF_IDが設定されていません");
-        }
-
-        await liff.init({
-          liffId,
-          withLoginOnExternalBrowser: true,
-        });
+        await initializeLiff();
 
         if (!liff.isLoggedIn()) {
           liff.login();
@@ -127,6 +126,15 @@ export default function NewLessonOfferPage() {
 
         const profile = await liff.getProfile();
         setLineUserId(profile.userId);
+        const idToken = liff.getIDToken();
+        if (idToken) {
+          const mediaResponse = await fetch("/api/media-assets?scopeType=lesson_offer&previous=true", { headers: { Authorization: `Bearer ${idToken}` }, cache: "no-store" });
+          const mediaData = await mediaResponse.json();
+          if (mediaResponse.ok) {
+            setPreviousMedia(mediaData.previousMedia ?? []);
+            setSelectedPreviousIds((mediaData.previousMedia ?? []).map((item: { id: string }) => item.id));
+          }
+        }
       } catch (error) {
         console.error("レッスン登録LIFFエラー:", error);
         alert("LINE情報の取得に失敗しました。画面を開き直してください。");
@@ -309,7 +317,37 @@ export default function NewLessonOfferPage() {
         return;
       }
 
-      if (data.offer?.id) { setCreatedOfferId(data.offer.id); return; }
+      if (data.offer?.id) {
+        try {
+          for (let index = 0; index < selectedPreviousIds.length; index++) {
+            const imageForm = new FormData();
+            imageForm.set("scopeType", "lesson_offer");
+            imageForm.set("scopeId", data.offer.id);
+            imageForm.set("slotIndex", String(index));
+            imageForm.set("sourceAssetId", selectedPreviousIds[index]);
+            const imageResponse = await fetch("/api/media-assets", { method: "POST", headers: { Authorization: `Bearer ${idToken}` }, body: imageForm });
+            const imageData = await imageResponse.json();
+            if (!imageResponse.ok) throw new Error(imageData.error || "前回の画像を引き継げませんでした");
+          }
+          for (let index = 0; index < selectedImages.length; index++) {
+            const slotIndex = selectedPreviousIds.length + index;
+            const compressed = await compressMediaImage(selectedImages[index]);
+            const imageForm = new FormData();
+            imageForm.set("scopeType", "lesson_offer");
+            imageForm.set("scopeId", data.offer.id);
+            imageForm.set("slotIndex", String(slotIndex));
+            imageForm.set("file", compressed);
+            const imageResponse = await fetch("/api/media-assets", { method: "POST", headers: { Authorization: `Bearer ${idToken}` }, body: imageForm });
+            const imageData = await imageResponse.json();
+            if (!imageResponse.ok) throw new Error(imageData.error || "画像を保存できませんでした");
+          }
+        } catch (imageError) {
+          setCreatedOfferId(data.offer.id);
+          throw imageError;
+        }
+        setCreatedOfferId(data.offer.id);
+        return;
+      }
 
       const requiredCoins = Number(data.required_coins);
 
@@ -319,8 +357,9 @@ export default function NewLessonOfferPage() {
           : "レッスン募集を登録しました！"
       );
 
-      window.location.href = "/performer/lesson";
+      router.push("/performer/lesson");
     } catch (error) {
+      setImageUploadError(error instanceof Error ? error.message : "画像を保存できませんでした");
       console.error("レッスン募集登録エラー:", error);
       alert("通信エラーが発生しました。もう一度お試しください。");
     } finally {
@@ -333,9 +372,9 @@ export default function NewLessonOfferPage() {
   if (createdOfferId) {
     return <main className="min-h-screen bg-gray-50"><div className="mx-auto max-w-md space-y-4 px-4 py-8">
       <h1 className="text-xl font-bold">レッスン募集を登録しました</h1>
-      <p className="text-sm text-gray-600">掲載する画像があれば追加してください。画像の追加は後からでも行えます。</p>
+      <p className="text-sm text-gray-600">募集内容と一緒に選択した画像を登録しました。画像の追加・変更もできます。</p>{imageUploadError && <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-700">{imageUploadError}</p>}
       <MediaAssetManager scopeType="lesson_offer" scopeId={createdOfferId} title="レッスン募集画像" />
-      <button type="button" onClick={() => { window.location.href = "/performer/lesson"; }} className="w-full rounded-xl bg-black py-3 font-bold text-white">完了</button>
+      <button type="button" onClick={() => { router.push("/performer/lesson"); }} className="w-full rounded-xl bg-black py-3 font-bold text-white">完了</button>
     </div></main>;
   }
 
@@ -346,7 +385,7 @@ export default function NewLessonOfferPage() {
           <button
             type="button"
             onClick={() => {
-              window.location.href = "/performer/lesson";
+              router.push("/performer/lesson");
             }}
             className="text-sm text-gray-500 mb-4"
           >
@@ -651,6 +690,13 @@ export default function NewLessonOfferPage() {
             )}
           </section>
 
+          <section className="rounded-2xl border border-gray-200 bg-white p-5 space-y-2">
+            <h2 className="font-bold text-gray-900">募集画像</h2>
+            <p className="text-xs text-gray-500">前回の画像は初期選択されています。不要な画像はチェックを外せます。新しい画像も追加できます。</p>
+            {previousMedia.map((item) => <label key={item.id} className="flex items-center gap-3 text-sm"><input type="checkbox" checked={selectedPreviousIds.includes(item.id)} onChange={(e) => setSelectedPreviousIds((current) => e.target.checked ? [...current, item.id] : current.filter((id) => id !== item.id))} /><img src={item.url} alt="前回の募集画像" className="h-14 w-14 rounded-lg object-cover" /><span>前回の画像</span></label>)}
+            <input type="file" accept="image/*" multiple onChange={(e) => setSelectedImages(Array.from(e.target.files ?? []).slice(0, Math.max(0, 5 - selectedPreviousIds.length)))} className="block w-full text-sm" />
+            {selectedImages.length > 0 && <p className="text-xs text-gray-600">{selectedImages.map((file) => file.name).join("、")}</p>}
+          </section>
           <div className="pt-1 pb-6">
             <button
               type="submit"

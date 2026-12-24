@@ -383,9 +383,11 @@ export default function PerformerHomePage() {
   if (authLoading) {
     return (
       <main className="flex min-h-screen items-center justify-center bg-gray-50 px-4">
-        <p className="text-sm text-gray-500">
-          アカウントを確認しています...
-        </p>
+        <div className="flex flex-col items-center gap-4 text-center" role="status" aria-live="polite">
+          <img src="/mmatch-splash-logo.jpg" alt="MMatch" className="w-48 max-w-[60vw] animate-pulse" />
+          <p className="text-sm font-medium text-slate-700">読み込み中です</p>
+          <p className="text-sm text-slate-500">しばらくお待ちください・・・</p>
+        </div>
       </main>
     );
   }

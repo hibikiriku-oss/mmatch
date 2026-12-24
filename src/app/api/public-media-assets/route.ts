@@ -4,7 +4,7 @@ import { createClient } from "@supabase/supabase-js";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-const scopes = new Set(["performer_profile", "facility_profile", "performance_request", "lesson_offer"]);
+const scopes = new Set(["performer_profile", "facility_profile", "performance_request", "lesson_offer", "live_event"]);
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 export async function GET(request: NextRequest) {
@@ -39,11 +39,19 @@ export async function GET(request: NextRequest) {
         .gte("application_deadline", today).eq("facilities.users.account_status", "active").maybeSingle();
       if (listingError) throw listingError;
       if (!listing) return NextResponse.json({ media: [] }, { headers: { "Cache-Control": "no-store" } });
-    } else {
+    } else if (scopeType === "lesson_offer") {
       const { data: listing, error: listingError } = await supabase
         .from("lesson_offers")
         .select("id,status,performers!inner(users!inner(account_status))")
         .eq("id", scopeId).eq("status", "open")
+        .eq("performers.users.account_status", "active").maybeSingle();
+      if (listingError) throw listingError;
+      if (!listing) return NextResponse.json({ media: [] }, { headers: { "Cache-Control": "no-store" } });
+    } else {
+      const { data: listing, error: listingError } = await supabase
+        .from("live_events")
+        .select("id,status,performers!live_events_host_performer_id_fkey(users!inner(account_status))")
+        .eq("id", scopeId).in("status", ["open", "closed"])
         .eq("performers.users.account_status", "active").maybeSingle();
       if (listingError) throw listingError;
       if (!listing) return NextResponse.json({ media: [] }, { headers: { "Cache-Control": "no-store" } });

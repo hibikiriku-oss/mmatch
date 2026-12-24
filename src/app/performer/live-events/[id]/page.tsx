@@ -108,6 +108,7 @@ export default function PerformerLiveEventDetailPage() {
               💬 グループチャットを開く
             </button>
           )}
+          <PublicMediaGallery scopeType="live_event" scopeId={event.id} title="ライブ募集画像" />
           <PublicMediaGallery scopeType="performer_profile" scopeId={event.host_performer_id} title="主催者プロフィール画像" />
           <section><h2 className="font-bold">観客</h2>{event.participants.length ? <ul className="mt-2 space-y-1 text-sm">{event.participants.map((participant, index) => <li key={index}>{participant.name}</li>)}</ul> : <p className="mt-2 text-sm text-gray-500">観客はまだいません</p>}</section>
           {event.is_mine && ["open", "closed"].includes(event.status) && <button type="button" onClick={() => router.push(`/performer/live-events?mode=host&edit=${encodeURIComponent(event.id)}`)} className="w-full rounded-xl bg-blue-700 px-4 py-3 font-bold text-white">このライブを編集</button>}

@@ -478,6 +478,7 @@ const response = await fetch(`/api/lesson-offers/${offerId}`, {
       </p>
 
       <form onSubmit={handleSubmit}>
+        <div style={{ marginBottom: 16 }}><MediaAssetManager scopeType="lesson_offer" scopeId={offerId} title="レッスン募集画像" /></div>
         <section style={sectionStyle}>
           <h2>募集内容</h2>
 
@@ -772,7 +773,6 @@ const response = await fetch(`/api/lesson-offers/${offerId}`, {
           キャンセル
         </button>
       </form>
-      <div className="mt-6"><MediaAssetManager scopeType="lesson_offer" scopeId={offerId} title="レッスン募集画像" /></div>
     <FloatingFormError message={formError} onDismiss={() => setFormError("")} />
     </main>
   );
