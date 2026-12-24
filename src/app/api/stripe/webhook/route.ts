@@ -2,6 +2,7 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { assertStripeEventMode, getExpectedStripeMode } from "@/lib/stripe";
+import { notifyAdminActionRequired } from "@/lib/admin-action-notification";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -517,6 +518,11 @@ export async function POST(request: NextRequest) {
           processed_at: new Date().toISOString(), error_message: null,
           ignored_reason_code: null,
         });
+        await notifyAdminActionRequired(
+          db,
+          `admin:stripe-incident:${event.id}`,
+          `【MMatch 決済要確認】Stripeで返金・異議申立て関連イベントを受信しました (${event.type})。管理画面の決済事故一覧で確認してください。`,
+        );
         return NextResponse.json({ received: true, incidentRecorded: true }, { headers: noStore });
       } else {
         await saveWebhookState(db, event.id, processingToken, {
@@ -549,6 +555,11 @@ export async function POST(request: NextRequest) {
         console.error("Stripe webhook failure state could not be saved:", safeStripeErrorMetadata(stateError));
       }
       console.error("Stripe webhook processing failed:", safeStripeErrorMetadata(error));
+      await notifyAdminActionRequired(
+        db,
+        `admin:stripe-webhook-failed:${event.id}`,
+        `【MMatch 決済処理エラー】Stripe Webhookの処理に失敗しました (${event.type}, stage=${processingStage})。決済事故・Webhook管理画面で確認してください。`,
+      );
       return NextResponse.json({ error: "Webhook processing failed" }, { status: 500, headers: noStore });
     }
   } catch (error) {
