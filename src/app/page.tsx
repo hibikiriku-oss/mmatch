@@ -47,26 +47,13 @@ export default function Home() {
           return;
         }
 
-        let idToken = liff.getIDToken();
-
-        // LINE内ブラウザで通常のWeb URLが直接開かれた場合は、
-        // LIFFセッションがないため、LIFF専用URLへ一度だけ誘導する。
-        if (!idToken && liff.isInClient()) {
-          const redirectKey = "mmatch_liff_launch_redirected";
-          if (!window.sessionStorage.getItem(redirectKey)) {
-            window.sessionStorage.setItem(redirectKey, "1");
-            window.location.replace("https://liff.line.me/2011785381-9aiN7yAT");
-            return;
-          }
-        }
+        const idToken = liff.getIDToken();
 
         if (!idToken) {
           throw new Error(
-            "LINEの本人確認情報を取得できませんでした。LIFF専用リンクから開き直してください。"
+            "LINEの本人確認情報を取得できませんでした。再ログインしてください。"
           );
         }
-
-        window.sessionStorage.removeItem("mmatch_liff_launch_redirected");
 
         // 管理者は一般ユーザーの単一 user_type ではなく、専用ロール選択画面へ進む。
         const adminRoleResponse = await fetch("/api/admin/account/roles", {
