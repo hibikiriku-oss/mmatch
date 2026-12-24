@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useEffect, useState } from "react";
@@ -36,22 +35,20 @@ export default function Home() {
           throw new Error("NEXT_PUBLIC_LIFF_ID が設定されていません。");
         }
 
-        await liff.init({ liffId });
+        // LIFFブラウザ以外（LINEの通常ブラウザ・外部ブラウザ）では、
+        // 初期化時に必要なLINEログインを自動実行する。
+        await liff.init({
+          liffId,
+          withLoginOnExternalBrowser: true,
+        });
 
         if (cancelled) return;
-
-        if (!liff.isInClient() && !liff.isLoggedIn()) {
-          liff.login({
-            redirectUri: `${window.location.origin}${window.location.pathname}`,
-          });
-          return;
-        }
 
         const idToken = liff.getIDToken();
 
         if (!idToken) {
           throw new Error(
-            "LINEの本人確認情報を取得できませんでした。再ログインしてください。"
+            "LINEの本人確認情報を取得できませんでした。LIFF URLから開き直すか、LINEに再ログインしてください。"
           );
         }
 
