@@ -190,6 +190,7 @@ async function getConditionMatches(userType: string, rawConditions: unknown): Pr
     const { data, error } = await supabase.from("lesson_offers")
       .select("id,title,area,lesson_date,status,instruments,genres,performers!inner(name,users!inner(account_status))")
       .eq("status", "open").eq("performers.users.account_status", "active")
+      .or(`lesson_date.is.null,lesson_date.gte.${today}`)
       .order("created_at", { ascending: false }).limit(100);
     if (error) throw error;
     for (const row of data ?? []) {
