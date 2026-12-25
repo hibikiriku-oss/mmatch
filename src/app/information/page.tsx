@@ -8,7 +8,7 @@ type Post = {
   id: string;
   title: string;
   body: string;
-  created_at: string;
+  created_at: string | null;
   category: Category;
   images: { url: string }[];
 };
@@ -50,7 +50,15 @@ export default function InformationPage() {
     return () => { active = false; };
   }, []);
 
-  const visibleItems = items.filter((item) => item.category === activeTab);
+  const visibleItems = items
+    .filter((item) => item.category === activeTab)
+    .sort((a, b) => {
+      const aHasDate = Boolean(a.created_at && !Number.isNaN(Date.parse(a.created_at)));
+      const bHasDate = Boolean(b.created_at && !Number.isNaN(Date.parse(b.created_at)));
+      if (aHasDate !== bHasDate) return aHasDate ? 1 : -1;
+      if (!aHasDate || !bHasDate) return 0;
+      return Date.parse(b.created_at!) - Date.parse(a.created_at!);
+    });
 
   function openInquiry() {
     const returnTo = new URLSearchParams(window.location.search).get("returnTo");
@@ -182,25 +190,28 @@ export default function InformationPage() {
               {activeTab === "guide" ? "現在公開中のご案内はありません。" : "現在公開中の回答例はありません。"}
             </p>
           )
-        ) : visibleItems.map((item) => (
-          <article key={item.id} className="rounded-2xl border border-gray-200 bg-white p-4 shadow-sm">
-            <p className="text-xs text-gray-500">{new Date(item.created_at).toLocaleDateString("ja-JP")}</p>
-            <button type="button" aria-expanded={openItemId === item.id} aria-controls={`information-body-${item.id}`} onClick={() => setOpenItemId(openItemId === item.id ? null : item.id)} className="mt-2 flex w-full items-center justify-between gap-3 text-left">
-              <span className="text-lg font-bold text-gray-900">{item.title}</span>
-              <span aria-hidden="true" className="shrink-0 text-gray-500">{openItemId === item.id ? "−" : "＋"}</span>
-            </button>
-            {openItemId === item.id && (
-              <div id={`information-body-${item.id}`} className="mt-3 border-t border-gray-100 pt-3">
-                <p className="whitespace-pre-wrap break-words text-sm leading-6 text-gray-700">{item.body}</p>
-                {item.images?.length > 0 && (
-                  <div className="mt-4 space-y-3">
-                    {item.images.map((image, index) => <img key={item.id + "-" + index} src={image.url} alt="" loading="lazy" className="h-auto w-full rounded-xl object-contain" />)}
-                  </div>
-                )}
-              </div>
-            )}
-          </article>
-        ))}
+        ) : visibleItems.map((item) => {
+          const hasDate = Boolean(item.created_at && !Number.isNaN(Date.parse(item.created_at)));
+          return (
+            <article key={item.id} className="rounded-2xl border border-gray-200 bg-white p-4 shadow-sm">
+              {hasDate && <p className="text-xs text-gray-500">{new Date(item.created_at!).toLocaleDateString("ja-JP")}</p>}
+              <button type="button" aria-expanded={openItemId === item.id} aria-controls={`information-body-${item.id}`} onClick={() => setOpenItemId(openItemId === item.id ? null : item.id)} className="mt-2 flex w-full items-center justify-between gap-3 text-left">
+                <span className="text-lg font-bold text-gray-900">{item.title}</span>
+                <span aria-hidden="true" className="shrink-0 text-gray-500">{openItemId === item.id ? "−" : "＋"}</span>
+              </button>
+              {openItemId === item.id && (
+                <div id={`information-body-${item.id}`} className="mt-3 border-t border-gray-100 pt-3">
+                  <p className="whitespace-pre-wrap break-words text-sm leading-6 text-gray-700">{item.body}</p>
+                  {item.images?.length > 0 && (
+                    <div className="mt-4 space-y-3">
+                      {item.images.map((image, index) => <img key={item.id + "-" + index} src={image.url} alt="" loading="lazy" className="h-auto w-full rounded-xl object-contain" />)}
+                    </div>
+                  )}
+                </div>
+              )}
+            </article>
+          );
+        })}
       </div>
     </main>
   );
