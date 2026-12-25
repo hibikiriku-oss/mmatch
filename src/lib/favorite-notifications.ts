@@ -181,6 +181,7 @@ function profileMatchesConditions(conditions: Conditions, profile: ProfileMatchS
   const actualAreas = profileKind === "performer"
     ? (profile.areas?.length ? profile.areas : profile.area ? [profile.area] : [])
     : (profile.area ? [profile.area] : []);
+  if (!hasAnyCondition(conditions)) return false;
   const areaMatch = !conditions.areas?.length || actualAreas.some((area) => areaMatches(conditions.areas, area));
   if (!areaMatch) return false;
   if (profileKind === "facility") return true;
