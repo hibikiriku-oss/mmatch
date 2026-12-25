@@ -62,12 +62,14 @@ export default function Home() {
   const [loading, setLoading] = useState(true);
   const [registering, setRegistering] = useState(false);
   const [error, setError] = useState("");
+  const [diagnosticStage, setDiagnosticStage] = useState("起動処理を開始しています");
 
   useEffect(() => {
     let cancelled = false;
 
     async function initLiff() {
       try {
+        setDiagnosticStage("LIFF設定を確認しています");
         const liffId = process.env.NEXT_PUBLIC_LIFF_ID;
 
         if (!liffId) {
@@ -75,6 +77,7 @@ export default function Home() {
         }
 
         // 外部ブラウザでは初期化時にLINEログインを自動実行する。
+        setDiagnosticStage("LIFFとの接続を初期化しています");
         await liff.init({
           liffId,
           withLoginOnExternalBrowser: true,
@@ -85,16 +88,20 @@ export default function Home() {
         // LINEの通常アプリ内ブラウザでエンドポイントURLを直接開いた場合は、
         // LIFFブラウザではないため、対応するLIFF URLへ切り替えて起動する。
         // LIFFブラウザ内では isInClient() が true なので、この転送は行わない。
+        setDiagnosticStage("LINE内ブラウザかどうか確認しています");
         const isLineAppBrowser = /Line\//i.test(navigator.userAgent);
         if (!liff.isInClient() && isLineAppBrowser) {
+          setDiagnosticStage("LINEミニアプリへ移動しています");
           window.location.replace(`https://miniapp.line.me/${liffId}`);
           return;
         }
 
+        setDiagnosticStage("LINEの本人確認情報を確認しています");
         const idToken = getValidLiffIdToken();
         if (!idToken) return;
 
         // 管理者は一般ユーザーの単一 user_type ではなく、専用ロール選択画面へ進む。
+        setDiagnosticStage("管理者権限を確認しています");
         const adminRoleResponse = await fetch("/api/admin/account/roles", {
           headers: { Authorization: `Bearer ${idToken}` },
           cache: "no-store",
@@ -115,6 +122,7 @@ export default function Home() {
         }
 
         // 登録済みの有効アカウントを確認
+        setDiagnosticStage("登録済みアカウントを確認しています");
         const response = await fetch("/api/users", {
           method: "GET",
           headers: {
@@ -163,6 +171,7 @@ export default function Home() {
         }
 
         // 未登録ユーザーのみ、登録画面に必要なプロフィールを取得
+        setDiagnosticStage("LINEプロフィールを取得しています");
         const lineProfile = await liff.getProfile();
         if (cancelled) return;
         setProfile({
@@ -265,6 +274,9 @@ export default function Home() {
         />
         <p className="mt-6 text-sm text-gray-500">
           LINEとの接続を確認しています
+        </p>
+        <p className="mt-2 text-xs text-gray-400" role="status" aria-live="polite">
+          {diagnosticStage}
         </p>
       </main>
     );
