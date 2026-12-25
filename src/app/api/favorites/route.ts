@@ -109,6 +109,114 @@ function normalizeConditions(value: unknown): { areas: string[]; genres: string[
   return output as { areas: string[]; genres: string[]; instruments: string[]; request_types: string[] };
 }
 
+
+type ConditionCase = {
+  id: string;
+  kind: "performer_request" | "live" | "lesson";
+  title: string;
+  area: string | null;
+  detailPath: string;
+  dateLabel: string | null;
+  ownerName: string | null;
+};
+
+function normalizeConditionText(value: string) {
+  return value.normalize("NFKC").trim().toLocaleLowerCase("ja-JP");
+}
+function conditionIntersects(selected: string[] | undefined, actual: string[]) {
+  if (!selected?.length) return true;
+  if (!actual.length) return false;
+  const values = new Set(actual.map(normalizeConditionText));
+  return selected.some((item) => values.has(normalizeConditionText(item)));
+}
+function conditionAreaMatches(selected: string[] | undefined, actual: string | null | undefined) {
+  if (!selected?.length) return true;
+  if (!actual) return false;
+  const value = normalizeConditionText(actual);
+  return selected.some((item) => {
+    const candidate = normalizeConditionText(item);
+    return candidate === value || value.includes(candidate) || candidate.includes(value);
+  });
+}
+function matchesSavedConditions(
+  conditions: { areas?: string[]; genres?: string[]; instruments?: string[]; request_types?: string[] },
+  item: { kind: ConditionCase["kind"]; area: string | null; genres?: string[] | null; instruments?: string[] | null },
+) {
+  const hasConditions = Boolean(conditions.areas?.length || conditions.genres?.length || conditions.instruments?.length || conditions.request_types?.length);
+  return hasConditions
+    && conditionAreaMatches(conditions.areas, item.area)
+    && conditionIntersects(conditions.genres, item.genres ?? [])
+    && conditionIntersects(conditions.instruments, item.instruments ?? [])
+    && conditionIntersects(conditions.request_types, [item.kind]);
+}
+
+async function getConditionMatches(userType: string, rawConditions: unknown): Promise<ConditionCase[]> {
+  const conditions = (rawConditions && typeof rawConditions === "object" ? rawConditions : {}) as {
+    areas?: string[]; genres?: string[]; instruments?: string[]; request_types?: string[];
+  };
+  if (!conditions.areas?.length && !conditions.genres?.length && !conditions.instruments?.length && !conditions.request_types?.length) return [];
+  const now = new Date().toISOString();
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Tokyo", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+  const matches: ConditionCase[] = [];
+
+  if (userType === "performer" && (!conditions.request_types?.length || conditions.request_types.includes("performer_request") || conditions.request_types.includes("live"))) {
+    const { data, error } = await supabase.from("performance_requests")
+      .select("id,title,area,request_type,performance_date,application_deadline,instruments,genres,facilities(name,users!inner(account_status))")
+      .eq("status", "open").is("deleted_at", null).gte("application_deadline", today)
+      .eq("facilities.users.account_status", "active").order("application_deadline", { ascending: true }).limit(100);
+    if (error) throw error;
+    for (const row of data ?? []) {
+      const kind = ["live", "festival", "session"].includes(row.request_type) ? "live" : "performer_request";
+      if (!matchesSavedConditions(conditions, { kind, area: row.area, genres: row.genres, instruments: row.instruments })) continue;
+      const facility = Array.isArray(row.facilities) ? row.facilities[0] : row.facilities;
+      matches.push({ id: row.id, kind, title: row.title, area: row.area, detailPath: `/performer/requests/${row.id}`, dateLabel: row.performance_date ?? null, ownerName: facility?.name ?? null });
+    }
+  }
+
+  if (userType === "facility" && (!conditions.request_types?.length || conditions.request_types.includes("live"))) {
+    const { data, error } = await supabase.from("live_events")
+      .select("id,title,area,event_date,application_deadline,performers!live_events_host_performer_id_fkey(name,users!inner(account_status))")
+      .eq("status", "open").gte("application_deadline", now)
+      .eq("performers.users.account_status", "active").order("event_date", { ascending: true }).limit(100);
+    if (error) throw error;
+    for (const row of data ?? []) {
+      if (!matchesSavedConditions(conditions, { kind: "live", area: row.area })) continue;
+      const performer = Array.isArray(row.performers) ? row.performers[0] : row.performers;
+      matches.push({ id: row.id, kind: "live", title: row.title, area: row.area, detailPath: `/facility/live-events/${row.id}`, dateLabel: row.event_date ?? null, ownerName: performer?.name ?? null });
+    }
+  }
+
+  if (userType === "performer" && (!conditions.request_types?.length || conditions.request_types.includes("lesson"))) {
+    const { data, error } = await supabase.from("lesson_offers")
+      .select("id,title,area,lesson_date,status,instruments,genres,performers!inner(name,users!inner(account_status))")
+      .eq("status", "open").eq("performers.users.account_status", "active")
+      .order("created_at", { ascending: false }).limit(100);
+    if (error) throw error;
+    for (const row of data ?? []) {
+      if (!matchesSavedConditions(conditions, { kind: "lesson", area: row.area, genres: row.genres, instruments: row.instruments })) continue;
+      const performer = Array.isArray(row.performers) ? row.performers[0] : row.performers;
+      matches.push({ id: row.id, kind: "lesson", title: row.title, area: row.area, detailPath: `/performer/lesson/${row.id}`, dateLabel: row.lesson_date ?? null, ownerName: performer?.name ?? null });
+    }
+  }
+
+  if (userType === "facility" && (!conditions.request_types?.length || conditions.request_types.includes("lesson"))) {
+    const { data, error } = await supabase.from("lesson_offers")
+      .select("id,title,area,lesson_date,status,instruments,genres,performers!inner(name,users!inner(account_status))")
+      .eq("status", "open").eq("performers.users.account_status", "active")
+      .order("created_at", { ascending: false }).limit(100);
+    if (error) throw error;
+    for (const row of data ?? []) {
+      if (!matchesSavedConditions(conditions, { kind: "lesson", area: row.area, genres: row.genres, instruments: row.instruments })) continue;
+      const performer = Array.isArray(row.performers) ? row.performers[0] : row.performers;
+      matches.push({ id: row.id, kind: "lesson", title: row.title, area: row.area, detailPath: `/facility/lesson/${row.id}`, dateLabel: row.lesson_date ?? null, ownerName: performer?.name ?? null });
+    }
+  }
+
+  const unique = new Map<string, ConditionCase>();
+  for (const item of matches) unique.set(`${item.kind}:${item.id}`, item);
+  return Array.from(unique.values());
+}
+
 export async function GET(request: NextRequest) {
   try {
     const auth = await getAuthenticatedUser(request);
@@ -142,14 +250,15 @@ export async function GET(request: NextRequest) {
       );
     }
 
-    if (!favoriteRows || favoriteRows.length === 0) {
-      const { data: notificationSettings, error: settingsError } = await supabase.from("favorite_notification_settings").select("enabled, conditions").eq("user_id", auth.userId).maybeSingle();
-      if (settingsError) return NextResponse.json({ error: "通知条件の取得に失敗しました" }, { status: 500 });
-      return NextResponse.json({ favorites: [], notificationSettings: notificationSettings ?? { enabled: false, conditions: {} } }, { headers: { "Cache-Control": "no-store, no-cache, must-revalidate" } });
-    }
-
     const { data: notificationSettings, error: settingsError } = await supabase.from("favorite_notification_settings").select("enabled, conditions").eq("user_id", auth.userId).maybeSingle();
     if (settingsError) return NextResponse.json({ error: "通知条件の取得に失敗しました" }, { status: 500 });
+    const conditionMatches = notificationSettings?.enabled
+      ? await getConditionMatches(auth.userType, notificationSettings.conditions)
+      : [];
+
+    if (!favoriteRows || favoriteRows.length === 0) {
+      return NextResponse.json({ favorites: [], conditionMatches, notificationSettings: notificationSettings ?? { enabled: false, conditions: {} } }, { headers: { "Cache-Control": "no-store, no-cache, must-revalidate" } });
+    }
 
     const targetUserIds = favoriteRows.map(
       (favorite) => favorite.target_user_id
@@ -265,7 +374,7 @@ export async function GET(request: NextRequest) {
     });
 
     return NextResponse.json(
-      { favorites, notificationSettings: notificationSettings ?? { enabled: false, conditions: {} } },
+      { favorites, conditionMatches, notificationSettings: notificationSettings ?? { enabled: false, conditions: {} } },
       { headers: { "Cache-Control": "no-store, no-cache, must-revalidate" } }
     );
   } catch (error) {
