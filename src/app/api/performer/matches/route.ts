@@ -64,6 +64,7 @@ const MATCH_SELECT = `
     genres,
     reward,
     status,
+    request_type,
     facilities (
       id,
       name,
