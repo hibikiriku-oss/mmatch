@@ -312,7 +312,7 @@ export async function POST(request: NextRequest) {
     let targetUserId: string | null = null;
     let targetProfileError: { message: string } | null = null;
 
-    if (auth.userType === "facility") {
+    if (targetEntity.type === "performer") {
       const { data, error } = await supabase
         .from("performers")
         .select("user_id, users!inner(id)")
@@ -369,7 +369,7 @@ export async function POST(request: NextRequest) {
         user_id: auth.userId,
         target_user_id: targetUserId,
       })
-      .select("id, created_at")
+      .select("id, created_at, notification_enabled")
       .single();
 
     if (favoriteError) {
