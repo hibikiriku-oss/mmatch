@@ -175,12 +175,12 @@ async function getConditionMatches(userType: string, rawConditions: unknown): Pr
 
   if (userType === "facility" && (!conditions.request_types?.length || conditions.request_types.includes("live"))) {
     const { data, error } = await supabase.from("live_events")
-      .select("id,title,area,event_date,application_deadline,performers!live_events_host_performer_id_fkey(name,users!inner(account_status))")
+      .select("id,title,area,event_date,application_deadline,performers!live_events_host_performer_id_fkey(name,genres,instruments,users!inner(account_status))")
       .eq("status", "open").gte("application_deadline", now)
       .eq("performers.users.account_status", "active").order("event_date", { ascending: true }).limit(100);
     if (error) throw error;
     for (const row of data ?? []) {
-      if (!matchesSavedConditions(conditions, { kind: "live", area: row.area })) continue;
+      if (!matchesSavedConditions(conditions, { kind: "live", area: row.area, genres: performer?.genres, instruments: performer?.instruments })) continue;
       const performer = Array.isArray(row.performers) ? row.performers[0] : row.performers;
       matches.push({ id: row.id, kind: "live", title: row.title, area: row.area, detailPath: `/facility/live-events/${row.id}`, dateLabel: row.event_date ?? null, ownerName: performer?.name ?? null });
     }
