@@ -1,4 +1,5 @@
 import { isAllowedDescription } from "@/lib/description-validation";
+import { notifyFavoriteAndConditionMatches } from "@/lib/favorite-notifications";
 
 import { NextRequest, NextResponse } from "next/server";
 import { logSafeServerError } from "@/lib/safe-server-log";
@@ -1145,6 +1146,18 @@ export async function POST(request: NextRequest) {
         { status: 500, headers: { "Cache-Control": "no-store" } }
       );
     }
+
+    // 登録成功後にお気に入り・条件一致のLINE通知を予約します。通知失敗は募集登録に影響させません。
+    await notifyFavoriteAndConditionMatches(supabase, {
+      ownerUserId: user.id,
+      itemId: data.id,
+      itemKind: "performance_request",
+      title: data.title,
+      area: data.area,
+      genres: data.genres,
+      instruments: data.instruments,
+      requestType: data.request_type,
+    });
 
     // 登録成功後に代理操作ログを記録します。
     // ログ保存に失敗しても、登録済みの募集自体は取り消されません。
