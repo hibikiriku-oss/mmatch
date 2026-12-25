@@ -85,19 +85,28 @@ async function getAuthenticatedUser(
   }
   return { userId: user.id, userType, proxyContext: null };
 }
-function getTargetEntityId(body: unknown, userType: string): string | null {
-  const field = userType === "facility"
-    ? "targetPerformerId"
-    : userType === "performer"
-      ? "targetFacilityId"
-      : null;
+function getTargetEntity(body: unknown, userType: string): { id: string; type: "performer" | "facility" } | null {
+  if (typeof body !== "object" || body === null) return null;
+  const value = body as Record<string, unknown>;
+  const performerId = value.targetPerformerId;
+  const facilityId = value.targetFacilityId;
+  if ((userType === "facility" || userType === "performer") && typeof performerId === "string" && performerId.trim()) return { id: performerId.trim(), type: "performer" };
+  if (userType === "performer" && typeof facilityId === "string" && facilityId.trim()) return { id: facilityId.trim(), type: "facility" };
+  return null;
+}
 
-  if (!field || typeof body !== "object" || body === null || !(field in body)) {
-    return null;
+function normalizeConditions(value: unknown): { areas: string[]; genres: string[]; instruments: string[]; request_types: string[] } | null {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return null;
+  const input = value as Record<string, unknown>;
+  const keys = ["areas", "genres", "instruments", "request_types"] as const;
+  const output: Record<string, string[]> = {};
+  for (const key of keys) {
+    const raw = input[key] ?? [];
+    if (!Array.isArray(raw) || raw.length > 30 || !raw.every((item) => typeof item === "string" && item.trim().length > 0 && item.trim().length <= 80)) return null;
+    output[key] = Array.from(new Set(raw.map((item: string) => item.trim())));
   }
-
-  const value = (body as Record<string, unknown>)[field];
-  return typeof value === "string" && value.trim() ? value.trim() : null;
+  if (output.request_types.some((item) => !["performer_request", "live", "lesson"].includes(item))) return null;
+  return output as { areas: string[]; genres: string[]; instruments: string[]; request_types: string[] };
 }
 
 export async function GET(request: NextRequest) {
@@ -120,7 +129,7 @@ export async function GET(request: NextRequest) {
       error: favoritesError,
     } = await supabase
       .from("favorites")
-      .select("id, target_user_id, created_at")
+      .select("id, target_user_id, created_at, notification_enabled")
       .eq("user_id", auth.userId)
       .order("created_at", { ascending: false });
 
@@ -134,8 +143,12 @@ export async function GET(request: NextRequest) {
     }
 
     if (!favoriteRows || favoriteRows.length === 0) {
-      return NextResponse.json({ favorites: [] });
+      const { data: notificationSettings } = await supabase.from("favorite_notification_settings").select("enabled, conditions").eq("user_id", auth.userId).maybeSingle();
+      return NextResponse.json({ favorites: [], notificationSettings: notificationSettings ?? { enabled: false, conditions: {} } });
     }
+
+    const { data: notificationSettings, error: settingsError } = await supabase.from("favorite_notification_settings").select("enabled, conditions").eq("user_id", auth.userId).maybeSingle();
+    if (settingsError) return NextResponse.json({ error: "通知条件の取得に失敗しました" }, { status: 500 });
 
     const targetUserIds = favoriteRows.map(
       (favorite) => favorite.target_user_id
@@ -235,39 +248,23 @@ export async function GET(request: NextRequest) {
             user_type: targetUser.user_type,
             avatar_type: targetUser.avatar_type,
             avatar_emoji: targetUser.avatar_emoji,
-            performers: auth.userType === "facility" && performer
-              ? {
-                  id: performer.id,
-                  name: performer.name,
-                  area: performer.area,
-                  instruments: performer.instruments,
-                  genres: performer.genres,
-                  bio: performer.bio,
-                }
-              : null,
-            facilities: auth.userType === "performer" && facility
-              ? {
-                  id: facility.id,
-                  name: facility.name,
-                  facility_type: facility.facility_type,
-                  description: facility.description,
-                }
-              : null,
+            performers: performer ? { id: performer.id, name: performer.name, area: performer.area, instruments: performer.instruments, genres: performer.genres, bio: performer.bio } : null,
+            facilities: facility ? { id: facility.id, name: facility.name, facility_type: facility.facility_type, description: facility.description } : null,
           }
         : null;
 
       return {
         id: favorite.id,
-        ...(auth.userType === "facility"
-          ? { target_performer_id: performer?.id ?? null }
-          : { target_facility_id: facility?.id ?? null }),
+        target_performer_id: performer?.id ?? null,
+        target_facility_id: facility?.id ?? null,
+        notification_enabled: favorite.notification_enabled !== false,
         created_at: favorite.created_at,
         users: publicUser,
       };
     });
 
     return NextResponse.json(
-      { favorites },
+      { favorites, notificationSettings: notificationSettings ?? { enabled: false, conditions: {} } },
       { headers: { "Cache-Control": "no-store, no-cache, must-revalidate" } }
     );
   } catch (error) {
@@ -296,9 +293,9 @@ export async function POST(request: NextRequest) {
     }
 
     const body: unknown = await request.json();
-    const targetEntityId = getTargetEntityId(body, auth.userType);
+    const targetEntity = getTargetEntity(body, auth.userType);
 
-    if (!targetEntityId) {
+    if (!targetEntity) {
       return NextResponse.json(
         { error: "お気に入り対象のプロフィールIDが指定されていません" },
         { status: 400 }
@@ -319,7 +316,7 @@ export async function POST(request: NextRequest) {
       const { data, error } = await supabase
         .from("performers")
         .select("user_id, users!inner(id)")
-        .eq("id", targetEntityId)
+        .eq("id", targetEntity.id)
         .eq("users.account_status", "active")
         .maybeSingle();
       targetUserId = data?.user_id ?? null;
@@ -328,7 +325,7 @@ export async function POST(request: NextRequest) {
       const { data, error } = await supabase
         .from("facilities")
         .select("user_id, users!inner(id)")
-        .eq("id", targetEntityId)
+        .eq("id", targetEntity.id)
         .eq("users.account_status", "active")
         .maybeSingle();
       targetUserId = data?.user_id ?? null;
@@ -397,9 +394,8 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({
       favorite: {
         id: favorite.id,
-        ...(auth.userType === "facility"
-          ? { target_performer_id: targetEntityId }
-          : { target_facility_id: targetEntityId }),
+        ...(targetEntity.type === "performer" ? { target_performer_id: targetEntity.id } : { target_facility_id: targetEntity.id }),
+        notification_enabled: true,
         created_at: favorite.created_at,
       },
     });
@@ -416,6 +412,32 @@ export async function POST(request: NextRequest) {
   }
 }
 
+export async function PATCH(request: NextRequest) {
+  try {
+    const auth = await getAuthenticatedUser(request);
+    if ("response" in auth) return auth.response;
+    if (auth.proxyContext && !isSameOriginRequest(request)) return NextResponse.json({ error: "不正なリクエストです" }, { status: 403 });
+    const body = await request.json();
+    if (typeof body.favoriteId === "string" && typeof body.notificationEnabled === "boolean") {
+      const { data, error } = await supabase.from("favorites").update({ notification_enabled: body.notificationEnabled }).eq("id", body.favoriteId).eq("user_id", auth.userId).select("id, notification_enabled").maybeSingle();
+      if (error) return NextResponse.json({ error: "通知設定を更新できませんでした" }, { status: 500 });
+      if (!data) return NextResponse.json({ error: "お気に入りが見つかりません" }, { status: 404 });
+      return NextResponse.json({ favorite: data });
+    }
+    if (typeof body.enabled === "boolean") {
+      const conditions = normalizeConditions(body.conditions);
+      if (!conditions) return NextResponse.json({ error: "通知条件の形式が正しくありません" }, { status: 400 });
+      const { error } = await supabase.from("favorite_notification_settings").upsert({ user_id: auth.userId, enabled: body.enabled, conditions, updated_at: new Date().toISOString() }, { onConflict: "user_id" });
+      if (error) return NextResponse.json({ error: "通知条件を保存できませんでした" }, { status: 500 });
+      return NextResponse.json({ success: true, notificationSettings: { enabled: body.enabled, conditions } });
+    }
+    return NextResponse.json({ error: "更新内容が正しくありません" }, { status: 400 });
+  } catch (error) {
+    logSafeServerError("お気に入り通知設定APIエラー:", error);
+    return NextResponse.json({ error: "通知設定の更新に失敗しました" }, { status: 500 });
+  }
+}
+
 export async function DELETE(request: NextRequest) {
   try {
     const auth = await getAuthenticatedUser(request);
@@ -429,9 +451,9 @@ export async function DELETE(request: NextRequest) {
     }
 
     const body: unknown = await request.json();
-    const targetEntityId = getTargetEntityId(body, auth.userType);
+    const targetEntity = getTargetEntity(body, auth.userType);
 
-    if (!targetEntityId) {
+    if (!targetEntity) {
       return NextResponse.json(
         { error: "お気に入り対象のプロフィールIDが指定されていません" },
         { status: 400 }
@@ -448,11 +470,11 @@ export async function DELETE(request: NextRequest) {
     let targetUserId: string | null = null;
     let targetProfileError: { message: string } | null = null;
 
-    if (auth.userType === "facility") {
+    if (targetEntity.type === "performer") {
       const { data, error } = await supabase
         .from("performers")
         .select("user_id")
-        .eq("id", targetEntityId)
+        .eq("id", targetEntity.id)
         .maybeSingle();
       targetUserId = data?.user_id ?? null;
       targetProfileError = error;
@@ -460,7 +482,7 @@ export async function DELETE(request: NextRequest) {
       const { data, error } = await supabase
         .from("facilities")
         .select("user_id")
-        .eq("id", targetEntityId)
+        .eq("id", targetEntity.id)
         .maybeSingle();
       targetUserId = data?.user_id ?? null;
       targetProfileError = error;
