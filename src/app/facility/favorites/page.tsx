@@ -394,7 +394,7 @@ export default function FacilityFavoritesPage() {
                   </div>
                   <p className="mt-2 font-bold text-gray-900">{item.title}</p>
                   <p className="mt-1 text-xs text-gray-500">{[item.area, item.dateLabel, item.ownerName].filter(Boolean).join(" ・ ")}</p>
-                  <p className="mt-3 text-sm font-bold text-violet-700">案件の詳細を見る →</p>
+                  <p className="mt-3 text-sm font-bold text-violet-700">{item.detailPath === "/facility/performers" ? "演奏者を確認する →" : "案件の詳細を見る →"}</p>
                 </button>
               ))}
             </div>
