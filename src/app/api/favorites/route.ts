@@ -143,8 +143,9 @@ export async function GET(request: NextRequest) {
     }
 
     if (!favoriteRows || favoriteRows.length === 0) {
-      const { data: notificationSettings } = await supabase.from("favorite_notification_settings").select("enabled, conditions").eq("user_id", auth.userId).maybeSingle();
-      return NextResponse.json({ favorites: [], notificationSettings: notificationSettings ?? { enabled: false, conditions: {} } });
+      const { data: notificationSettings, error: settingsError } = await supabase.from("favorite_notification_settings").select("enabled, conditions").eq("user_id", auth.userId).maybeSingle();
+      if (settingsError) return NextResponse.json({ error: "通知条件の取得に失敗しました" }, { status: 500 });
+      return NextResponse.json({ favorites: [], notificationSettings: notificationSettings ?? { enabled: false, conditions: {} } }, { headers: { "Cache-Control": "no-store, no-cache, must-revalidate" } });
     }
 
     const { data: notificationSettings, error: settingsError } = await supabase.from("favorite_notification_settings").select("enabled, conditions").eq("user_id", auth.userId).maybeSingle();
@@ -416,8 +417,10 @@ export async function PATCH(request: NextRequest) {
   try {
     const auth = await getAuthenticatedUser(request);
     if ("response" in auth) return auth.response;
+    if (auth.userType !== "facility" && auth.userType !== "performer") return NextResponse.json({ error: "このアカウントではお気に入りを利用できません" }, { status: 403 });
     if (auth.proxyContext && !isSameOriginRequest(request)) return NextResponse.json({ error: "不正なリクエストです" }, { status: 403 });
     const body = await request.json();
+    if (typeof body !== "object" || body === null || Array.isArray(body)) return NextResponse.json({ error: "更新内容が正しくありません" }, { status: 400 });
     if (typeof body.favoriteId === "string" && typeof body.notificationEnabled === "boolean") {
       const { data, error } = await supabase.from("favorites").update({ notification_enabled: body.notificationEnabled }).eq("id", body.favoriteId).eq("user_id", auth.userId).select("id, notification_enabled").maybeSingle();
       if (error) return NextResponse.json({ error: "通知設定を更新できませんでした" }, { status: 500 });
@@ -427,6 +430,7 @@ export async function PATCH(request: NextRequest) {
     if (typeof body.enabled === "boolean") {
       const conditions = normalizeConditions(body.conditions);
       if (!conditions) return NextResponse.json({ error: "通知条件の形式が正しくありません" }, { status: 400 });
+      if (body.enabled && !conditions.areas.length && !conditions.genres.length && !conditions.instruments.length && !conditions.request_types.length) return NextResponse.json({ error: "通知条件を1つ以上入力してください" }, { status: 400 });
       const { error } = await supabase.from("favorite_notification_settings").upsert({ user_id: auth.userId, enabled: body.enabled, conditions, updated_at: new Date().toISOString() }, { onConflict: "user_id" });
       if (error) return NextResponse.json({ error: "通知条件を保存できませんでした" }, { status: 500 });
       return NextResponse.json({ success: true, notificationSettings: { enabled: body.enabled, conditions } });
