@@ -133,19 +133,17 @@ export async function enqueueLineMessagesNotification(
     return { queued: false, delivery: null };
   }
 
-  const { error } = await supabase
-    .from("line_notification_outbox")
-    .insert({
-      event_key: eventKey,
-      recipient_line_user_id: recipientLineUserId,
-      messages,
-      status: "pending",
-    });
+  const { data: inserted, error } = await supabase.rpc("enqueue_line_messages_notification", {
+    p_event_key: eventKey,
+    p_recipient_line_user_id: recipientLineUserId,
+    p_messages: messages,
+  });
 
   if (error) {
-    if (error.code !== "23505") {
-      console.error("LINE通知Outbox登録エラー:", error.code ?? error.name);
-    }
+    console.error("LINE通知Outbox登録エラー:", error.code ?? error.name);
+    return { queued: false, delivery: null };
+  }
+  if (inserted !== true) {
     return { queued: false, delivery: null };
   }
 
