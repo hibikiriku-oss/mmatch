@@ -1,6 +1,6 @@
 import type { LineMessage } from "@/lib/line";
 
-const APP_URL = process.env.NEXT_PUBLIC_LIFF_ID
+const LIFF_URL = process.env.NEXT_PUBLIC_LIFF_ID
   ? `https://liff.line.me/${process.env.NEXT_PUBLIC_LIFF_ID}`
   : "https://mmatch-app.vercel.app/";
 
@@ -12,6 +12,7 @@ export function buildRegistrationNotice(input: {
 }): LineMessage {
   const isAdmin = input.audience === "admin";
   const bandColor = isAdmin ? "#6D4CC3" : "#2563A6";
+  const appUrl = isAdmin ? `${LIFF_URL}/admin/approvals` : LIFF_URL;
 
   return {
     type: "flex",
@@ -68,7 +69,7 @@ export function buildRegistrationNotice(input: {
             action: {
               type: "uri",
               label: input.buttonLabel,
-              uri: APP_URL,
+              uri: appUrl,
             },
           },
         ],
