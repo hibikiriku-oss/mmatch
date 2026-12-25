@@ -73,6 +73,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "承認待ちユーザーが見つからないか、既に処理されています" }, { status: 409, headers });
   }
 
+  const roleLabel = approved.user_type === "performer" ? "演奏者" : "施設";
   const displayName = approved.display_name?.trim() || "ご登録者";
   try {
     await enqueueLineMessagesNotification(
