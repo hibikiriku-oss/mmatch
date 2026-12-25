@@ -19,7 +19,7 @@ export default function WithdrawalPreflight({ onProceed, disabled }: { onProceed
     setError("");
     setChecked(false);
     try {
-      const headers: HeadersInit = {};
+      const headers: Record<string, string> = {};
       const sessionResponse = await fetch("/api/proxy-operation/session", { cache: "no-store" });
       const session = await sessionResponse.json();
       if (!sessionResponse.ok) throw new Error(session.error || "代理操作状態を確認できませんでした");
