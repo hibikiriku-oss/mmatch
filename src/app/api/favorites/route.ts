@@ -162,7 +162,7 @@ async function getConditionMatches(userType: string, rawConditions: unknown): Pr
   if (userType === "performer" && (!conditions.request_types?.length || conditions.request_types.includes("performer_request") || conditions.request_types.includes("live"))) {
     const { data, error } = await supabase.from("performance_requests")
       .select("id,title,area,request_type,performance_date,application_deadline,instruments,genres,facilities(name,users!inner(account_status))")
-      .eq("status", "open").is("deleted_at", null).gte("application_deadline", today)
+      .eq("status", "open").is("deleted_at", null).gte("application_deadline", now)
       .eq("facilities.users.account_status", "active").order("application_deadline", { ascending: true }).limit(100);
     if (error) throw error;
     for (const row of data ?? []) {
@@ -204,6 +204,7 @@ async function getConditionMatches(userType: string, rawConditions: unknown): Pr
     const { data, error } = await supabase.from("lesson_offers")
       .select("id,title,area,lesson_date,status,instruments,genres,performers!inner(name,users!inner(account_status))")
       .eq("status", "open").eq("performers.users.account_status", "active")
+      .or(`lesson_date.is.null,lesson_date.gte.${today}`)
       .order("created_at", { ascending: false }).limit(100);
     if (error) throw error;
     for (const row of data ?? []) {
