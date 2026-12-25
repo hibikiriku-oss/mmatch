@@ -12,6 +12,7 @@ type CalendarEvent = {
   end: string;
   place: string;
   status: "scheduled" | "completed" | "cancelled";
+  category: string;
 };
 
 type MatchRow = {
@@ -25,6 +26,7 @@ type MatchRow = {
     end_time: string;
     area: string | null;
     venue_address: string | null;
+    request_type?: string;
   } | null;
 };
 
@@ -81,6 +83,7 @@ export default function FacilityCalendarPage() {
             end: request.end_time,
             place: [request.area, request.venue_address].filter(Boolean).join(" / "),
             status,
+            category: request.request_type === "rental" ? "レンタル" : request.request_type === "live" ? "ライブ" : request.request_type === "festival" || request.request_type === "session" ? "イベント" : "演奏依頼",
           } satisfies CalendarEvent];
         });
         if (alive) setEvents(normalized.sort((a, b) => `${a.date}T${a.start}`.localeCompare(`${b.date}T${b.start}`)));
@@ -119,7 +122,7 @@ export default function FacilityCalendarPage() {
               <div className="mt-3 space-y-3">
                 {selectedEvents.map((event) => (
                   <button key={event.id} type="button" onClick={() => router.push(`/facility/matches/${event.id}`)} className="w-full rounded-2xl border border-gray-200 bg-white p-4 text-left">
-                    <span className="text-xs font-semibold text-emerald-700">マッチング成立</span>
+                    <span className="text-xs font-semibold text-emerald-700">{event.category}・マッチング成立</span>
                     <h3 className="mt-1 font-bold">{event.title}</h3>
                     <p className="mt-1 text-sm text-gray-600">{event.start.slice(0, 5)} ～ {event.end.slice(0, 5)}</p>
                     {event.place && <p className="mt-1 text-sm text-gray-600">📍 {event.place}</p>}
