@@ -1,5 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { drainLineNotificationOutbox } from "@/lib/line-notification-outbox";
+import { enqueueLineMessagesNotification } from "@/lib/line-notification-outbox";
 
 function getLiveEventUrl(eventId: string) {
   const host = process.env.VERCEL_ENV === "production"
@@ -88,10 +88,10 @@ export async function notifyLiveEventParticipantThresholds(
 
     const participantCount = count ?? 0;
     const thresholds: { key: string; heading: string }[] = [];
-    if (participantCount > Number(event.min_participants)) {
+    if (participantCount >= Number(event.min_participants)) {
       thresholds.push({
-        key: "minimum_exceeded",
-        heading: "観客の申し込みが最低参加人数を超えました。",
+        key: "minimum_met",
+        heading: "観客の申し込みが最低参加人数に達しました。",
       });
     }
     if (participantCount >= Number(event.capacity)) {
@@ -112,19 +112,13 @@ export async function notifyLiveEventParticipantThresholds(
 
     let queued = 0;
     for (const threshold of thresholds) {
-      const { data, error } = await supabase.rpc("enqueue_line_messages_notification", {
-        p_event_key: `live_event_participant_threshold:${eventId}:${threshold.key}`,
-        p_recipient_line_user_id: host.line_user_id,
-        p_messages: buildThresholdMessage(threshold.heading, event.title || "ライブ募集", eventId),
-      });
-      if (error) {
-        console.error("ライブ参加人数通知Outbox登録エラー:", error.code ?? "UNKNOWN");
-      } else if (data === true) {
-        queued += 1;
-      }
-    }
-    if (queued > 0) {
-      await drainLineNotificationOutbox(supabase, 5, { maxBatches: 2, maxDurationMs: 5_000 });
+      const result = await enqueueLineMessagesNotification(
+        supabase,
+        `live_event_participant_threshold:${eventId}:${threshold.key}`,
+        host.line_user_id,
+        buildThresholdMessage(threshold.heading, event.title || "ライブ募集", eventId),
+      );
+      if (result.queued) queued += 1;
     }
     return { queued };
   } catch (error) {
