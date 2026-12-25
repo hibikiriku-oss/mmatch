@@ -502,6 +502,17 @@ const performer = await getCurrentPerformer(verified.userId);
       );
     }
 
+    // 登録は確定済み。詳細の再取得に失敗しても通知処理は実行します。
+    await notifyFavoriteAndConditionMatches(supabase, {
+      ownerUserId: performer.user_id,
+      itemId: result.offer_id,
+      itemKind: "lesson_offer",
+      title,
+      area,
+      genres,
+      instruments,
+    });
+
     // 登録された募集の詳細を取得して返す
     const { data: offer, error: offerError } = await supabase
       .from("lesson_offers")
@@ -543,16 +554,6 @@ const performer = await getCurrentPerformer(verified.userId);
         message: result.message,
       });
     }
-
-    await notifyFavoriteAndConditionMatches(supabase, {
-      ownerUserId: performer.user_id,
-      itemId: offer.id,
-      itemKind: "lesson_offer",
-      title: offer.title,
-      area: offer.area,
-      genres: offer.genres,
-      instruments: offer.instruments,
-    });
 
     return NextResponse.json({
       success: true,
