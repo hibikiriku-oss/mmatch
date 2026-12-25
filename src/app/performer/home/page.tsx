@@ -539,7 +539,7 @@ export default function PerformerHomePage() {
                     予定カレンダー
                   </span>
                   <span className="mt-1 block text-sm text-gray-600">
-                    ライブ・成立した演奏予定を月ごとに確認
+                    自分のライブ・参加ライブと、成立した演奏・レッスン・レンタルの予定を月ごとに確認
                   </span>
                 </span>
                 <span className="text-xl text-gray-400" aria-hidden="true">
