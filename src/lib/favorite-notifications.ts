@@ -123,19 +123,22 @@ export async function notifyFavoriteAndConditionMatches(
     ].filter(Boolean).join("\n");
 
     let queued = 0;
-    await Promise.all((recipients ?? []).map(async (recipient) => {
-      if (!recipient.line_user_id) return;
-      const { data, error } = await supabase.rpc("enqueue_line_notification", {
-        p_event_key: `favorite_new_item:${event.itemKind}:${event.itemId}:${recipient.id}`,
-        p_recipient_line_user_id: recipient.line_user_id,
-        p_text: message,
-      });
-      if (error) {
-        console.error("お気に入り通知Outbox登録エラー:", error.code ?? "UNKNOWN");
-      } else if (data === true) {
-        queued += 1;
-      }
-    }));
+    const recipientRows = recipients ?? [];
+    for (let offset = 0; offset < recipientRows.length; offset += 10) {
+      await Promise.all(recipientRows.slice(offset, offset + 10).map(async (recipient) => {
+        if (!recipient.line_user_id) return;
+        const { data, error } = await supabase.rpc("enqueue_line_notification", {
+          p_event_key: `favorite_new_item:${event.itemKind}:${event.itemId}:${recipient.id}`,
+          p_recipient_line_user_id: recipient.line_user_id,
+          p_text: message,
+        });
+        if (error) {
+          console.error("お気に入り通知Outbox登録エラー:", error.code ?? "UNKNOWN");
+        } else if (data === true) {
+          queued += 1;
+        }
+      }));
+    }
     if (queued > 0) {
       await drainLineNotificationOutbox(supabase, 5, { maxBatches: 10, maxDurationMs: 20_000 });
     }
