@@ -1,4 +1,5 @@
 import { isAllowedDescription } from "@/lib/description-validation";
+import { notifyFavoriteAndConditionMatches } from "@/lib/favorite-notifications";
 import { NextRequest, NextResponse } from "next/server";
 import { logSafeServerError } from "@/lib/safe-server-log";
 import { createLazySupabaseClient } from "@/lib/supabase-server";
@@ -542,6 +543,16 @@ const performer = await getCurrentPerformer(verified.userId);
         message: result.message,
       });
     }
+
+    await notifyFavoriteAndConditionMatches(supabase, {
+      ownerUserId: performer.user_id,
+      itemId: offer.id,
+      itemKind: "lesson_offer",
+      title: offer.title,
+      area: offer.area,
+      genres: offer.genres,
+      instruments: offer.instruments,
+    });
 
     return NextResponse.json({
       success: true,
