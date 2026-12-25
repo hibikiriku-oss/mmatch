@@ -24,7 +24,7 @@ function normalize(value: string) {
 }
 
 function intersects(selected: string[] | undefined, actual: string[]) {
-  if (!Array.isArray(selected) || selected.length === 0) return true;
+  if (!Array.isArray(selected) || selected.length === 0 || actual.length === 0) return true;
   const values = new Set(actual.map(normalize));
   return selected.some((item) => values.has(normalize(item)));
 }
@@ -118,6 +118,7 @@ export async function notifyFavoriteAndConditionMatches(
       event.title,
       event.area ? `エリア：${event.area}` : "",
       "MMatchを開いて詳細をご確認ください。",
+      "https://liff.line.me/2011785381-9aiN7yAT",
     ].filter(Boolean).join("\n");
 
     let queued = 0;
