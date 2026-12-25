@@ -1,7 +1,8 @@
 
 import { NextRequest, NextResponse } from "next/server";
 import { logSafeServerError } from "@/lib/safe-server-log";
-import { enqueueLineNotification } from "@/lib/line-notification-outbox";
+import { enqueueLineMessagesNotification } from "@/lib/line-notification-outbox";
+import { buildRegistrationNotice } from "@/lib/registration-line-notification";
 import { createLazySupabaseClient } from "@/lib/supabase-server";
 import {
   verifyLineBearerToken,
@@ -29,11 +30,16 @@ async function notifyAdminOfPendingRegistration(user: {
   const roleLabel = user.user_type === "performer" ? "演奏者" : "施設";
   const displayName = user.display_name?.trim() || "未設定";
   try {
-    await enqueueLineNotification(
+    await enqueueLineMessagesNotification(
       supabase,
       `registration_application:${user.id}:admin`,
       adminLineUserId,
-      `新しい登録申請があります。氏名：${displayName}／区分：${roleLabel}。管理画面の承認待ちユーザー一覧から確認してください。`,
+      [buildRegistrationNotice({
+        audience: "admin",
+        title: "新しい登録申請があります",
+        description: `氏名：${displayName}／区分：${roleLabel}。管理画面から申請内容を確認してください。`,
+        buttonLabel: "承認待ちを確認",
+      })],
     );
   } catch (error) {
     logSafeServerError("登録申請管理者LINE通知エラー:", error);
