@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { createLazySupabaseClient } from "@/lib/supabase-server";
 import { verifyLineIdToken } from "@/lib/line-auth";
 import { PROXY_SESSION_COOKIE, getProxyOperationContext, logProxyOperation, proxyUnauthorizedResponse } from "@/lib/proxy-operation";
-import { enforceAdminRoleForRequest } from "@/lib/admin-role-context";
+import { getAdminActiveRoleContextForIdentity } from "@/lib/admin-role-context";
 
 export const dynamic = "force-dynamic";
 const supabase = createLazySupabaseClient(undefined);
@@ -25,17 +25,22 @@ export async function GET(request: NextRequest) {
       if (role !== "performer" && role !== "facility") return json({ error: "対象アカウントを確認できません" }, 403);
       userId = proxy.targetUserId;
     } else {
-      const adminRoleResponse = await enforceAdminRoleForRequest(request);
-      if (adminRoleResponse) return adminRoleResponse;
       const token = request.headers.get("authorization")?.match(/^Bearer\s+(.+)$/i)?.[1]?.trim() ?? "";
       if (!token) return json({ error: "LINEの本人確認情報がありません。再ログインしてください。" }, 401);
       const verified = await verifyLineIdToken(token);
       if (!verified?.userId) return json({ error: "LINEの本人確認に失敗しました。再ログインしてください。" }, 401);
-      const { data: user, error } = await supabase.from("users").select("id,user_type").eq("line_user_id", verified.userId).eq("account_status", "active").maybeSingle();
-      if (error) throw error;
-      if (!user) return json({ error: "有効なアカウントが見つかりません" }, 404);
-      role = user.user_type === "facility" ? "facility" : "performer";
-      userId = user.id;
+      if (verified.userId === process.env.ADMIN_LINE_USER_ID?.trim()) {
+        const activeRole = await getAdminActiveRoleContextForIdentity(request, verified.userId, true);
+        if (!activeRole.ok) return activeRole.response;
+        role = activeRole.role;
+        userId = activeRole.userId;
+      } else {
+        const { data: user, error } = await supabase.from("users").select("id,user_type").eq("line_user_id", verified.userId).eq("account_status", "active").maybeSingle();
+        if (error) throw error;
+        if (!user) return json({ error: "有効なアカウントが見つかりません" }, 404);
+        role = user.user_type === "facility" ? "facility" : "performer";
+        userId = user.id;
+      }
     }
 
     const blockers: Item[] = [];
@@ -68,19 +73,19 @@ export async function GET(request: NextRequest) {
 
       const { data: apps, error: appsError } = await supabase.from("applications").select("id,request_id,status,source,performance_requests(title)").eq("performer_id", performerId).eq("status", "pending");
       if (appsError) throw appsError;
-      for (const a of apps ?? []) blockers.push({ id: a.id, title: (a as any).performance_requests?.title || "演奏応募", description: a.source === "facility_invite" ? "未回答の直接依頼に回答してください" : "応募を取り下げてください", href: a.source === "facility_invite" ? "/performer/invitations" : "/performer/applications", category: a.source === "facility_invite" ? "直接依頼" : "応募" });
+      for (const a of apps ?? []) blockers.push({ id: a.id, title: (a as any).performance_requests?.title || "演奏応募", description: a.source === "facility_invite" ? "未回答の直接依頼に回答してください" : "応募を取り下げてください", href: a.source === "facility_invite" ? "/performer/invitations" : "/performer/matches", category: a.source === "facility_invite" ? "直接依頼" : "応募" });
 
       const { data: lessons, error: lessonError } = await supabase.from("lesson_applications").select("id,status,lesson_offers(title)").eq("applicant_performer_id", performerId).in("status", ["pending", "matched"]);
       if (lessonError) throw lessonError;
-      for (const l of lessons ?? []) blockers.push({ id: l.id, title: (l as any).lesson_offers?.title || "レッスン", description: l.status === "matched" ? "成立済みレッスンを完了してください" : "レッスン応募を取り下げてください", href: "/performer/lesson-history", category: "レッスン" });
+      for (const l of lessons ?? []) blockers.push({ id: l.id, title: (l as any).lesson_offers?.title || "レッスン", description: l.status === "matched" ? "成立済みレッスンを完了してください" : "レッスン応募を取り下げてください", href: "/performer/matches", category: "レッスン" });
 
       const { data: offers, error: offerError } = await supabase.from("lesson_offers").select("id,title").eq("performer_id", performerId).eq("status", "open");
       if (offerError) throw offerError;
-      for (const o of offers ?? []) blockers.push({ id: o.id, title: o.title || "レッスン募集", description: "公開中のレッスン募集を取り下げてください", href: "/performer/lessons", category: "レッスン募集" });
+      for (const o of offers ?? []) blockers.push({ id: o.id, title: o.title || "レッスン募集", description: "公開中のレッスン募集を取り下げてください", href: "/performer/lesson", category: "レッスン募集" });
 
       const { data: invitations, error: invitationError } = await supabase.from("band_invitations").select("id,band_id,status").or("inviter_performer_id.eq." + performerId + ",invitee_performer_id.eq." + performerId).eq("status", "pending");
       if (invitationError) throw invitationError;
-      for (const i of invitations ?? []) blockers.push({ id: i.id, title: "バンド招待", description: "未回答のバンド招待に回答してください", href: "/performer/bands/invitations", category: "バンド招待" });
+      for (const i of invitations ?? []) blockers.push({ id: i.id, title: "バンド招待", description: "未回答のバンド招待に回答してください", href: "/performer/bands", category: "バンド招待" });
 
       const { data: hostedEvents, error: eventError } = await supabase.from("live_events").select("id,title,event_date").eq("host_performer_id", performerId).neq("status", "cancelled").gte("event_date", new Date().toISOString().slice(0,10));
       if (eventError) throw eventError;
@@ -104,7 +109,7 @@ export async function GET(request: NextRequest) {
       if (appsError) throw appsError;
       for (const a of apps ?? []) {
         const req = Array.isArray(a.performance_requests) ? a.performance_requests[0] : a.performance_requests;
-        blockers.push({ id: a.id, title: req?.title || "応募", description: a.source === "facility_invite" ? "未成立の直接依頼を取り下げてください" : "未処理の応募に回答してください", href: "/facility/applications", category: a.source === "facility_invite" ? "直接依頼" : "応募" });
+        blockers.push({ id: a.id, title: req?.title || "応募", description: a.source === "facility_invite" ? "未成立の直接依頼を取り下げてください" : "未処理の応募に回答してください", href: "/facility/requests/" + a.request_id, category: a.source === "facility_invite" ? "直接依頼" : "応募" });
       }
     }
 
