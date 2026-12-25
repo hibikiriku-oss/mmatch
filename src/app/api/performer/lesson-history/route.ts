@@ -149,6 +149,7 @@ export async function GET(request: NextRequest) {
           message,
           status,
           matched_at,
+          completed_at,
           created_at
         `)
         .eq("applicant_performer_id", performerId)
@@ -223,6 +224,8 @@ export async function GET(request: NextRequest) {
           lesson_fee: offer?.lesson_fee ?? null,
           status: offer?.status || null,
           application_status: application.status,
+          matched_at: application.matched_at,
+          completed_at: application.completed_at,
         };
       }),
 
@@ -245,6 +248,8 @@ export async function GET(request: NextRequest) {
           lesson_fee: offer?.lesson_fee ?? null,
           status: offer?.status || null,
           application_status: application.status,
+          matched_at: application.matched_at,
+          completed_at: application.completed_at,
         };
       }),
     ];
