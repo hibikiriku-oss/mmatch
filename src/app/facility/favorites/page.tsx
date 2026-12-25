@@ -3,6 +3,8 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import liff from "@line/liff";
+import FavoriteNotificationSettings from "@/components/FavoriteNotificationSettings";
+import FavoriteNotificationToggle from "@/components/FavoriteNotificationToggle";
 
 type Performer = {
   id: string;
@@ -25,6 +27,7 @@ type User = {
 type Favorite = {
   id: string;
   target_performer_id: string | null;
+  notification_enabled?: boolean;
   created_at: string;
   users: User | User[] | null;
 };
@@ -34,6 +37,7 @@ export default function FacilityFavoritesPage() {
 
   const [favorites, setFavorites] = useState<Favorite[]>([]);
   const [loading, setLoading] = useState(true);
+  const [notificationSettings, setNotificationSettings] = useState<{ enabled: boolean; conditions: { areas?: string[]; genres?: string[]; instruments?: string[]; request_types?: string[] } }>({ enabled: false, conditions: {} });
   const [error, setError] = useState("");
 
   const [selectedFavorite, setSelectedFavorite] =
@@ -81,6 +85,7 @@ export default function FacilityFavoritesPage() {
         const data = await response.json();
 
         setFavorites(data.favorites || []);
+        setNotificationSettings(data.notificationSettings ?? { enabled: false, conditions: {} });
       } catch (err) {
         console.error(err);
         setError(
@@ -368,6 +373,8 @@ export default function FacilityFavoritesPage() {
           </div>
         </header>
 
+        <FavoriteNotificationSettings initialEnabled={notificationSettings.enabled} initialConditions={notificationSettings.conditions} returnTo="facility" />
+
         {/* お気に入り一覧 */}
         {performerFavorites.length === 0 ? (
           <section className="mt-8 rounded-2xl border border-gray-100 bg-white p-7 text-center shadow-sm">
@@ -627,6 +634,7 @@ export default function FacilityFavoritesPage() {
 
                     {/* アクション */}
                     <div className="mt-8 space-y-3">
+                      <FavoriteNotificationToggle favoriteId={selectedFavorite.id} initialEnabled={selectedFavorite.notification_enabled !== false} />
                       <button
                         onClick={() =>
                           handleRemoveFavorite(
