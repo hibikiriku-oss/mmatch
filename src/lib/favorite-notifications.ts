@@ -53,7 +53,7 @@ function matchesConditions(conditions: Conditions, event: FavoriteAlertEvent) {
   const eventType = event.itemKind === "lesson_offer"
     ? "lesson"
     : event.itemKind === "performance_request"
-      ? (event.requestType === "performance" ? "performer_request" : "live")
+      ? (["live", "festival", "session"].includes(event.requestType ?? "") ? "live" : "performer_request")
       : "live";
   return areaMatches(conditions.areas, event.area)
     && intersects(conditions.genres, event.genres ?? [])
@@ -111,9 +111,10 @@ export async function notifyFavoriteAndConditionMatches(
       return { queued: 0 };
     }
 
+    const isLiveRequest = event.itemKind === "performance_request" && ["live", "festival", "session"].includes(event.requestType ?? "");
     const message = [
       event.itemKind === "lesson_offer" ? "新しいレッスン情報が登録されました。"
-        : event.itemKind === "live_event" ? "新しいライブ情報が登録されました。"
+        : event.itemKind === "live_event" || isLiveRequest ? "新しいライブ情報が登録されました。"
         : "新しい演奏者募集案件が登録されました。",
       event.title,
       event.area ? `エリア：${event.area}` : "",
