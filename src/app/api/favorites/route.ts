@@ -209,7 +209,7 @@ async function getConditionMatches(userType: string, rawConditions: unknown): Pr
     for (const row of data ?? []) {
       if (!matchesSavedConditions(conditions, { kind: "lesson", area: row.area, genres: row.genres, instruments: row.instruments })) continue;
       const performer = Array.isArray(row.performers) ? row.performers[0] : row.performers;
-      matches.push({ id: row.id, kind: "lesson", title: row.title, area: row.area, detailPath: `/facility/lesson/${row.id}`, dateLabel: row.lesson_date ?? null, ownerName: performer?.name ?? null });
+      matches.push({ id: row.id, kind: "lesson", title: row.title, area: row.area, detailPath: "/facility/performers", dateLabel: row.lesson_date ?? null, ownerName: performer?.name ?? null });
     }
   }
 
