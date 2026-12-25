@@ -186,9 +186,9 @@ export async function GET(request: NextRequest) {
     if (ownedOfferIds.length > 0) {
       const { data, error } = await supabase
         .from("lesson_applications")
-        .select("id, lesson_offer_id, applicant_performer_id, status, matched_at, created_at")
+        .select("id, lesson_offer_id, applicant_performer_id, status, matched_at, completed_at, created_at")
         .in("lesson_offer_id", ownedOfferIds)
-        .eq("status", "matched")
+        .in("status", ["matched", "cancelled"])
         .order("matched_at", { ascending: false });
       if (error) throw error;
       teacherApplications = data || [];
