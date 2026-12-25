@@ -1,4 +1,5 @@
 import { isAllowedDescription } from "@/lib/description-validation";
+import { notifyFavoriteAndConditionMatches } from "@/lib/favorite-notifications";
 import { NextRequest, NextResponse } from "next/server";
 import { createLazySupabaseClient } from "@/lib/supabase-server";
 import { verifyLineIdToken } from "@/lib/line-auth";
@@ -18,7 +19,7 @@ function isTime(value: unknown): value is string {
   return typeof value === "string" && /^([01]\\d|2[0-3]):[0-5]\\d$/.test(value);
 }
 
-type AuthResult = { performerId: string; response?: never } | { performerId?: never; response: NextResponse };
+type AuthResult = { performerId: string; userId: string; genres: string[]; instruments: string[]; response?: never } | { performerId?: never; userId?: never; genres?: never; instruments?: never; response: NextResponse };
 
 async function authenticate(request: NextRequest): Promise<AuthResult> {
   const authorization = request.headers.get("authorization") || "";
@@ -33,10 +34,10 @@ async function authenticate(request: NextRequest): Promise<AuthResult> {
     const role = await getAdminActiveRoleContextForIdentity(request, verified.userId, false);
     if (!role.ok || role.role !== "performer" || role.userId !== user.id) return { response: role.ok ? NextResponse.json({ error: "演奏者ロールを選択してください" }, { status: 403 }) : role.response };
   } else if (user.user_type !== "performer") return { response: NextResponse.json({ error: "有効な演奏者アカウントが必要です" }, { status: 403 }) };
-  const { data: performer, error: performerError } = await supabase.from("performers").select("id").eq("user_id", user.id).maybeSingle();
+  const { data: performer, error: performerError } = await supabase.from("performers").select("id,user_id,genres,instruments").eq("user_id", user.id).maybeSingle();
   if (performerError) throw performerError;
   if (!performer) return { response: NextResponse.json({ error: "演奏者プロフィールが見つかりません" }, { status: 404 }) };
-  return { performerId: performer.id as string };
+  return { performerId: performer.id as string, userId: user.id as string, genres: Array.isArray(performer.genres) ? performer.genres : [], instruments: Array.isArray(performer.instruments) ? performer.instruments : [] };
 }
 
 export async function GET(request: NextRequest, context: Context) {
@@ -123,24 +124,27 @@ export async function PUT(request: NextRequest, context: Context) {
     const minParticipants = Number(body.min_participants);
     const spectatorFeeYenPerPerson = Number(body.spectator_fee_yen_per_person);
 
-    if (!title || title.length > 100 || !area || area.length > 100 ||
-      (description && description.length > 3000) || (venue && venue.length > 200) ||
-      !isDate(body.event_date) || !isTime(body.start_time) || !isTime(body.end_time) ||
-      !Number.isInteger(spectatorFeeYenPerPerson) || spectatorFeeYenPerPerson < 0 || spectatorFeeYenPerPerson > 1000000 ||
-      !Number.isInteger(capacity) || capacity < 1 || capacity > 500 ||
-      !Number.isInteger(minParticipants) || minParticipants < 1 || minParticipants > capacity ||
-      typeof body.application_deadline !== "string" || !Number.isFinite(Date.parse(body.application_deadline))) {
-      return NextResponse.json({ error: "入力内容を確認してください" }, { status: 400 });
-    }
+    if (!title) return NextResponse.json({ error: "募集タイトルを入力してください。", field: "title" }, { status: 400 });
+    if (title.length > 100) return NextResponse.json({ error: "募集タイトルは100文字以内で入力してください。", field: "title" }, { status: 400 });
+    if (!area) return NextResponse.json({ error: "開催エリアを入力してください。", field: "area" }, { status: 400 });
+    if (area.length > 100) return NextResponse.json({ error: "開催エリアは100文字以内で入力してください。", field: "area" }, { status: 400 });
+    if (description && description.length > 3000) return NextResponse.json({ error: "内容は3,000文字以内で入力してください。", field: "description" }, { status: 400 });
+    if (venue && venue.length > 200) return NextResponse.json({ error: "会場名は200文字以内で入力してください。", field: "venue" }, { status: 400 });
+    if (!isDate(body.event_date)) return NextResponse.json({ error: "開催日を正しい日付で入力してください。", field: "event_date" }, { status: 400 });
+    if (!isTime(body.start_time)) return NextResponse.json({ error: "開始時刻を入力してください。", field: "start_time" }, { status: 400 });
+    if (!isTime(body.end_time)) return NextResponse.json({ error: "終了時刻を入力してください。", field: "end_time" }, { status: 400 });
+    if (!Number.isInteger(spectatorFeeYenPerPerson) || spectatorFeeYenPerPerson < 0 || spectatorFeeYenPerPerson > 1000000) return NextResponse.json({ error: "観客料金は0〜1,000,000円の整数で入力してください。", field: "spectator_fee_yen_per_person" }, { status: 400 });
+    if (!Number.isInteger(minParticipants) || minParticipants < 1 || minParticipants > 500) return NextResponse.json({ error: "最低参加人数は1〜500人で入力してください。", field: "min_participants" }, { status: 400 });
+    if (!Number.isInteger(capacity) || capacity < 1 || capacity > 500) return NextResponse.json({ error: "観客定員は1〜500人で入力してください。", field: "capacity" }, { status: 400 });
+    if (minParticipants > capacity) return NextResponse.json({ error: "最低参加人数は観客定員以下にしてください。", field: "min_participants" }, { status: 400 });
+    if (typeof body.application_deadline !== "string" || !Number.isFinite(Date.parse(body.application_deadline))) return NextResponse.json({ error: "募集締切を正しい日時で入力してください。", field: "application_deadline" }, { status: 400 });
 
     const deadline = new Date(body.application_deadline);
     const eventStart = new Date(`${body.event_date}T${body.start_time}:00+09:00`);
-    if (eventStart.getTime() <= Date.now() || deadline.getTime() <= Date.now() || deadline.getTime() >= eventStart.getTime()) {
-      return NextResponse.json({ error: "開催日時は未来に設定し、募集締切は開催開始時刻より前に設定してください" }, { status: 400 });
-    }
-    if (body.end_time <= body.start_time) {
-      return NextResponse.json({ error: "終了時刻は開始時刻より後に設定してください" }, { status: 400 });
-    }
+    if (eventStart.getTime() <= Date.now()) return NextResponse.json({ error: "開催日は未来の日付と時刻を指定してください。", field: "event_date" }, { status: 400 });
+    if (deadline.getTime() <= Date.now()) return NextResponse.json({ error: "募集締切は現在より後の日時を指定してください。", field: "application_deadline" }, { status: 400 });
+    if (deadline.getTime() >= eventStart.getTime()) return NextResponse.json({ error: "募集締切は開催開始時刻より前に設定してください。", field: "application_deadline" }, { status: 400 });
+    if (body.end_time <= body.start_time) return NextResponse.json({ error: "終了時刻は開始時刻より後に設定してください。", field: "end_time" }, { status: 400 });
 
     const { data, error } = await supabase
       .from("live_events")
@@ -165,6 +169,15 @@ export async function PUT(request: NextRequest, context: Context) {
 
     if (error) throw error;
     if (!data) return NextResponse.json({ error: "編集できる主催ライブが見つかりません。中止済みのライブは編集できません。" }, { status: 404 });
+    await notifyFavoriteAndConditionMatches(supabase, {
+      ownerUserId: auth.userId,
+      itemId: data.id,
+      itemKind: "live_event",
+      title,
+      area,
+      genres: auth.genres,
+      instruments: auth.instruments,
+    });
     return NextResponse.json({ success: true, id: data.id });
   } catch (error) {
     console.error("ライブ募集更新APIエラー:", error instanceof Error ? error.name : "UNKNOWN");
