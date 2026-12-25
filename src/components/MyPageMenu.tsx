@@ -39,6 +39,12 @@ const menuLinks: Record<AccountRole, MenuLink[]> = {
       href: "/performer/favorites",
     },
     {
+      icon: "🎹",
+      title: "演奏者を探す",
+      description: "他の演奏者を探して、お気に入りに登録できます。",
+      href: "/performer/performers",
+    },
+    {
       icon: "🌟",
       title: "レビュー",
       description: "受け取った評価・レビューを確認できます。",
