@@ -24,7 +24,8 @@ function normalize(value: string) {
 }
 
 function intersects(selected: string[] | undefined, actual: string[]) {
-  if (!Array.isArray(selected) || selected.length === 0 || actual.length === 0) return true;
+  if (!Array.isArray(selected) || selected.length === 0) return true;
+  if (actual.length === 0) return false;
   const values = new Set(actual.map(normalize));
   return selected.some((item) => values.has(normalize(item)));
 }
@@ -53,7 +54,7 @@ function matchesConditions(conditions: Conditions, event: FavoriteAlertEvent) {
   const eventType = event.itemKind === "lesson_offer"
     ? "lesson"
     : event.itemKind === "performance_request"
-      ? (["live", "festival", "session"].includes(event.requestType ?? "") ? "live" : "performer_request")
+      ? (["live", "festival", "session"].includes(event.requestType ?? "") ? "live" : event.requestType === "rental" ? "rental" : "performer_request")
       : "live";
   return areaMatches(conditions.areas, event.area)
     && intersects(conditions.genres, event.genres ?? [])
@@ -117,6 +118,7 @@ export async function notifyFavoriteAndConditionMatches(
     }
 
     const isLiveRequest = event.itemKind === "performance_request" && ["live", "festival", "session"].includes(event.requestType ?? "");
+    const isRentalRequest = event.itemKind === "performance_request" && event.requestType === "rental";
     const eligibleRecipients = (recipients ?? []).filter((recipient) => {
       // 施設は他施設の募集案件ではなく、演奏者が登録したライブ・レッスン情報を条件通知の対象とします。
       if (
@@ -130,6 +132,7 @@ export async function notifyFavoriteAndConditionMatches(
 
     const message = [
       event.itemKind === "lesson_offer" ? "新しいレッスン情報が登録されました。"
+        : isRentalRequest ? "新しいレンタル案件が登録されました。"
         : event.itemKind === "live_event" || isLiveRequest ? "新しいライブ情報が登録されました。"
         : "新しい演奏者募集案件が登録されました。",
       event.title,

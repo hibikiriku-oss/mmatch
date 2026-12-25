@@ -110,7 +110,7 @@ export default function FavoriteNotificationSettings({
       <div className="mt-4 rounded-xl bg-green-50 p-3">
         <p className="text-sm font-semibold text-gray-800">LINE通知を受け取るには友だち追加が必要です</p>
         <p className="mt-1 text-xs leading-5 text-gray-600">MMatch公式LINEを友だち追加していない場合、通知は届きません。</p>
-        <a href="/information?returnTo=${returnTo}" className="mt-2 inline-block text-sm font-semibold text-blue-700 underline">インフォメーションで友だち追加方法を確認</a>
+        <a href={`/information?returnTo=${returnTo}`} className="mt-2 inline-block text-sm font-semibold text-blue-700 underline">インフォメーションで友だち追加方法を確認</a>
       </div>
     </section>
   );
