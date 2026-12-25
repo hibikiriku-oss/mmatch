@@ -180,8 +180,8 @@ async function getConditionMatches(userType: string, rawConditions: unknown): Pr
       .eq("performers.users.account_status", "active").order("event_date", { ascending: true }).limit(100);
     if (error) throw error;
     for (const row of data ?? []) {
-      if (!matchesSavedConditions(conditions, { kind: "live", area: row.area, genres: performer?.genres, instruments: performer?.instruments })) continue;
       const performer = Array.isArray(row.performers) ? row.performers[0] : row.performers;
+      if (!matchesSavedConditions(conditions, { kind: "live", area: row.area, genres: performer?.genres, instruments: performer?.instruments })) continue;
       matches.push({ id: row.id, kind: "live", title: row.title, area: row.area, detailPath: `/facility/live-events/${row.id}`, dateLabel: row.event_date ?? null, ownerName: performer?.name ?? null });
     }
   }
