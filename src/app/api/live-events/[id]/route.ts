@@ -4,6 +4,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { createLazySupabaseClient } from "@/lib/supabase-server";
 import { verifyLineIdToken } from "@/lib/line-auth";
 import { getAdminActiveRoleContextForIdentity } from "@/lib/admin-role-context";
+import { notifyLiveEventParticipantThresholds } from "@/lib/live-event-participant-notifications";
 
 const supabase = createLazySupabaseClient(undefined);
 type Context = { params: Promise<{ id: string }> };
@@ -98,6 +99,9 @@ export async function POST(request: NextRequest, context: Context) {
       const messages: Record<string, string> = { not_found: "募集が見つかりません", not_open: "この募集は受付を終了しています", deadline_passed: "募集締切を過ぎています", event_passed: "開催日を過ぎています", host_cannot_join: "主催者は参加申込できません", already_joined: "すでに参加確定しています", full: "定員に達しています", not_joined: "参加申込がありません", forbidden: "主催者のみ中止できます", not_cancellable: "この募集は中止できません" };
       const code = result?.result_code || "unknown";
       return NextResponse.json({ error: messages[code] || "操作できませんでした", code }, { status: code === "not_found" ? 404 : code === "forbidden" ? 403 : 409 });
+    }
+    if (action === "join") {
+      await notifyLiveEventParticipantThresholds(supabase, id);
     }
     return NextResponse.json({ success: true, result: result.result_code });
   } catch (error) {
