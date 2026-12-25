@@ -43,55 +43,21 @@ export default function Home() {
 
         if (cancelled) return;
 
-        const idToken = liff.getIDToken();
-        const decodedToken = liff.getDecodedIDToken() as
-          | { exp?: number }
-          | null;
-        const expiresAt = decodedToken?.exp;
-        const tokenIsExpired =
-          !idToken ||
-          typeof expiresAt !== "number" ||
-          expiresAt <= Math.floor(Date.now() / 1000) + 60;
-
-        // IDトークンは発行から1時間で失効する。
-        // 外部ブラウザでは isLoggedIn() が true のまま古いIDトークンが
-        // 残ることがあるため、有効期限を確認してからAPIへ送信する。
-        if (tokenIsExpired) {
-          if (!liff.isInClient()) {
-            if (liff.isLoggedIn()) {
-              const reauthKey = "mmatch_liff_expired_token_reauth";
-              let alreadyRetried = false;
-              try {
-                alreadyRetried = sessionStorage.getItem(reauthKey) === "1";
-              } catch {
-                // sessionStorageが使えない場合は再認証を1回だけ試す。
-              }
-
-              if (!alreadyRetried) {
-                try {
-                  sessionStorage.setItem(reauthKey, "1");
-                } catch {
-                  // sessionStorageが使えなくても再認証自体は実行する。
-                }
-                liff.logout();
-                liff.login({ redirectUri: window.location.href });
-                return;
-              }
-            } else {
-              liff.login({ redirectUri: window.location.href });
-              return;
-            }
-          }
-
-          throw new Error(
-            "LINEの本人確認情報の有効期限が切れています。LINEのトーク画面に戻り、もう一度MMatchを開いてください。"
-          );
+        // LINEの通常アプリ内ブラウザでエンドポイントURLを直接開いた場合は、
+        // LIFFブラウザではないため、対応するLIFF URLへ切り替えて起動する。
+        // LIFFブラウザ内では isInClient() が true なので、この転送は行わない。
+        const isLineAppBrowser = /Line\//i.test(navigator.userAgent);
+        if (!liff.isInClient() && isLineAppBrowser) {
+          window.location.replace(`https://miniapp.line.me/${liffId}`);
+          return;
         }
 
-        try {
-          sessionStorage.removeItem("mmatch_liff_expired_token_reauth");
-        } catch {
-          // sessionStorageが使えない場合は何もしない。
+        const idToken = liff.getIDToken();
+
+        if (!idToken) {
+          throw new Error(
+            "LINEの本人確認情報を取得できませんでした。LIFF URLから開き直すか、LINEに再ログインしてください。"
+          );
         }
 
         // 管理者は一般ユーザーの単一 user_type ではなく、専用ロール選択画面へ進む。
