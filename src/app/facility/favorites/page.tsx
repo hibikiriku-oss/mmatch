@@ -24,6 +24,8 @@ type User = {
   performers?: Performer | Performer[] | null;
 };
 
+type ConditionMatch = { id: string; kind: "performer_request" | "live" | "lesson"; title: string; area: string | null; detailPath: string; dateLabel: string | null; ownerName: string | null };
+
 type Favorite = {
   id: string;
   target_performer_id: string | null;
@@ -36,6 +38,7 @@ export default function FacilityFavoritesPage() {
   const router = useRouter();
 
   const [favorites, setFavorites] = useState<Favorite[]>([]);
+  const [conditionMatches, setConditionMatches] = useState<ConditionMatch[]>([]);
   const [loading, setLoading] = useState(true);
   const [notificationSettings, setNotificationSettings] = useState<{ enabled: boolean; conditions: { areas?: string[]; genres?: string[]; instruments?: string[]; request_types?: string[] } }>({ enabled: false, conditions: {} });
   const [error, setError] = useState("");
@@ -85,6 +88,7 @@ export default function FacilityFavoritesPage() {
         const data = await response.json();
 
         setFavorites(data.favorites || []);
+        setConditionMatches(data.conditionMatches || []);
         setNotificationSettings(data.notificationSettings ?? { enabled: false, conditions: {} });
       } catch (err) {
         console.error(err);
@@ -374,6 +378,28 @@ export default function FacilityFavoritesPage() {
         </header>
 
         <FavoriteNotificationSettings initialEnabled={notificationSettings.enabled} initialConditions={notificationSettings.conditions} returnTo="facility" />
+
+        {conditionMatches.length > 0 && (
+          <section className="mt-6">
+            <div className="mb-3 flex items-center justify-between">
+              <h2 className="text-base font-bold text-gray-900">🔔 通知条件に合う募集中の案件</h2>
+              <span className="text-xs text-gray-500">{conditionMatches.length}件</span>
+            </div>
+            <div className="space-y-3">
+              {conditionMatches.map((item) => (
+                <button key={`${item.kind}:${item.id}`} type="button" onClick={() => router.push(item.detailPath)} className="w-full rounded-2xl border border-violet-100 bg-white p-4 text-left shadow-sm">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="rounded-full bg-violet-50 px-2.5 py-1 text-xs font-bold text-violet-700">{item.kind === "lesson" ? "レッスン" : "ライブ"}</span>
+                    <span className="text-xs text-green-700">募集中</span>
+                  </div>
+                  <p className="mt-2 font-bold text-gray-900">{item.title}</p>
+                  <p className="mt-1 text-xs text-gray-500">{[item.area, item.dateLabel, item.ownerName].filter(Boolean).join(" ・ ")}</p>
+                  <p className="mt-3 text-sm font-bold text-violet-700">案件の詳細を見る →</p>
+                </button>
+              ))}
+            </div>
+          </section>
+        )}
 
         {/* お気に入り一覧 */}
         {performerFavorites.length === 0 ? (
