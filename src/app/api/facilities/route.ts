@@ -554,7 +554,7 @@ export async function PATCH(request: NextRequest) {
       ownerUserId: auth.user.id,
       profileKind: "facility",
       before: { area: existingFacility.address },
-      after: { area: updateResult.facility.address },
+      after: { area: address },
     });
 
     return privateJson({
