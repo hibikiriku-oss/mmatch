@@ -63,8 +63,8 @@ const STATUS_TABS: {
   label: string;
   icon: string;
 }[] = [
-  { value: "scheduled", label: "演奏予定", icon: "📅" },
-  { value: "completed", label: "演奏完了", icon: "✅" },
+  { value: "scheduled", label: "今後の予定", icon: "📅" },
+  { value: "completed", label: "完了済み", icon: "✅" },
   { value: "cancelled", label: "キャンセル済み", icon: "⚠️" },
 ];
 
@@ -304,8 +304,8 @@ const response = await fetch("/api/performer/matches", {
       status === "cancelled"
         ? "キャンセル済み"
         : status === "completed"
-          ? "演奏完了"
-          : "演奏予定";
+          ? "完了済み"
+          : "今後の予定";
 
     return (
       <button
