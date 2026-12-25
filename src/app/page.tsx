@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useEffect, useState } from "react";
@@ -19,43 +18,115 @@ type RegisteredUser = {
   account_status: "active" | "pending_approval";
 };
 
+// IDトークンは発行から1時間で期限切れになるため、APIへ送る前に期限を確認する。
+// トークン自体やLINEユーザーIDはログへ出力しない。
+const ID_TOKEN_REFRESH_GUARD = "mmatch:liff-id-token-refresh";
+
+function getValidLiffIdToken(): string | null {
+  const idToken = liff.getIDToken();
+  const decoded = liff.getDecodedIDToken() as { exp?: number } | null;
+  const expiresAt = Number(decoded?.exp ?? 0);
+
+  if (idToken && Number.isFinite(expiresAt) && expiresAt > Math.floor(Date.now() / 1000) + 60) {
+    window.sessionStorage.removeItem(ID_TOKEN_REFRESH_GUARD);
+    return idToken;
+  }
+
+  // 同一セッション内での再認証は1回だけ。無限リダイレクトを防ぐ。
+  if (window.sessionStorage.getItem(ID_TOKEN_REFRESH_GUARD) === "1") {
+    throw new Error(
+      "LINEの本人確認情報を更新できませんでした。LINEアプリを閉じて、もう一度開いてください。"
+    );
+  }
+
+  window.sessionStorage.setItem(ID_TOKEN_REFRESH_GUARD, "1");
+
+  if (liff.isInClient()) {
+    // LIFFブラウザ内では liff.login() を呼べないため、初期化からやり直す。
+    window.location.reload();
+    return null;
+  }
+
+  // 外部ブラウザ／LINE内ブラウザでは、ログイン状態を作り直して戻る。
+  if (liff.isLoggedIn()) {
+    liff.logout();
+  }
+  liff.login({
+    redirectUri: `${window.location.origin}${window.location.pathname}${window.location.search}`,
+  });
+  return null;
+}
+
+function forceLiffReauthentication(): void {
+  // サーバーが401を返した場合は、ローカルのexp表示にかかわらず認証情報を更新する。
+  // 同一セッションでの再認証は1回に制限し、ループを防ぐ。
+  if (window.sessionStorage.getItem(ID_TOKEN_REFRESH_GUARD) === "1") {
+    throw new Error(
+      "LINEの本人確認を更新できませんでした。LINEアプリを閉じて、もう一度開いてください。"
+    );
+  }
+
+  window.sessionStorage.setItem(ID_TOKEN_REFRESH_GUARD, "1");
+
+  if (liff.isInClient()) {
+    window.location.reload();
+    return;
+  }
+
+  if (liff.isLoggedIn()) {
+    liff.logout();
+  }
+
+  liff.login({
+    redirectUri: `${window.location.origin}${window.location.pathname}${window.location.search}`,
+  });
+}
+
 export default function Home() {
   const [profile, setProfile] = useState<LineProfile | null>(null);
   const [loading, setLoading] = useState(true);
   const [registering, setRegistering] = useState(false);
   const [error, setError] = useState("");
+  const [diagnosticStage, setDiagnosticStage] = useState("起動処理を開始しています");
 
   useEffect(() => {
     let cancelled = false;
 
     async function initLiff() {
       try {
+        setDiagnosticStage("LIFF設定を確認しています");
         const liffId = process.env.NEXT_PUBLIC_LIFF_ID;
 
         if (!liffId) {
           throw new Error("NEXT_PUBLIC_LIFF_ID が設定されていません。");
         }
 
-        await liff.init({ liffId });
+        // 外部ブラウザでは初期化時にLINEログインを自動実行する。
+        setDiagnosticStage("LIFFとの接続を初期化しています");
+        await liff.init({
+          liffId,
+          withLoginOnExternalBrowser: true,
+        });
 
         if (cancelled) return;
 
-        if (!liff.isInClient() && !liff.isLoggedIn()) {
-          liff.login({
-            redirectUri: `${window.location.origin}${window.location.pathname}`,
-          });
+        // LINEの通常アプリ内ブラウザでエンドポイントURLを直接開いた場合は、
+        // LIFFブラウザではないため、対応するLIFF URLへ切り替えて起動する。
+        // LIFFブラウザ内では isInClient() が true なので、この転送は行わない。
+        setDiagnosticStage("LINE内ブラウザかどうか確認しています");
+        const isLineAppBrowser = /Line\//i.test(navigator.userAgent);
+        if (!liff.isInClient() && isLineAppBrowser) {
+          setDiagnosticStage("LINEミニアプリへ移動しています");
+          window.location.replace(`https://miniapp.line.me/${liffId}`);
           return;
         }
 
-        const idToken = liff.getIDToken();
-
-        if (!idToken) {
-          throw new Error(
-            "LINEの本人確認情報を取得できませんでした。再ログインしてください。"
-          );
-        }
+        setDiagnosticStage("LINEの本人確認情報を確認しています");
+        const idToken = getValidLiffIdToken();
+        if (!idToken) return;
 
         // 管理者は一般ユーザーの単一 user_type ではなく、専用ロール選択画面へ進む。
+        setDiagnosticStage("管理者権限を確認しています");
         const adminRoleResponse = await fetch("/api/admin/account/roles", {
           headers: { Authorization: `Bearer ${idToken}` },
           cache: "no-store",
@@ -66,16 +137,20 @@ export default function Home() {
           return;
         }
 
-        if (
-          adminRoleResponse.status !== 401 &&
-          adminRoleResponse.status !== 403
-        ) {
+        if (adminRoleResponse.status === 401) {
+          // 認証エラーは「管理者ではない」と区別し、認証情報を更新して起動し直す。
+          forceLiffReauthentication();
+          return;
+        }
+
+        if (adminRoleResponse.status !== 403) {
           throw new Error(
             "管理者権限の確認に失敗しました。時間をおいて再度お試しください。"
           );
         }
 
         // 登録済みの有効アカウントを確認
+        setDiagnosticStage("登録済みアカウントを確認しています");
         const response = await fetch("/api/users", {
           method: "GET",
           headers: {
@@ -110,6 +185,12 @@ export default function Home() {
           throw new Error("登録済みユーザーの種別が不正です。");
         }
 
+        if (response.status === 401) {
+          // サーバー側でも期限切れ／無効と判定された場合は、認証情報を更新して起動し直す。
+          forceLiffReauthentication();
+          return;
+        }
+
         if (response.status !== 404) {
           const data = await response.json().catch(() => ({}));
           throw new Error(
@@ -118,6 +199,7 @@ export default function Home() {
         }
 
         // 未登録ユーザーのみ、登録画面に必要なプロフィールを取得
+        setDiagnosticStage("LINEプロフィールを取得しています");
         const lineProfile = await liff.getProfile();
         if (cancelled) return;
         setProfile({
@@ -159,14 +241,8 @@ export default function Home() {
 
     try {
 
-      const idToken = liff.getIDToken();
-
-      if (!idToken) {
-        alert(
-          "LINEの本人確認情報を取得できませんでした。LINEに再ログインしてください。"
-        );
-        return;
-      }
+      const idToken = getValidLiffIdToken();
+      if (!idToken) return;
 
       const response = await fetch("/api/users", {
         method: "POST",
@@ -226,6 +302,9 @@ export default function Home() {
         />
         <p className="mt-6 text-sm text-gray-500">
           LINEとの接続を確認しています
+        </p>
+        <p className="mt-2 text-xs text-gray-400" role="status" aria-live="polite">
+          {diagnosticStage}
         </p>
       </main>
     );
