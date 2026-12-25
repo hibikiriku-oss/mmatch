@@ -1,4 +1,5 @@
 import { isAllowedDescription } from "@/lib/description-validation";
+import { notifyFavoriteAndConditionMatches } from "@/lib/favorite-notifications";
 import { NextRequest, NextResponse } from "next/server";
 import { createLazySupabaseClient } from "@/lib/supabase-server";
 import { verifyLineIdToken } from "@/lib/line-auth";
@@ -6,7 +7,7 @@ import { getAdminActiveRoleContextForIdentity } from "@/lib/admin-role-context";
 
 const supabase = createLazySupabaseClient(undefined);
 
-type AuthResult = { performerId: string; response?: never } | { performerId?: never; response: NextResponse };
+type AuthResult = { performerId: string; userId: string; response?: never } | { performerId?: never; userId?: never; response: NextResponse };
 
 async function authenticate(request: NextRequest): Promise<AuthResult> {
   const authorization = request.headers.get("authorization") || "";
@@ -25,10 +26,10 @@ async function authenticate(request: NextRequest): Promise<AuthResult> {
   } else if (user.user_type !== "performer") {
     return { response: NextResponse.json({ error: "有効な演奏者アカウントが必要です" }, { status: 403 }) };
   }
-  const { data: performer, error: performerError } = await supabase.from("performers").select("id").eq("user_id", user.id).maybeSingle();
+  const { data: performer, error: performerError } = await supabase.from("performers").select("id,user_id").eq("user_id", user.id).maybeSingle();
   if (performerError) throw performerError;
   if (!performer) return { response: NextResponse.json({ error: "演奏者プロフィールが見つかりません" }, { status: 404 }) };
-  return { performerId: performer.id as string };
+  return { performerId: performer.id as string, userId: user.id as string };
 }
 
 function isDate(value: unknown): value is string {
@@ -97,6 +98,13 @@ export async function POST(request: NextRequest) {
     }
     const { data, error } = await supabase.from("live_events").insert({ host_performer_id: auth.performerId, title, description, area, venue, event_date: body.event_date, start_time: body.start_time, end_time: body.end_time, spectator_fee_yen_per_person: spectatorFeeYenPerPerson, capacity, min_participants: minParticipants, application_deadline: deadline.toISOString() }).select("id").single();
     if (error) throw error;
+    await notifyFavoriteAndConditionMatches(supabase, {
+      ownerUserId: auth.userId,
+      itemId: data.id,
+      itemKind: "live_event",
+      title,
+      area,
+    });
     return NextResponse.json({ success: true, id: data.id }, { status: 201 });
   } catch (error) {
     console.error("ライブ募集登録APIエラー:", error instanceof Error ? error.name : "UNKNOWN");
