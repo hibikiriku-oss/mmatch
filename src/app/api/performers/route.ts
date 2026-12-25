@@ -20,9 +20,11 @@ const supabase = createLazySupabaseClient(undefined);
 
 export async function GET(request: NextRequest) {
   try {
+    let viewerUserId: string | null = null;
     const proxyContext = await getProxyOperationContextOrThrow(request);
 
     if (proxyContext) {
+      viewerUserId = proxyContext.targetUserId;
       if (proxyContext.targetRole !== "facility") {
         return NextResponse.json(
           { error: "施設アカウントでのみ利用できます" },
@@ -78,6 +80,7 @@ export async function GET(request: NextRequest) {
           { status: 403, headers: { "Cache-Control": "no-store" } }
         );
       }
+      viewerUserId = viewer.id;
     }
     const { data: performers, error: performersError } =
       await supabase
@@ -196,6 +199,7 @@ export async function GET(request: NextRequest) {
 
         return {
           ...publicPerformer,
+          is_mine: performer.user_id === viewerUserId,
           areas:
             performer.areas?.length > 0
               ? performer.areas
