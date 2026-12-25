@@ -173,7 +173,7 @@ async function getConditionMatches(userType: string, rawConditions: unknown): Pr
     }
   }
 
-  if (userType === "facility" && (!conditions.request_types?.length || conditions.request_types.includes("live"))) {
+  if ((userType === "facility" || userType === "performer") && (!conditions.request_types?.length || conditions.request_types.includes("live"))) {
     const { data, error } = await supabase.from("live_events")
       .select("id,title,area,event_date,application_deadline,performers!live_events_host_performer_id_fkey(name,genres,instruments,users!inner(account_status))")
       .eq("status", "open").gte("application_deadline", now)
@@ -182,7 +182,7 @@ async function getConditionMatches(userType: string, rawConditions: unknown): Pr
     for (const row of data ?? []) {
       const performer = Array.isArray(row.performers) ? row.performers[0] : row.performers;
       if (!matchesSavedConditions(conditions, { kind: "live", area: row.area, genres: performer?.genres, instruments: performer?.instruments })) continue;
-      matches.push({ id: row.id, kind: "live", title: row.title, area: row.area, detailPath: `/facility/live-events/${row.id}`, dateLabel: row.event_date ?? null, ownerName: performer?.name ?? null });
+      matches.push({ id: row.id, kind: "live", title: row.title, area: row.area, detailPath: userType === "performer" ? `/performer/live-events/${row.id}` : "/facility/performers", dateLabel: row.event_date ?? null, ownerName: performer?.name ?? null });
     }
   }
 
