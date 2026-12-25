@@ -35,6 +35,7 @@ export default function FavoriteNotificationSettings({
   initialConditions = {},
   returnTo,
 }: Props) {
+  const visibleRequestTypes = returnTo === "facility" ? REQUEST_TYPES.filter((item) => item.value !== "performer_request") : REQUEST_TYPES;
   const [enabled, setEnabled] = useState(initialEnabled);
   const [areas, setAreas] = useState(join(initialConditions.areas));
   const [genres, setGenres] = useState(join(initialConditions.genres));
@@ -75,13 +76,13 @@ export default function FavoriteNotificationSettings({
   return (
     <section className="mt-5 rounded-2xl border border-blue-100 bg-white p-4 shadow-sm">
       <h2 className="font-bold text-gray-900">条件に合う新着情報の通知</h2>
-      <p className="mt-1 text-xs leading-5 text-gray-600">お気に入り登録とは別に、希望条件に合う新着情報をLINEで受け取れます。条件はすべて任意です。複数入力する場合は「、」で区切ってください。</p>
+      <p className="mt-1 text-xs leading-5 text-gray-600">お気に入り登録とは別に、希望条件に合う新着情報をLINEで受け取れます。複数入力する場合は「、」で区切ってください。通知をONにする場合は条件を1つ以上設定してください。</p>
       <label className="mt-3 flex items-center gap-3 text-sm font-semibold text-gray-800">
         <input type="checkbox" checked={enabled} onChange={(event) => setEnabled(event.target.checked)} className="h-5 w-5 rounded" />
         条件一致通知を受け取る
       </label>
       <div className="mt-3 space-y-3">
-        <label className="block text-sm text-gray-700">希望エリア
+        <label className="block text-sm text-gray-700">{returnTo === "facility" ? "活動エリア" : "希望エリア"}
           <input value={areas} onChange={(event) => setAreas(event.target.value)} placeholder="例：愛知県、名古屋市" className="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2" />
         </label>
         <label className="block text-sm text-gray-700">ジャンル
@@ -93,7 +94,7 @@ export default function FavoriteNotificationSettings({
         <fieldset>
           <legend className="text-sm text-gray-700">案件の種類</legend>
           <div className="mt-2 flex flex-wrap gap-3">
-            {REQUEST_TYPES.map((item) => (
+            {visibleRequestTypes.map((item) => (
               <label key={item.value} className="flex items-center gap-2 text-sm text-gray-700">
                 <input type="checkbox" checked={requestTypes.includes(item.value)} onChange={(event) => setRequestTypes((current) => event.target.checked ? [...current, item.value] : current.filter((value) => value !== item.value))} className="h-4 w-4 rounded" />
                 {item.label}

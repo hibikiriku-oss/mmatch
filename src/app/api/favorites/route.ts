@@ -421,6 +421,16 @@ export async function PATCH(request: NextRequest) {
     if (auth.proxyContext && !isSameOriginRequest(request)) return NextResponse.json({ error: "不正なリクエストです" }, { status: 403 });
     const body = await request.json();
     if (typeof body !== "object" || body === null || Array.isArray(body)) return NextResponse.json({ error: "更新内容が正しくありません" }, { status: 400 });
+    if (auth.proxyContext) {
+      const isFavoriteToggle = typeof body.favoriteId === "string" && typeof body.notificationEnabled === "boolean";
+      const audit = await logProxyOperation(
+        auth.proxyContext,
+        request,
+        isFavoriteToggle ? "favorite_notification_toggle" : "favorite_notification_conditions_update",
+        isFavoriteToggle ? { notificationEnabled: body.notificationEnabled } : { enabled: body.enabled === true },
+      );
+      if (!audit.success) return NextResponse.json({ error: "代理操作の監査記録に失敗しました" }, { status: 500 });
+    }
     if (typeof body.favoriteId === "string" && typeof body.notificationEnabled === "boolean") {
       const { data, error } = await supabase.from("favorites").update({ notification_enabled: body.notificationEnabled }).eq("id", body.favoriteId).eq("user_id", auth.userId).select("id, notification_enabled").maybeSingle();
       if (error) return NextResponse.json({ error: "通知設定を更新できませんでした" }, { status: 500 });

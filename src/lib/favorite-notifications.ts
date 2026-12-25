@@ -89,19 +89,24 @@ export async function notifyFavoriteAndConditionMatches(
       return { queued: 0 };
     }
 
-    const recipientIds = new Set<string>(
+    const favoriteRecipientIds = new Set<string>(
       (favoriteResult.data ?? []).map((row) => row.user_id as string),
     );
+    const conditionRecipientIds = new Set<string>();
+    const recipientIds = new Set<string>(favoriteRecipientIds);
     for (const row of settingsResult.data ?? []) {
       const conditions = (row.conditions ?? {}) as Conditions;
-      if (matchesConditions(conditions, event)) recipientIds.add(row.user_id as string);
+      if (matchesConditions(conditions, event)) {
+        conditionRecipientIds.add(row.user_id as string);
+        recipientIds.add(row.user_id as string);
+      }
     }
     recipientIds.delete(event.ownerUserId);
     if (recipientIds.size === 0) return { queued: 0 };
 
     const { data: recipients, error: recipientsError } = await supabase
       .from("users")
-      .select("id, line_user_id")
+      .select("id, line_user_id, user_type")
       .in("id", Array.from(recipientIds))
       .eq("account_status", "active")
       .not("line_user_id", "is", null);
@@ -112,6 +117,17 @@ export async function notifyFavoriteAndConditionMatches(
     }
 
     const isLiveRequest = event.itemKind === "performance_request" && ["live", "festival", "session"].includes(event.requestType ?? "");
+    const eligibleRecipients = (recipients ?? []).filter((recipient) => {
+      // 施設は他施設の募集案件ではなく、演奏者が登録したライブ・レッスン情報を条件通知の対象とします。
+      if (
+        event.itemKind === "performance_request" &&
+        conditionRecipientIds.has(recipient.id) &&
+        !favoriteRecipientIds.has(recipient.id) &&
+        recipient.user_type === "facility"
+      ) return false;
+      return true;
+    });
+
     const message = [
       event.itemKind === "lesson_offer" ? "新しいレッスン情報が登録されました。"
         : event.itemKind === "live_event" || isLiveRequest ? "新しいライブ情報が登録されました。"
@@ -123,7 +139,7 @@ export async function notifyFavoriteAndConditionMatches(
     ].filter(Boolean).join("\n");
 
     let queued = 0;
-    const recipientRows = recipients ?? [];
+    const recipientRows = eligibleRecipients;
     for (let offset = 0; offset < recipientRows.length; offset += 10) {
       await Promise.all(recipientRows.slice(offset, offset + 10).map(async (recipient) => {
         if (!recipient.line_user_id) return;
@@ -140,7 +156,7 @@ export async function notifyFavoriteAndConditionMatches(
       }));
     }
     if (queued > 0) {
-      await drainLineNotificationOutbox(supabase, 5, { maxBatches: 10, maxDurationMs: 20_000 });
+      await drainLineNotificationOutbox(supabase, 5, { maxBatches: 2, maxDurationMs: 5_000 });
     }
     return { queued };
   } catch (error) {

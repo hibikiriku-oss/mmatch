@@ -7,7 +7,7 @@ import { getAdminActiveRoleContextForIdentity } from "@/lib/admin-role-context";
 
 const supabase = createLazySupabaseClient(undefined);
 
-type AuthResult = { performerId: string; userId: string; response?: never } | { performerId?: never; userId?: never; response: NextResponse };
+type AuthResult = { performerId: string; userId: string; genres: string[]; instruments: string[]; response?: never } | { performerId?: never; userId?: never; genres?: never; instruments?: never; response: NextResponse };
 
 async function authenticate(request: NextRequest): Promise<AuthResult> {
   const authorization = request.headers.get("authorization") || "";
@@ -26,10 +26,10 @@ async function authenticate(request: NextRequest): Promise<AuthResult> {
   } else if (user.user_type !== "performer") {
     return { response: NextResponse.json({ error: "有効な演奏者アカウントが必要です" }, { status: 403 }) };
   }
-  const { data: performer, error: performerError } = await supabase.from("performers").select("id,user_id").eq("user_id", user.id).maybeSingle();
+  const { data: performer, error: performerError } = await supabase.from("performers").select("id,user_id,genres,instruments").eq("user_id", user.id).maybeSingle();
   if (performerError) throw performerError;
   if (!performer) return { response: NextResponse.json({ error: "演奏者プロフィールが見つかりません" }, { status: 404 }) };
-  return { performerId: performer.id as string, userId: user.id as string };
+  return { performerId: performer.id as string, userId: user.id as string, genres: Array.isArray(performer.genres) ? performer.genres : [], instruments: Array.isArray(performer.instruments) ? performer.instruments : [] };
 }
 
 function isDate(value: unknown): value is string {
@@ -104,6 +104,8 @@ export async function POST(request: NextRequest) {
       itemKind: "live_event",
       title,
       area,
+      genres: auth.genres,
+      instruments: auth.instruments,
     });
     return NextResponse.json({ success: true, id: data.id }, { status: 201 });
   } catch (error) {

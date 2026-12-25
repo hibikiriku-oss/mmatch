@@ -357,7 +357,7 @@ export default function PerformerFavoritesPage() {
               </h1>
 
               <p className="text-sm text-gray-500 mt-2">
-                お気に入りに登録した施設をすぐに確認できます
+                お気に入りに登録した施設・演奏者を確認できます
               </p>
             </div>
           </header>
@@ -477,21 +477,17 @@ export default function PerformerFavoritesPage() {
             </h2>
 
             <p className="text-sm text-gray-500 mt-2 leading-6">
-              気になる施設を見つけたら、
-              <br />
-              気になる施設はお気に入りに登録できます
+              気になる施設や演奏者をお気に入りに登録できます。
             </p>
 
-            <button
-              onClick={() =>
-                router.push(
-                  "/performer/requests"
-                )
-              }
-              className="w-full mt-6 bg-black text-white rounded-2xl p-4 font-bold"
-            >
-              🔍 演奏案件を探す
-            </button>
+            <div className="mt-6 space-y-2">
+              <button type="button" onClick={() => router.push("/performer/requests")} className="w-full rounded-2xl bg-black p-4 font-bold text-white">
+                🔍 演奏案件を探す
+              </button>
+              <button type="button" onClick={() => router.push("/performer/performers")} className="w-full rounded-2xl border border-gray-200 bg-white p-4 font-bold text-gray-800">
+                🎹 演奏者を探す
+              </button>
+            </div>
           </div>
         ) : (
           <div className="mt-7 space-y-4">
