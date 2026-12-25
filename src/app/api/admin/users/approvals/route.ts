@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createLazySupabaseClient } from "@/lib/supabase-server";
 import { requireAdmin } from "@/lib/admin-auth";
+import { enqueueLineNotification } from "@/lib/line-notification-outbox";
+import { logSafeServerError } from "@/lib/safe-server-log";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -53,7 +55,7 @@ export async function POST(request: NextRequest) {
     })
     .eq("id", userId)
     .eq("account_status", "pending_approval")
-    .select("id, display_name, user_type, account_status, approved_at")
+    .select("id, display_name, user_type, line_user_id, account_status, approved_at")
     .maybeSingle();
 
   if (error) {
@@ -63,5 +65,25 @@ export async function POST(request: NextRequest) {
   if (!approved) {
     return NextResponse.json({ error: "承認待ちユーザーが見つからないか、既に処理されています" }, { status: 409, headers });
   }
-  return NextResponse.json({ success: true, user: approved }, { headers });
+
+  const roleLabel = approved.user_type === "performer" ? "演奏者" : "施設";
+  const displayName = approved.display_name?.trim() || "ご登録者";
+  try {
+    await enqueueLineNotification(
+      supabase,
+      `registration_approved:${approved.id}:user`,
+      approved.line_user_id,
+      `MMatchへの登録が承認されました。${displayName}さん（${roleLabel}）は、アプリに戻ってご利用を開始できます。`,
+    );
+  } catch (notificationError) {
+    logSafeServerError("登録承認ユーザーLINE通知エラー:", notificationError);
+  }
+
+  return NextResponse.json({ success: true, user: {
+    id: approved.id,
+    display_name: approved.display_name,
+    user_type: approved.user_type,
+    account_status: approved.account_status,
+    approved_at: approved.approved_at,
+  } }, { headers });
 }
