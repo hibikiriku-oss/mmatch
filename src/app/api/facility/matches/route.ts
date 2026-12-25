@@ -141,6 +141,7 @@ export async function GET(request: NextRequest) {
         performance_requests!inner (
           title,
           description,
+          request_type,
           performance_date,
           start_time,
           end_time,

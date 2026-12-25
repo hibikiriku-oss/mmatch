@@ -35,8 +35,14 @@ const menuLinks: Record<AccountRole, MenuLink[]> = {
     {
       icon: "⭐",
       title: "お気に入り",
-      description: "お気に入りに登録した募集・施設を確認できます。",
+      description: "お気に入りに登録した施設・演奏者と通知設定を確認できます.",
       href: "/performer/favorites",
+    },
+    {
+      icon: "🎹",
+      title: "演奏者を探す",
+      description: "他の演奏者を探して、お気に入りに登録できます。",
+      href: "/performer/performers",
     },
     {
       icon: "🌟",
@@ -52,6 +58,12 @@ const menuLinks: Record<AccountRole, MenuLink[]> = {
     },
   ],
   facility: [
+    {
+      icon: "📅",
+      title: "予定カレンダー",
+      description: "マッチングが成立した演奏予定を確認できます。",
+      href: "/facility/calendar",
+    },
     {
       icon: "🏢",
       title: "施設プロフィール",

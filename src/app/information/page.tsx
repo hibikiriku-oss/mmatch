@@ -8,7 +8,7 @@ type Post = {
   id: string;
   title: string;
   body: string;
-  created_at: string;
+  created_at: string | null;
   category: Category;
   images: { url: string }[];
 };
@@ -29,6 +29,9 @@ export default function InformationPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [openItemId, setOpenItemId] = useState<string | null>(null);
+  const [openGuideSection, setOpenGuideSection] = useState<"notification" | "home" | null>(null);
+  const [openAttentionNotification, setOpenAttentionNotification] = useState(false);
+  const [openQuestionSection, setOpenQuestionSection] = useState<"notification" | "home" | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -47,7 +50,15 @@ export default function InformationPage() {
     return () => { active = false; };
   }, []);
 
-  const visibleItems = items.filter((item) => item.category === activeTab);
+  const visibleItems = items
+    .filter((item) => item.category === activeTab)
+    .sort((a, b) => {
+      const aHasDate = Boolean(a.created_at && !Number.isNaN(Date.parse(a.created_at)));
+      const bHasDate = Boolean(b.created_at && !Number.isNaN(Date.parse(b.created_at)));
+      if (aHasDate !== bHasDate) return aHasDate ? 1 : -1;
+      if (!aHasDate || !bHasDate) return 0;
+      return Date.parse(b.created_at!) - Date.parse(a.created_at!);
+    });
 
   function openInquiry() {
     const returnTo = new URLSearchParams(window.location.search).get("returnTo");
@@ -66,14 +77,9 @@ export default function InformationPage() {
 
         <div role="tablist" aria-label="インフォメーション区分" className="grid grid-cols-3 gap-2 rounded-xl bg-gray-200 p-1">
           {TABS.map((tab) => (
-            <button
-              key={tab.id}
-              type="button"
-              role="tab"
-              aria-selected={activeTab === tab.id}
+            <button key={tab.id} type="button" role="tab" aria-selected={activeTab === tab.id}
               onClick={() => { setActiveTab(tab.id); setOpenItemId(null); }}
-              className={`flex min-h-[76px] flex-col items-center justify-center gap-1 rounded-lg px-2 py-2 font-bold transition ${activeTab === tab.id ? "bg-white text-gray-900 shadow-sm" : "text-gray-600 active:bg-gray-100"}`}
-            >
+              className={`flex min-h-[76px] flex-col items-center justify-center gap-1 rounded-lg px-2 py-2 font-bold transition ${activeTab === tab.id ? "bg-white text-gray-900 shadow-sm" : "text-gray-600 active:bg-gray-100"}`}>
               <span aria-hidden="true" className="text-2xl leading-none">{tab.icon}</span>
               <span className="text-xs leading-tight">{tab.label}</span>
             </button>
@@ -83,80 +89,95 @@ export default function InformationPage() {
         {activeTab === "guide" && (
           <>
             <article className="rounded-2xl border border-green-200 bg-white p-4 shadow-sm">
-              <p className="text-xs font-semibold text-green-700">通知を受け取るための設定</p>
-              <h2 className="mt-1 text-lg font-bold text-gray-900">MMatchは専用リンクから開いてください</h2>
-              <p className="mt-2 text-sm leading-6 text-gray-700">LINEのトークからMMatchを開くときは、通常のWebアドレスではなく、こちらのLIFF専用リンクをタップしてください。</p>
-              <a href={LIFF_APP_URL} className="mt-3 block rounded-lg bg-blue-700 px-4 py-3 text-center text-sm font-bold text-white active:opacity-90">LINEでMMatchを開く</a>
-              <h3 className="mt-4 text-base font-bold text-gray-900">通知を受け取るには友だち追加も必要です</h3>
-              <p className="mt-2 text-sm leading-6 text-gray-700">応募・マッチング、ライブ・レッスン、チャットなどのお知らせを受け取るには、アプリ登録とは別に公式LINEの友だち追加が必要です。</p>
-              <a href={LINE_FRIEND_URL} target="_blank" rel="noopener noreferrer" className="mt-3 block rounded-lg bg-[#06C755] px-4 py-3 text-center text-sm font-bold text-white active:opacity-90">LINE公式アカウントを友だち追加</a>
-              <p className="mt-2 text-xs text-gray-500">QRコードは「注意」タブにも掲載しています。</p>
+              <button type="button" aria-expanded={openGuideSection === "notification"} onClick={() => setOpenGuideSection(openGuideSection === "notification" ? null : "notification")} className="flex w-full items-center justify-between gap-3 text-left">
+                <span className="text-lg font-bold text-gray-900">MMatchの開き方・通知を受け取る設定</span>
+                <span aria-hidden="true" className="shrink-0 text-gray-500">{openGuideSection === "notification" ? "−" : "＋"}</span>
+              </button>
+              {openGuideSection === "notification" && (
+                <div className="mt-3 border-t border-gray-100 pt-3">
+                  <p className="text-xs font-semibold text-green-700">通知を受け取るための設定</p>
+                  <h3 className="mt-1 text-base font-bold text-gray-900">MMatchは専用リンクから開いてください</h3>
+                  <p className="mt-2 text-sm leading-6 text-gray-700">LINEのトークからMMatchを開くときは、通常のWebアドレスではなく、こちらのLIFF専用リンクをタップしてください。</p>
+                  <a href={LIFF_APP_URL} className="mt-3 block rounded-lg bg-blue-700 px-4 py-3 text-center text-sm font-bold text-white active:opacity-90">LINEでMMatchを開く</a>
+                  <h3 className="mt-4 text-base font-bold text-gray-900">通知を受け取るには友だち追加も必要です</h3>
+                  <p className="mt-2 text-sm leading-6 text-gray-700">応募・マッチング、ライブ・レッスン、チャットなどのお知らせを受け取るには、アプリ登録とは別に公式LINEの友だち追加が必要です。</p>
+                  <a href={LINE_FRIEND_URL} target="_blank" rel="noopener noreferrer" className="mt-3 block rounded-lg bg-[#06C755] px-4 py-3 text-center text-sm font-bold text-white active:opacity-90">LINE公式アカウントを友だち追加</a>
+                  <p className="mt-2 text-xs text-gray-500">QRコードは「注意」タブにも掲載しています。</p>
+                </div>
+              )}
             </article>
             <article className="rounded-2xl border border-blue-200 bg-white p-4 shadow-sm">
-              <p className="text-xs font-semibold text-blue-700">便利な使い方</p>
-              <h2 className="mt-1 text-lg font-bold text-gray-900">MMatchをホーム画面に追加する方法</h2>
-              <p className="mt-2 text-sm leading-6 text-gray-700">ホーム画面に追加すると、次回からアイコンをタップしてMMatchをすぐに開けます。</p>
-              <div className="mt-3 space-y-3 text-sm leading-6 text-gray-700">
-                <div><p className="font-bold">iPhone（Safari）</p><p>1. Safariで <a className="break-all font-semibold text-blue-700 underline" href="https://mmatch-app.vercel.app/">https://mmatch-app.vercel.app/</a> を開く</p><p>2. 画面下部の共有ボタンをタップ</p><p>3.「ホーム画面に追加」を選び、「追加」をタップ</p></div>
-                <div><p className="font-bold">Android（Chrome）</p><p>1. Chromeで <a className="break-all font-semibold text-blue-700 underline" href="https://mmatch-app.vercel.app/">https://mmatch-app.vercel.app/</a> を開く</p><p>2. 右上の「︙」メニューをタップ</p><p>3.「ホーム画面に追加」または「アプリをインストール」を選ぶ</p></div>
-              </div>
-              <p className="mt-3 text-xs leading-5 text-gray-500">※LINE内ブラウザで追加メニューが見つからない場合は、メニューからSafariまたはChromeで開いて操作してください。</p>
+              <button type="button" aria-expanded={openGuideSection === "home"} onClick={() => setOpenGuideSection(openGuideSection === "home" ? null : "home")} className="flex w-full items-center justify-between gap-3 text-left">
+                <span className="text-lg font-bold text-gray-900">MMatchをホーム画面に追加する方法</span>
+                <span aria-hidden="true" className="shrink-0 text-gray-500">{openGuideSection === "home" ? "−" : "＋"}</span>
+              </button>
+              {openGuideSection === "home" && (
+                <div className="mt-3 border-t border-gray-100 pt-3">
+                  <p className="text-sm leading-6 text-gray-700">ホーム画面に追加すると、次回からアイコンをタップしてMMatchをすぐに開けます。</p>
+                  <div className="mt-3 space-y-3 text-sm leading-6 text-gray-700">
+                    <div><p className="font-bold">iPhone（Safari）</p><p>1. Safariで <a className="break-all font-semibold text-blue-700 underline" href="https://mmatch-app.vercel.app/">https://mmatch-app.vercel.app/</a> を開く</p><p>2. 画面下部の共有ボタンをタップ</p><p>3.「ホーム画面に追加」を選び、「追加」をタップ</p></div>
+                    <div><p className="font-bold">Android（Chrome）</p><p>1. Chromeで <a className="break-all font-semibold text-blue-700 underline" href="https://mmatch-app.vercel.app/">https://mmatch-app.vercel.app/</a> を開く</p><p>2. 右上の「︙」メニューをタップ</p><p>3.「ホーム画面に追加」または「アプリをインストール」を選ぶ</p></div>
+                  </div>
+                  <p className="mt-3 text-xs leading-5 text-gray-500">※LINE内ブラウザで追加メニューが見つからない場合は、メニューからSafariまたはChromeで開いて操作してください。</p>
+                </div>
+              )}
             </article>
           </>
         )}
 
         {activeTab === "attention" && (
           <article className="rounded-2xl border border-amber-200 bg-white p-4 shadow-sm">
-            <p className="text-xs font-semibold text-amber-700">大切なお知らせ</p>
-            <h2 className="mt-1 text-lg font-bold text-gray-900">通知を受け取るには友だち登録が必要です</h2>
-            <p className="mt-3 text-sm leading-6 text-gray-700">
-              MMatchでは、応募・マッチングに関する連絡、ライブ・レッスンのお知らせ、チャットなど、重要なお知らせをLINEで通知する場合があります。
-              通知を受け取るには、MMatchへのアプリ登録とは別に、MMatch公式LINEを友だち追加してください。
-            </p>
-            <a
-              href={LINE_FRIEND_URL}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="mt-4 block rounded-lg bg-[#06C755] px-4 py-3 text-center text-sm font-bold text-white active:opacity-90"
-            >
-              LINE公式アカウントを友だち追加
-            </a>
-            <div className="mt-4 rounded-xl bg-gray-50 p-3 text-center">
-              <p className="text-xs font-semibold text-gray-600">または、こちらのQRコードを読み取ってください</p>
-              <img
-                src="/line-friend-qr.svg"
-                alt="MMatch公式LINEの友だち追加QRコード"
-                width={540}
-                height={540}
-                className="mx-auto mt-2 h-auto w-full max-w-[280px]"
-              />
-            </div>
-            <p className="mt-3 text-xs leading-5 text-gray-500">
-              ※友だち追加後も、公式LINEをブロックしている場合などは通知が届きません。通知の種類や配信条件によっては、友だち追加以外の条件が適用される場合があります。
-            </p>
+            <button type="button" aria-expanded={openAttentionNotification} onClick={() => setOpenAttentionNotification(!openAttentionNotification)} className="flex w-full items-center justify-between gap-3 text-left">
+              <span className="text-lg font-bold text-gray-900">通知を受け取るには友だち登録が必要です</span>
+              <span aria-hidden="true" className="shrink-0 text-gray-500">{openAttentionNotification ? "−" : "＋"}</span>
+            </button>
+            {openAttentionNotification && (
+              <div className="mt-3 border-t border-gray-100 pt-3">
+                <p className="text-xs font-semibold text-amber-700">大切なお知らせ</p>
+                <p className="mt-3 text-sm leading-6 text-gray-700">MMatchでは、応募・マッチングに関する連絡、ライブ・レッスンのお知らせ、チャットなど、重要なお知らせをLINEで通知する場合があります。通知を受け取るには、MMatchへのアプリ登録とは別に、MMatch公式LINEを友だち追加してください。</p>
+                <a href={LINE_FRIEND_URL} target="_blank" rel="noopener noreferrer" className="mt-4 block rounded-lg bg-[#06C755] px-4 py-3 text-center text-sm font-bold text-white active:opacity-90">LINE公式アカウントを友だち追加</a>
+                <div className="mt-4 rounded-xl bg-gray-50 p-3 text-center">
+                  <p className="text-xs font-semibold text-gray-600">または、こちらのQRコードを読み取ってください</p>
+                  <img src="/line-friend-qr.svg" alt="MMatch公式LINEの友だち追加QRコード" width={540} height={540} className="mx-auto mt-2 h-auto w-full max-w-[280px]" />
+                </div>
+                <p className="mt-3 text-xs leading-5 text-gray-500">※友だち追加後も、公式LINEをブロックしている場合などは通知が届きません。通知の種類や配信条件によっては、友だち追加以外の条件が適用される場合があります。</p>
+              </div>
+            )}
           </article>
         )}
 
         {activeTab === "question" && (
-          <div className="space-y-3">\n          <div className="mb-4 space-y-3">
+          <div className="space-y-3">
+            <div className="rounded-xl border border-blue-200 bg-blue-50 p-4">
+              <p className="text-sm leading-6 text-blue-900">掲載内容で解決しない場合は、マイページのお問い合わせからご連絡ください。</p>
+              <button type="button" onClick={openInquiry} className="mt-3 w-full rounded-lg bg-blue-700 px-4 py-3 text-sm font-bold text-white active:bg-blue-800">お問い合わせ画面へ</button>
+            </div>
             <article className="rounded-xl border border-green-200 bg-white p-4">
-              <h2 className="font-bold text-gray-900">LINE通知が届かないとき</h2>
-              <p className="mt-2 text-sm leading-6 text-gray-700">MMatch公式LINEを友だち追加しているか、ブロックしていないかをご確認ください。また、LINEトークからMMatchを開くときはLIFF専用リンクをご利用ください。</p>
-              <a href={LINE_FRIEND_URL} target="_blank" rel="noopener noreferrer" className="mt-3 block rounded-lg bg-[#06C755] px-4 py-3 text-center text-sm font-bold text-white">公式LINEを友だち追加</a>
+              <button type="button" aria-expanded={openQuestionSection === "notification"} onClick={() => setOpenQuestionSection(openQuestionSection === "notification" ? null : "notification")} className="flex w-full items-center justify-between gap-3 text-left">
+                <span className="font-bold text-gray-900">LINE通知が届かないとき</span>
+                <span aria-hidden="true" className="shrink-0 text-gray-500">{openQuestionSection === "notification" ? "−" : "＋"}</span>
+              </button>
+              {openQuestionSection === "notification" && (
+                <div className="mt-2 border-t border-gray-100 pt-2">
+                  <p className="text-sm leading-6 text-gray-700">MMatch公式LINEを友だち追加しているか、ブロックしていないかをご確認ください。また、LINEトークからMMatchを開くときはLIFF専用リンクをご利用ください。</p>
+                  <a href={LINE_FRIEND_URL} target="_blank" rel="noopener noreferrer" className="mt-3 block rounded-lg bg-[#06C755] px-4 py-3 text-center text-sm font-bold text-white">公式LINEを友だち追加</a>
+                </div>
+              )}
             </article>
             <article className="rounded-xl border border-blue-200 bg-white p-4">
-              <h2 className="font-bold text-gray-900">ホーム画面にMMatchのアイコンを置くには？</h2>
-              <p className="mt-2 text-sm leading-6 text-gray-700">iPhoneはSafariの共有ボタンから「ホーム画面に追加」、AndroidはChrome右上の「︙」から「ホーム画面に追加」または「アプリをインストール」を選んでください。</p>
-              <p className="mt-2 text-xs text-gray-500">LINE内で操作できない場合は、SafariまたはChromeでMMatchを開いてください。</p>
-              <a href={LIFF_APP_URL} className="mt-3 block text-center text-sm font-semibold text-blue-700 underline">LINEでMMatchを開く</a>
+              <button type="button" aria-expanded={openQuestionSection === "home"} onClick={() => setOpenQuestionSection(openQuestionSection === "home" ? null : "home")} className="flex w-full items-center justify-between gap-3 text-left">
+                <span className="font-bold text-gray-900">ホーム画面にMMatchのアイコンを置くには？</span>
+                <span aria-hidden="true" className="shrink-0 text-gray-500">{openQuestionSection === "home" ? "−" : "＋"}</span>
+              </button>
+              {openQuestionSection === "home" && (
+                <div className="mt-2 border-t border-gray-100 pt-2">
+                  <p className="text-sm leading-6 text-gray-700">iPhoneはSafariの共有ボタンから「ホーム画面に追加」、AndroidはChrome右上の「︙」から「ホーム画面に追加」または「アプリをインストール」を選んでください。</p>
+                  <p className="mt-2 text-xs text-gray-500">LINE内で操作できない場合は、SafariまたはChromeでMMatchを開いてください。</p>
+                  <a href={LIFF_APP_URL} className="mt-3 block text-center text-sm font-semibold text-blue-700 underline">LINEでMMatchを開く</a>
+                </div>
+              )}
             </article>
           </div>
-          <div className="rounded-xl border border-blue-200 bg-blue-50 p-4">
-            <p className="text-sm leading-6 text-blue-900">掲載内容で解決しない場合は、マイページのお問い合わせからご連絡ください。</p>
-            <button type="button" onClick={openInquiry} className="mt-3 w-full rounded-lg bg-blue-700 px-4 py-3 text-sm font-bold text-white active:bg-blue-800">
-              お問い合わせ画面へ
-            </button>
-          </div>\n          </div>
         )}
 
         {loading ? (
@@ -169,25 +190,28 @@ export default function InformationPage() {
               {activeTab === "guide" ? "現在公開中のご案内はありません。" : "現在公開中の回答例はありません。"}
             </p>
           )
-        ) : visibleItems.map((item) => (
-          <article key={item.id} className="rounded-2xl border border-gray-200 bg-white p-4 shadow-sm">
-            <p className="text-xs text-gray-500">{new Date(item.created_at).toLocaleDateString("ja-JP")}</p>
-            <button type="button" aria-expanded={openItemId === item.id} aria-controls={`information-body-${item.id}`} onClick={() => setOpenItemId(openItemId === item.id ? null : item.id)} className="mt-2 flex w-full items-center justify-between gap-3 text-left">
-              <span className="text-lg font-bold text-gray-900">{item.title}</span>
-              <span aria-hidden="true" className="shrink-0 text-gray-500">{openItemId === item.id ? "−" : "＋"}</span>
-            </button>
-            {openItemId === item.id && (
-              <div id={`information-body-${item.id}`} className="mt-3 border-t border-gray-100 pt-3">
-                <p className="whitespace-pre-wrap break-words text-sm leading-6 text-gray-700">{item.body}</p>
-                {item.images?.length > 0 && (
-                  <div className="mt-4 space-y-3">
-                    {item.images.map((image, index) => <img key={item.id + "-" + index} src={image.url} alt="" loading="lazy" className="h-auto w-full rounded-xl object-contain" />)}
-                  </div>
-                )}
-              </div>
-            )}
-          </article>
-        ))}
+        ) : visibleItems.map((item) => {
+          const hasDate = Boolean(item.created_at && !Number.isNaN(Date.parse(item.created_at)));
+          return (
+            <article key={item.id} className="rounded-2xl border border-gray-200 bg-white p-4 shadow-sm">
+              {hasDate && <p className="text-xs text-gray-500">{new Date(item.created_at!).toLocaleDateString("ja-JP")}</p>}
+              <button type="button" aria-expanded={openItemId === item.id} aria-controls={`information-body-${item.id}`} onClick={() => setOpenItemId(openItemId === item.id ? null : item.id)} className="mt-2 flex w-full items-center justify-between gap-3 text-left">
+                <span className="text-lg font-bold text-gray-900">{item.title}</span>
+                <span aria-hidden="true" className="shrink-0 text-gray-500">{openItemId === item.id ? "−" : "＋"}</span>
+              </button>
+              {openItemId === item.id && (
+                <div id={`information-body-${item.id}`} className="mt-3 border-t border-gray-100 pt-3">
+                  <p className="whitespace-pre-wrap break-words text-sm leading-6 text-gray-700">{item.body}</p>
+                  {item.images?.length > 0 && (
+                    <div className="mt-4 space-y-3">
+                      {item.images.map((image, index) => <img key={item.id + "-" + index} src={image.url} alt="" loading="lazy" className="h-auto w-full rounded-xl object-contain" />)}
+                    </div>
+                  )}
+                </div>
+              )}
+            </article>
+          );
+        })}
       </div>
     </main>
   );

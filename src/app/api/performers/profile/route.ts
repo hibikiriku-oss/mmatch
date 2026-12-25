@@ -1,4 +1,5 @@
 import { isAllowedDescription } from "@/lib/description-validation";
+import { notifyNewProfileConditionMatches } from "@/lib/favorite-notifications";
 import { NextRequest, NextResponse } from "next/server";
 import { createLazySupabaseClient } from "@/lib/supabase-server";
 import { verifyLineBearerToken } from "@/lib/line-auth";
@@ -368,7 +369,7 @@ export async function PATCH(request: NextRequest) {
 
     const { data: performer, error: performerError } = await supabase
       .from("performers")
-      .select("id")
+      .select("id, name, instruments, genres, area, areas, bio, status_level")
       .eq("user_id", userId)
       .maybeSingle();
 
@@ -440,6 +441,25 @@ export async function PATCH(request: NextRequest) {
         { error: "プロフィールの更新に失敗しました" },
         { status: 500 }
       );
+    }
+
+    if (performer) {
+      await notifyNewProfileConditionMatches(supabase, {
+        ownerUserId: userId,
+        profileKind: "performer",
+        before: {
+          area: performer.area,
+          areas: Array.isArray(performer.areas) ? performer.areas : [],
+          genres: Array.isArray(performer.genres) ? performer.genres : [],
+          instruments: Array.isArray(performer.instruments) ? performer.instruments : [],
+        },
+        after: {
+          area: updatedPerformer.area,
+          areas: Array.isArray(updatedPerformer.areas) ? updatedPerformer.areas : [],
+          genres: Array.isArray(updatedPerformer.genres) ? updatedPerformer.genres : [],
+          instruments: Array.isArray(updatedPerformer.instruments) ? updatedPerformer.instruments : [],
+        },
+      });
     }
 
     return privateJson({

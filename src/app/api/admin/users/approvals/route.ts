@@ -1,6 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createLazySupabaseClient } from "@/lib/supabase-server";
 import { requireAdmin } from "@/lib/admin-auth";
+import { enqueueLineMessagesNotification } from "@/lib/line-notification-outbox";
+import { buildRegistrationNotice } from "@/lib/registration-line-notification";
+import { logSafeServerError } from "@/lib/safe-server-log";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -16,17 +19,23 @@ const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{1
 export async function GET(request: NextRequest) {
   const auth = await requireAdmin(request);
   if (!auth.authorized) return auth.response;
-  const { data, error } = await supabase
-    .from("users")
-    .select("id, display_name, picture_url, user_type, created_at")
-    .eq("account_status", "pending_approval")
-    .order("created_at", { ascending: true })
-    .limit(100);
-  if (error) {
-    console.error("承認待ちユーザー取得エラー:", { code: error.code });
+  const [{ data, error }, { count, error: countError }] = await Promise.all([
+    supabase
+      .from("users")
+      .select("id, display_name, picture_url, user_type, created_at")
+      .eq("account_status", "pending_approval")
+      .order("created_at", { ascending: true })
+      .limit(100),
+    supabase
+      .from("users")
+      .select("id", { count: "exact", head: true })
+      .eq("account_status", "pending_approval"),
+  ]);
+  if (error || countError) {
+    console.error("承認待ちユーザー取得エラー:", { code: error?.code ?? countError?.code });
     return NextResponse.json({ error: "承認待ちユーザーを取得できませんでした" }, { status: 500, headers });
   }
-  return NextResponse.json({ users: data ?? [] }, { headers });
+  return NextResponse.json({ users: data ?? [], pendingCount: count ?? 0 }, { headers });
 }
 
 export async function POST(request: NextRequest) {
@@ -53,7 +62,7 @@ export async function POST(request: NextRequest) {
     })
     .eq("id", userId)
     .eq("account_status", "pending_approval")
-    .select("id, display_name, user_type, account_status, approved_at")
+    .select("id, display_name, user_type, line_user_id, account_status, approved_at")
     .maybeSingle();
 
   if (error) {
@@ -63,5 +72,30 @@ export async function POST(request: NextRequest) {
   if (!approved) {
     return NextResponse.json({ error: "承認待ちユーザーが見つからないか、既に処理されています" }, { status: 409, headers });
   }
-  return NextResponse.json({ success: true, user: approved }, { headers });
+
+  const roleLabel = approved.user_type === "performer" ? "演奏者" : "施設";
+  const displayName = approved.display_name?.trim() || "ご登録者";
+  try {
+    await enqueueLineMessagesNotification(
+      supabase,
+      `registration_approved:${approved.id}:user`,
+      approved.line_user_id,
+      [buildRegistrationNotice({
+        audience: "user",
+        title: "登録が承認されました",
+        description: `${displayName}さん（${roleLabel}）の登録が承認されました。アプリに戻ってご利用を開始できます。`,
+        buttonLabel: "MMatchを開く",
+      })],
+    );
+  } catch (notificationError) {
+    logSafeServerError("登録承認ユーザーLINE通知エラー:", notificationError);
+  }
+
+  return NextResponse.json({ success: true, user: {
+    id: approved.id,
+    display_name: approved.display_name,
+    user_type: approved.user_type,
+    account_status: approved.account_status,
+    approved_at: approved.approved_at,
+  } }, { headers });
 }

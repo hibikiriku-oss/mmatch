@@ -1,6 +1,8 @@
 
 import { NextRequest, NextResponse } from "next/server";
 import { logSafeServerError } from "@/lib/safe-server-log";
+import { enqueueLineMessagesNotification } from "@/lib/line-notification-outbox";
+import { buildRegistrationNotice } from "@/lib/registration-line-notification";
 import { createLazySupabaseClient } from "@/lib/supabase-server";
 import {
   verifyLineBearerToken,
@@ -13,6 +15,36 @@ import {
 } from "@/lib/proxy-operation";
 
 const supabase = createLazySupabaseClient(undefined);
+
+async function notifyAdminOfPendingRegistration(user: {
+  id: string;
+  display_name: string | null;
+  user_type: string;
+}) {
+  const adminLineUserId = process.env.ADMIN_LINE_USER_ID?.trim();
+  if (!adminLineUserId) {
+    console.error("登録申請管理者通知をスキップしました:", "ADMIN_NOT_CONFIGURED");
+    return;
+  }
+
+  const roleLabel = user.user_type === "performer" ? "演奏者" : "施設";
+  const displayName = user.display_name?.trim() || "未設定";
+  try {
+    await enqueueLineMessagesNotification(
+      supabase,
+      `registration_application:${user.id}:admin`,
+      adminLineUserId,
+      [buildRegistrationNotice({
+        audience: "admin",
+        title: "新しい登録申請があります",
+        description: `氏名：${displayName}／区分：${roleLabel}。管理画面から申請内容を確認してください。`,
+        buttonLabel: "承認待ちを確認",
+      })],
+    );
+  } catch (error) {
+    logSafeServerError("登録申請管理者LINE通知エラー:", error);
+  }
+}
 
 const USER_FIELDS =
   "id, member_id, display_name, picture_url, line_picture_url, avatar_type, avatar_emoji, user_type, account_status";
@@ -240,6 +272,13 @@ export async function POST(request: NextRequest) {
       existingUser &&
       ["active", "pending_approval"].includes(existingUser.account_status)
     ) {
+      if (existingUser.account_status === "pending_approval") {
+        await notifyAdminOfPendingRegistration({
+          id: existingUser.id,
+          display_name: existingUser.display_name,
+          user_type: existingUser.user_type,
+        });
+      }
       return NextResponse.json(
         { user: existingUser },
         { headers: noStoreHeaders }
@@ -313,6 +352,12 @@ export async function POST(request: NextRequest) {
         { status: 500, headers: noStoreHeaders }
       );
     }
+
+    await notifyAdminOfPendingRegistration({
+      id: insertedUser.id,
+      display_name: insertedUser.display_name,
+      user_type: insertedUser.user_type,
+    });
 
     return NextResponse.json(
       { user: insertedUser },

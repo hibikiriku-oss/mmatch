@@ -94,6 +94,7 @@ export default function AdminCoinsPage() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [switchingRole, setSwitchingRole] = useState(false);
+  const [pendingApprovalCount, setPendingApprovalCount] = useState<number | null>(null);
 
   const [keyword, setKeyword] = useState("");
   const [users, setUsers] = useState<AdminUser[]>([]);
@@ -251,6 +252,22 @@ export default function AdminCoinsPage() {
         clearAdminLiffUnauthorizedRecovery();
 
         setUsers(data.users ?? []);
+
+        const approvalsResponse = await fetch("/api/admin/users/approvals", {
+          headers,
+          cache: "no-store",
+        });
+        if (approvalsResponse.status === 401) {
+          handleUnauthorized();
+          return;
+        }
+        if (approvalsResponse.ok) {
+          const approvalsData = await approvalsResponse.json().catch(() => ({}));
+          if (active && typeof approvalsData.pendingCount === "number") {
+            setPendingApprovalCount(approvalsData.pendingCount);
+          }
+        }
+
         setAuthorized(true);
         setError("");
       } catch (err) {
@@ -638,7 +655,10 @@ export default function AdminCoinsPage() {
               href="/admin/approvals"
               className="inline-flex rounded-xl bg-black px-4 py-3 text-sm font-bold text-white"
             >
-              新規登録の承認待ちを確認
+              <span>新規登録の承認待ちを確認</span>
+              <span className="ml-2 inline-flex min-w-6 items-center justify-center rounded-full bg-white/20 px-2 py-0.5 text-xs font-bold tabular-nums">
+                {pendingApprovalCount === null ? "—" : pendingApprovalCount}
+              </span>
             </a>
             <a href="/admin/information" className="inline-flex rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-sm font-bold text-blue-900">インフォメーション管理</a>
             <a href="/admin/map-usage" className="inline-flex rounded-xl border border-indigo-200 bg-indigo-50 px-4 py-3 text-sm font-bold text-indigo-900">地図利用制限</a>

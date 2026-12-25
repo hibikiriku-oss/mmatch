@@ -1,4 +1,5 @@
 import { isAllowedDescription } from "@/lib/description-validation";
+import { notifyFavoriteAndConditionMatches } from "@/lib/favorite-notifications";
 import { NextRequest, NextResponse } from "next/server";
 import { logSafeServerError } from "@/lib/safe-server-log";
 import { createLazySupabaseClient } from "@/lib/supabase-server";
@@ -500,6 +501,17 @@ const performer = await getCurrentPerformer(verified.userId);
         { status: 400 }
       );
     }
+
+    // 登録は確定済み。詳細の再取得に失敗しても通知処理は実行します。
+    await notifyFavoriteAndConditionMatches(supabase, {
+      ownerUserId: performer.user_id,
+      itemId: result.offer_id,
+      itemKind: "lesson_offer",
+      title,
+      area,
+      genres,
+      instruments,
+    });
 
     // 登録された募集の詳細を取得して返す
     const { data: offer, error: offerError } = await supabase

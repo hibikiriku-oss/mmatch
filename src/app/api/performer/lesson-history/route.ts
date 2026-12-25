@@ -149,6 +149,7 @@ export async function GET(request: NextRequest) {
           message,
           status,
           matched_at,
+          completed_at,
           created_at
         `)
         .eq("applicant_performer_id", performerId)
@@ -180,6 +181,19 @@ export async function GET(request: NextRequest) {
       appliedOffers.map((offer) => [offer.id, offer])
     );
 
+    const ownedOfferIds = ownedOffers.map((offer) => offer.id);
+    let teacherApplications: any[] = [];
+    if (ownedOfferIds.length > 0) {
+      const { data, error } = await supabase
+        .from("lesson_applications")
+        .select("id, lesson_offer_id, applicant_performer_id, status, matched_at, completed_at, created_at")
+        .in("lesson_offer_id", ownedOfferIds)
+        .in("status", ["matched", "cancelled"])
+        .order("matched_at", { ascending: false });
+      if (error) throw error;
+      teacherApplications = data || [];
+    }
+
     const lessons = [
       ...(ownedOffers || []).map((offer) => ({
         id: `teacher-${offer.id}`,
@@ -195,6 +209,25 @@ export async function GET(request: NextRequest) {
         status: offer.status,
         application_status: null,
       })),
+      ...teacherApplications.map((application) => {
+        const offer = ownedOffers.find((item) => item.id === application.lesson_offer_id);
+        return {
+          id: `teacher-match-${application.id}`,
+          offer_id: application.lesson_offer_id,
+          role: "teacher",
+          title: offer?.title || "レッスン",
+          area: offer?.area || null,
+          address: offer?.address || null,
+          lesson_date: offer?.lesson_date || null,
+          start_time: offer?.start_time || null,
+          end_time: offer?.end_time || null,
+          lesson_fee: offer?.lesson_fee ?? null,
+          status: offer?.status || null,
+          application_status: application.status,
+          matched_at: application.matched_at,
+          completed_at: application.completed_at,
+        };
+      }),
 
       ...(applications || []).map((application) => {
         const offer = offerById.get(application.lesson_offer_id);
@@ -215,6 +248,8 @@ export async function GET(request: NextRequest) {
           lesson_fee: offer?.lesson_fee ?? null,
           status: offer?.status || null,
           application_status: application.status,
+          matched_at: application.matched_at,
+          completed_at: application.completed_at,
         };
       }),
     ];

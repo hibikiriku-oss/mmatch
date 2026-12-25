@@ -1,4 +1,5 @@
 import { isAllowedDescription } from "@/lib/description-validation";
+import { notifyNewProfileConditionMatches } from "@/lib/favorite-notifications";
 
 import { NextRequest, NextResponse } from "next/server";
 import { logSafeServerError } from "@/lib/safe-server-log";
@@ -442,7 +443,7 @@ export async function PATCH(request: NextRequest) {
 
     const { data: existingFacility, error: facilityLookupError } = await supabase
       .from("facilities")
-      .select("id")
+      .select("id, name, facility_type, address, description")
       .eq("user_id", auth.user.id)
       .single();
 
@@ -548,6 +549,13 @@ export async function PATCH(request: NextRequest) {
         { status: 500 }
       );
     }
+
+    await notifyNewProfileConditionMatches(supabase, {
+      ownerUserId: auth.user.id,
+      profileKind: "facility",
+      before: { area: existingFacility.address },
+      after: { area: address },
+    });
 
     return privateJson({
       success: true,

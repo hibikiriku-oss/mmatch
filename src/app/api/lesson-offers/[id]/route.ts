@@ -1,4 +1,5 @@
 import { isAllowedDescription } from "@/lib/description-validation";
+import { notifyFavoriteAndConditionMatches } from "@/lib/favorite-notifications";
 import { NextRequest, NextResponse } from "next/server";
 import { logSafeServerError } from "@/lib/safe-server-log";
 import { createLazySupabaseClient } from "@/lib/supabase-server";
@@ -476,6 +477,23 @@ const performer = await getCurrentPerformer(verified.userId);
         },
         { status: 400 }
       );
+    }
+
+    const { data: profile, error: profileError } = await supabase
+      .from("performers")
+      .select("user_id, genres, instruments")
+      .eq("id", performer.id)
+      .maybeSingle();
+    if (!profileError && profile?.user_id) {
+      await notifyFavoriteAndConditionMatches(supabase, {
+        ownerUserId: profile.user_id,
+        itemId: id,
+        itemKind: "lesson_offer",
+        title: typeof title === "string" ? title.trim() : "",
+        area: typeof area === "string" ? area.trim() : null,
+        genres: Array.isArray(normalizedGenres) ? normalizedGenres : [],
+        instruments: Array.isArray(normalizedInstruments) ? normalizedInstruments : [],
+      });
     }
 
     // lesson_offers UPDATEトリガーが同一transaction内で成立済み参加者への通知をOutbox登録済み。
