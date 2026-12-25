@@ -1,0 +1,139 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { enqueueLineNotification } from "@/lib/line-notification-outbox";
+
+type FavoriteAlertEvent = {
+  ownerUserId: string;
+  itemId: string;
+  itemKind: "performance_request" | "live_event" | "lesson_offer";
+  title: string;
+  area?: string | null;
+  genres?: string[] | null;
+  instruments?: string[] | null;
+  requestType?: string | null;
+};
+
+type Conditions = {
+  areas?: string[];
+  genres?: string[];
+  instruments?: string[];
+  request_types?: string[];
+};
+
+function normalize(value: string) {
+  return value.normalize("NFKC").trim().toLocaleLowerCase("ja-JP");
+}
+
+function intersects(selected: string[] | undefined, actual: string[]) {
+  if (!Array.isArray(selected) || selected.length === 0) return true;
+  const values = new Set(actual.map(normalize));
+  return selected.some((item) => values.has(normalize(item)));
+}
+
+function areaMatches(selected: string[] | undefined, actual: string | null | undefined) {
+  if (!Array.isArray(selected) || selected.length === 0) return true;
+  if (!actual) return false;
+  const value = normalize(actual);
+  return selected.some((item) => {
+    const candidate = normalize(item);
+    return candidate === value || value.includes(candidate) || candidate.includes(value);
+  });
+}
+
+function hasAnyCondition(conditions: Conditions) {
+  return Boolean(
+    conditions.areas?.length ||
+    conditions.genres?.length ||
+    conditions.instruments?.length ||
+    conditions.request_types?.length
+  );
+}
+
+function matchesConditions(conditions: Conditions, event: FavoriteAlertEvent) {
+  if (!hasAnyCondition(conditions)) return false;
+  const eventType = event.itemKind === "lesson_offer"
+    ? "lesson"
+    : event.itemKind === "performance_request"
+      ? (event.requestType === "performance" ? "performer_request" : "live")
+      : "live";
+  return areaMatches(conditions.areas, event.area)
+    && intersects(conditions.genres, event.genres ?? [])
+    && intersects(conditions.instruments, event.instruments ?? [])
+    && intersects(conditions.request_types, [eventType]);
+}
+
+/**
+ * Called only after the source item has been committed. Notification failures
+ * are intentionally isolated and must never roll back the item creation.
+ * The event key is shared by favorite and condition matches so a recipient
+ * receives one message even when both rules match the same item.
+ */
+export async function notifyFavoriteAndConditionMatches(
+  supabase: SupabaseClient,
+  event: FavoriteAlertEvent,
+) {
+  try {
+    const [favoriteResult, settingsResult] = await Promise.all([
+      supabase
+        .from("favorites")
+        .select("user_id")
+        .eq("target_user_id", event.ownerUserId)
+        .eq("notification_enabled", true),
+      supabase
+        .from("favorite_notification_settings")
+        .select("user_id, conditions")
+        .eq("enabled", true),
+    ]);
+
+    if (favoriteResult.error || settingsResult.error) {
+      console.error("お気に入り通知対象取得エラー:", favoriteResult.error?.code ?? settingsResult.error?.code ?? "UNKNOWN");
+      return { queued: 0 };
+    }
+
+    const recipientIds = new Set<string>(
+      (favoriteResult.data ?? []).map((row) => row.user_id as string),
+    );
+    for (const row of settingsResult.data ?? []) {
+      const conditions = (row.conditions ?? {}) as Conditions;
+      if (matchesConditions(conditions, event)) recipientIds.add(row.user_id as string);
+    }
+    recipientIds.delete(event.ownerUserId);
+    if (recipientIds.size === 0) return { queued: 0 };
+
+    const { data: recipients, error: recipientsError } = await supabase
+      .from("users")
+      .select("id, line_user_id")
+      .in("id", Array.from(recipientIds))
+      .eq("account_status", "active")
+      .not("line_user_id", "is", null);
+
+    if (recipientsError) {
+      console.error("お気に入り通知先確認エラー:", recipientsError.code ?? "UNKNOWN");
+      return { queued: 0 };
+    }
+
+    const message = [
+      event.itemKind === "lesson_offer" ? "新しいレッスン情報が登録されました。"
+        : event.itemKind === "live_event" ? "新しいライブ情報が登録されました。"
+        : "新しい演奏者募集案件が登録されました。",
+      event.title,
+      event.area ? `エリア：${event.area}` : "",
+      "MMatchを開いて詳細をご確認ください。",
+    ].filter(Boolean).join("\n");
+
+    let queued = 0;
+    await Promise.all((recipients ?? []).map(async (recipient) => {
+      if (!recipient.line_user_id) return;
+      const result = await enqueueLineNotification(
+        supabase,
+        `favorite_new_item:${event.itemKind}:${event.itemId}:${recipient.id}`,
+        recipient.line_user_id,
+        message,
+      );
+      if (result.queued) queued += 1;
+    }));
+    return { queued };
+  } catch (error) {
+    console.error("お気に入り通知処理エラー:", error instanceof Error ? error.name : "UNKNOWN");
+    return { queued: 0 };
+  }
+}
