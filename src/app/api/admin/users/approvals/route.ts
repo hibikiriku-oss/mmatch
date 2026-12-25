@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createLazySupabaseClient } from "@/lib/supabase-server";
 import { requireAdmin } from "@/lib/admin-auth";
-import { enqueueLineNotification } from "@/lib/line-notification-outbox";
+import { enqueueLineMessagesNotification } from "@/lib/line-notification-outbox";
+import { buildRegistrationNotice } from "@/lib/registration-line-notification";
 import { logSafeServerError } from "@/lib/safe-server-log";
 
 export const runtime = "nodejs";
@@ -69,11 +70,16 @@ export async function POST(request: NextRequest) {
   const roleLabel = approved.user_type === "performer" ? "演奏者" : "施設";
   const displayName = approved.display_name?.trim() || "ご登録者";
   try {
-    await enqueueLineNotification(
+    await enqueueLineMessagesNotification(
       supabase,
       `registration_approved:${approved.id}:user`,
       approved.line_user_id,
-      `MMatchへの登録が承認されました。${displayName}さん（${roleLabel}）は、アプリに戻ってご利用を開始できます。`,
+      [buildRegistrationNotice({
+        audience: "user",
+        title: "登録が承認されました",
+        description: `${displayName}さん（${roleLabel}）の登録が承認されました。アプリに戻ってご利用を開始できます。`,
+        buttonLabel: "MMatchを開く",
+      })],
     );
   } catch (notificationError) {
     logSafeServerError("登録承認ユーザーLINE通知エラー:", notificationError);
