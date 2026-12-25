@@ -30,6 +30,8 @@ export default function InformationPage() {
   const [error, setError] = useState("");
   const [openItemId, setOpenItemId] = useState<string | null>(null);
   const [openGuideSection, setOpenGuideSection] = useState<"notification" | "home" | null>(null);
+  const [openAttentionNotification, setOpenAttentionNotification] = useState(false);
+  const [openQuestionSection, setOpenQuestionSection] = useState<"notification" | "home" | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -67,14 +69,9 @@ export default function InformationPage() {
 
         <div role="tablist" aria-label="インフォメーション区分" className="grid grid-cols-3 gap-2 rounded-xl bg-gray-200 p-1">
           {TABS.map((tab) => (
-            <button
-              key={tab.id}
-              type="button"
-              role="tab"
-              aria-selected={activeTab === tab.id}
+            <button key={tab.id} type="button" role="tab" aria-selected={activeTab === tab.id}
               onClick={() => { setActiveTab(tab.id); setOpenItemId(null); }}
-              className={`flex min-h-[76px] flex-col items-center justify-center gap-1 rounded-lg px-2 py-2 font-bold transition ${activeTab === tab.id ? "bg-white text-gray-900 shadow-sm" : "text-gray-600 active:bg-gray-100"}`}
-            >
+              className={`flex min-h-[76px] flex-col items-center justify-center gap-1 rounded-lg px-2 py-2 font-bold transition ${activeTab === tab.id ? "bg-white text-gray-900 shadow-sm" : "text-gray-600 active:bg-gray-100"}`}>
               <span aria-hidden="true" className="text-2xl leading-none">{tab.icon}</span>
               <span className="text-xs leading-tight">{tab.label}</span>
             </button>
@@ -122,33 +119,22 @@ export default function InformationPage() {
 
         {activeTab === "attention" && (
           <article className="rounded-2xl border border-amber-200 bg-white p-4 shadow-sm">
-            <p className="text-xs font-semibold text-amber-700">大切なお知らせ</p>
-            <h2 className="mt-1 text-lg font-bold text-gray-900">通知を受け取るには友だち登録が必要です</h2>
-            <p className="mt-3 text-sm leading-6 text-gray-700">
-              MMatchでは、応募・マッチングに関する連絡、ライブ・レッスンのお知らせ、チャットなど、重要なお知らせをLINEで通知する場合があります。
-              通知を受け取るには、MMatchへのアプリ登録とは別に、MMatch公式LINEを友だち追加してください。
-            </p>
-            <a
-              href={LINE_FRIEND_URL}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="mt-4 block rounded-lg bg-[#06C755] px-4 py-3 text-center text-sm font-bold text-white active:opacity-90"
-            >
-              LINE公式アカウントを友だち追加
-            </a>
-            <div className="mt-4 rounded-xl bg-gray-50 p-3 text-center">
-              <p className="text-xs font-semibold text-gray-600">または、こちらのQRコードを読み取ってください</p>
-              <img
-                src="/line-friend-qr.svg"
-                alt="MMatch公式LINEの友だち追加QRコード"
-                width={540}
-                height={540}
-                className="mx-auto mt-2 h-auto w-full max-w-[280px]"
-              />
-            </div>
-            <p className="mt-3 text-xs leading-5 text-gray-500">
-              ※友だち追加後も、公式LINEをブロックしている場合などは通知が届きません。通知の種類や配信条件によっては、友だち追加以外の条件が適用される場合があります。
-            </p>
+            <button type="button" aria-expanded={openAttentionNotification} onClick={() => setOpenAttentionNotification(!openAttentionNotification)} className="flex w-full items-center justify-between gap-3 text-left">
+              <span className="text-lg font-bold text-gray-900">通知を受け取るには友だち登録が必要です</span>
+              <span aria-hidden="true" className="shrink-0 text-gray-500">{openAttentionNotification ? "−" : "＋"}</span>
+            </button>
+            {openAttentionNotification && (
+              <div className="mt-3 border-t border-gray-100 pt-3">
+                <p className="text-xs font-semibold text-amber-700">大切なお知らせ</p>
+                <p className="mt-3 text-sm leading-6 text-gray-700">MMatchでは、応募・マッチングに関する連絡、ライブ・レッスンのお知らせ、チャットなど、重要なお知らせをLINEで通知する場合があります。通知を受け取るには、MMatchへのアプリ登録とは別に、MMatch公式LINEを友だち追加してください。</p>
+                <a href={LINE_FRIEND_URL} target="_blank" rel="noopener noreferrer" className="mt-4 block rounded-lg bg-[#06C755] px-4 py-3 text-center text-sm font-bold text-white active:opacity-90">LINE公式アカウントを友だち追加</a>
+                <div className="mt-4 rounded-xl bg-gray-50 p-3 text-center">
+                  <p className="text-xs font-semibold text-gray-600">または、こちらのQRコードを読み取ってください</p>
+                  <img src="/line-friend-qr.svg" alt="MMatch公式LINEの友だち追加QRコード" width={540} height={540} className="mx-auto mt-2 h-auto w-full max-w-[280px]" />
+                </div>
+                <p className="mt-3 text-xs leading-5 text-gray-500">※友だち追加後も、公式LINEをブロックしている場合などは通知が届きません。通知の種類や配信条件によっては、友だち追加以外の条件が適用される場合があります。</p>
+              </div>
+            )}
           </article>
         )}
 
@@ -156,20 +142,32 @@ export default function InformationPage() {
           <div className="space-y-3">
             <div className="rounded-xl border border-blue-200 bg-blue-50 p-4">
               <p className="text-sm leading-6 text-blue-900">掲載内容で解決しない場合は、マイページのお問い合わせからご連絡ください。</p>
-              <button type="button" onClick={openInquiry} className="mt-3 w-full rounded-lg bg-blue-700 px-4 py-3 text-sm font-bold text-white active:bg-blue-800">
-                お問い合わせ画面へ
-              </button>
+              <button type="button" onClick={openInquiry} className="mt-3 w-full rounded-lg bg-blue-700 px-4 py-3 text-sm font-bold text-white active:bg-blue-800">お問い合わせ画面へ</button>
             </div>
             <article className="rounded-xl border border-green-200 bg-white p-4">
-              <h2 className="font-bold text-gray-900">LINE通知が届かないとき</h2>
-              <p className="mt-2 text-sm leading-6 text-gray-700">MMatch公式LINEを友だち追加しているか、ブロックしていないかをご確認ください。また、LINEトークからMMatchを開くときはLIFF専用リンクをご利用ください。</p>
-              <a href={LINE_FRIEND_URL} target="_blank" rel="noopener noreferrer" className="mt-3 block rounded-lg bg-[#06C755] px-4 py-3 text-center text-sm font-bold text-white">公式LINEを友だち追加</a>
+              <button type="button" aria-expanded={openQuestionSection === "notification"} onClick={() => setOpenQuestionSection(openQuestionSection === "notification" ? null : "notification")} className="flex w-full items-center justify-between gap-3 text-left">
+                <span className="font-bold text-gray-900">LINE通知が届かないとき</span>
+                <span aria-hidden="true" className="shrink-0 text-gray-500">{openQuestionSection === "notification" ? "−" : "＋"}</span>
+              </button>
+              {openQuestionSection === "notification" && (
+                <div className="mt-2 border-t border-gray-100 pt-2">
+                  <p className="text-sm leading-6 text-gray-700">MMatch公式LINEを友だち追加しているか、ブロックしていないかをご確認ください。また、LINEトークからMMatchを開くときはLIFF専用リンクをご利用ください。</p>
+                  <a href={LINE_FRIEND_URL} target="_blank" rel="noopener noreferrer" className="mt-3 block rounded-lg bg-[#06C755] px-4 py-3 text-center text-sm font-bold text-white">公式LINEを友だち追加</a>
+                </div>
+              )}
             </article>
             <article className="rounded-xl border border-blue-200 bg-white p-4">
-              <h2 className="font-bold text-gray-900">ホーム画面にMMatchのアイコンを置くには？</h2>
-              <p className="mt-2 text-sm leading-6 text-gray-700">iPhoneはSafariの共有ボタンから「ホーム画面に追加」、AndroidはChrome右上の「︙」から「ホーム画面に追加」または「アプリをインストール」を選んでください。</p>
-              <p className="mt-2 text-xs text-gray-500">LINE内で操作できない場合は、SafariまたはChromeでMMatchを開いてください。</p>
-              <a href={LIFF_APP_URL} className="mt-3 block text-center text-sm font-semibold text-blue-700 underline">LINEでMMatchを開く</a>
+              <button type="button" aria-expanded={openQuestionSection === "home"} onClick={() => setOpenQuestionSection(openQuestionSection === "home" ? null : "home")} className="flex w-full items-center justify-between gap-3 text-left">
+                <span className="font-bold text-gray-900">ホーム画面にMMatchのアイコンを置くには？</span>
+                <span aria-hidden="true" className="shrink-0 text-gray-500">{openQuestionSection === "home" ? "−" : "＋"}</span>
+              </button>
+              {openQuestionSection === "home" && (
+                <div className="mt-2 border-t border-gray-100 pt-2">
+                  <p className="text-sm leading-6 text-gray-700">iPhoneはSafariの共有ボタンから「ホーム画面に追加」、AndroidはChrome右上の「︙」から「ホーム画面に追加」または「アプリをインストール」を選んでください。</p>
+                  <p className="mt-2 text-xs text-gray-500">LINE内で操作できない場合は、SafariまたはChromeでMMatchを開いてください。</p>
+                  <a href={LIFF_APP_URL} className="mt-3 block text-center text-sm font-semibold text-blue-700 underline">LINEでMMatchを開く</a>
+                </div>
+              )}
             </article>
           </div>
         )}
