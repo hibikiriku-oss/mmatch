@@ -68,7 +68,7 @@ export default function PerformerCalendarPage() {
           .filter(e => e.status !== "cancelled" && e.participation_status !== "cancelled" && (e.is_mine || e.has_joined))
           .map(e => ({ id: `live-${e.id}`, title: e.title, date: e.event_date, start: e.start_time, end: e.end_time,
             place: [e.area, e.venue].filter(Boolean).join(" / "), kind: "live", status: e.status,
-            detailPath: "/performer/live-events" }));
+            detailPath: `/performer/live-events/${e.id}` }));
         const matches: CalendarEvent[] = (Array.isArray(matchData.matches) ? matchData.matches as MatchRow[] : [])
           .filter(m => m.status !== "cancelled" && m.performance_status !== "cancelled" && m.performance_requests?.status !== "cancelled" && !!m.performance_requests)
           .map(m => { const r = m.performance_requests!; return { id: `match-${m.id}`, title: r.title, date: r.performance_date,
