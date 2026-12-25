@@ -26,7 +26,7 @@ type MatchRow = {
     area: string | null; venue_address: string | null; status: string; request_type?: string } | null;
 };
 type LessonRow = {
-  id: string; title: string; lesson_date: string | null; start_time: string | null; end_time: string | null;
+  id: string; offer_id: string; title: string; lesson_date: string | null; start_time: string | null; end_time: string | null;
   area: string | null; address: string | null; role: string; application_status: string | null;
 };
 const todayInJapan = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Tokyo", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
