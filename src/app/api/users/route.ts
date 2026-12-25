@@ -33,7 +33,7 @@ async function notifyAdminOfPendingRegistration(user: {
       supabase,
       `registration_application:${user.id}:admin`,
       adminLineUserId,
-      `新しい登録申請があります。\\n氏名：${displayName}\\n区分：${roleLabel}\\n管理画面の承認待ちユーザー一覧から確認してください。`,
+      `新しい登録申請があります。氏名：${displayName}／区分：${roleLabel}。管理画面の承認待ちユーザー一覧から確認してください。`,
     );
   } catch (error) {
     logSafeServerError("登録申請管理者LINE通知エラー:", error);
