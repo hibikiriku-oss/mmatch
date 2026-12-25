@@ -84,6 +84,12 @@ export async function GET(request: NextRequest) {
       if (appsError) throw appsError;
       for (const a of apps ?? []) blockers.push({ id: a.id, title: (a as any).performance_requests?.title || "演奏応募", description: a.source === "facility_invite" ? "未回答の直接依頼に回答してください" : "応募を取り下げてください", href: a.source === "facility_invite" ? "/performer/invitations" : "/performer/matches", category: a.source === "facility_invite" ? "直接依頼" : "応募" });
 
+      const { data: pendingAttempts, error: attemptsError } = await supabase.from("application_attempts").select("application_id,performer_id,band_id,status").eq("status", "pending").or("performer_id.eq." + performerId + (bandIds.length ? ",band_id.in.(" + bandIds.join(",") + ")" : ""));
+      if (attemptsError) throw attemptsError;
+      for (const attempt of pendingAttempts ?? []) {
+        if (!blockers.some(x => x.id === attempt.application_id)) blockers.push({ id: attempt.application_id || performerId, title: "応募手続き", description: "未完了の応募手続きがあります。応募一覧を確認してください", href: "/performer/matches", category: "応募" });
+      }
+
       const { data: bandApps, error: bandAppsError } = bandIds.length
         ? await supabase.from("applications").select("id,request_id,source,performance_requests(title)").in("band_id", bandIds).eq("status", "pending")
         : { data: [], error: null };
@@ -121,10 +127,6 @@ export async function GET(request: NextRequest) {
       if (leaderInvitationError) throw leaderInvitationError;
       const invitations = [...(directInvitations ?? []), ...(leaderInvitations ?? [])];
       for (const i of invitations) blockers.push({ id: i.id, title: "バンド招待", description: "未回答のバンド招待に回答してください", href: "/performer/bands", category: "バンド招待" });
-
-      /*
-      if (invitationError) throw invitationError;
-      for (const i of invitations ?? []) blockers.push({ id: i.id, title: "バンド招待", description: "未回答のバンド招待に回答してください", href: "/performer/bands", category: "バンド招待" });
 
       const { data: hostedEvents, error: eventError } = await supabase.from("live_events").select("id,title,event_date").eq("host_performer_id", performerId).neq("status", "cancelled").gte("event_date", new Date().toISOString().slice(0,10));
       if (eventError) throw eventError;
