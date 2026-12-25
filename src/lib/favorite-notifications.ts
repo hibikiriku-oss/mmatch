@@ -181,7 +181,11 @@ function profileMatchesConditions(conditions: Conditions, profile: ProfileMatchS
   const actualAreas = profileKind === "performer"
     ? (profile.areas?.length ? profile.areas : profile.area ? [profile.area] : [])
     : (profile.area ? [profile.area] : []);
-  if (!hasAnyCondition(conditions)) return false;
+  const hasProfileCondition = Boolean(
+    conditions.areas?.length ||
+    (profileKind === "performer" && (conditions.genres?.length || conditions.instruments?.length))
+  );
+  if (!hasProfileCondition) return false;
   const areaMatch = !conditions.areas?.length || actualAreas.some((area) => areaMatches(conditions.areas, area));
   if (!areaMatch) return false;
   if (profileKind === "facility") return true;
@@ -192,7 +196,7 @@ function profileMatchesConditions(conditions: Conditions, profile: ProfileMatchS
 function stableProfileFingerprint(profile: ProfileMatchSnapshot, profileKind: "performer" | "facility") {
   const source = JSON.stringify({
     kind: profileKind,
-    areas: [...(profile.areas ?? (profile.area ? [profile.area] : []))].map(normalize).sort(),
+    areas: [...(profile.areas?.length ? profile.areas : profile.area ? [profile.area] : [])].map(normalize).sort(),
     genres: [...(profile.genres ?? [])].map(normalize).sort(),
     instruments: [...(profile.instruments ?? [])].map(normalize).sort(),
     facilityType: profile.facilityType ? normalize(profile.facilityType) : "",
