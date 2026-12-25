@@ -15,11 +15,12 @@ export default function LobbyPage() {
   const [loading, setLoading] = useState(true);
   const [checking, setChecking] = useState(false);
   const [error, setError] = useState("");
+  const [statusMessage, setStatusMessage] = useState("");
   const [content, setContent] = useState<LobbyContent>(defaultLobbyContent);
   const [memberId, setMemberId] = useState("");
 
-  const checkStatus = useCallback(async (idToken: string) => {
-    setChecking(true); setError("");
+  const checkStatus = useCallback(async (idToken: string, showPendingMessage = false) => {
+    setChecking(true); setError(""); setStatusMessage("");
     try {
       const response = await fetch("/api/users", { headers: { Authorization: `Bearer ${idToken}` }, cache: "no-store" });
       const data = await response.json();
@@ -31,6 +32,7 @@ export default function LobbyPage() {
         return;
       }
       if (user.account_status !== "pending_approval") throw new Error("このアカウントは現在利用できません。");
+      if (showPendingMessage) setStatusMessage("承認準備中です。しばらくお待ちください。");
     } catch (e) {
       setError(e instanceof Error ? e.message : "登録状態を確認できませんでした。");
     } finally { setChecking(false); setLoading(false); }
@@ -62,7 +64,8 @@ export default function LobbyPage() {
 
   const refresh = () => {
     const idToken = liff.getIDToken();
-    if (idToken) void checkStatus(idToken);
+    if (idToken) void checkStatus(idToken, true);
+    else setError("LINEの本人確認情報を取得できません。画面を再読み込みしてください。");
   };
 
   return (
@@ -79,6 +82,7 @@ export default function LobbyPage() {
             <p className="mt-1 text-xs text-gray-500">お問い合わせや今後の招待・優待などで使用する識別番号です。</p>
           </div>
         )}
+        {statusMessage && <p role="status" aria-live="polite" className="mt-4 rounded-xl bg-blue-50 p-3 text-sm font-medium text-blue-800">{statusMessage}</p>}
         {error && <p role="alert" className="mt-4 rounded-xl bg-red-50 p-3 text-sm text-red-700">{error}</p>}
         <button type="button" disabled={loading || checking} onClick={refresh} className="mt-6 w-full rounded-xl bg-black p-4 font-bold text-white disabled:opacity-50">
           {loading || checking ? "確認中…" : "承認状況を確認する"}
