@@ -167,3 +167,107 @@ export async function notifyFavoriteAndConditionMatches(
     return { queued: 0 };
   }
 }
+
+
+type ProfileMatchSnapshot = {
+  area?: string | null;
+  areas?: string[] | null;
+  genres?: string[] | null;
+  instruments?: string[] | null;
+  facilityType?: string | null;
+};
+
+function profileMatchesConditions(conditions: Conditions, profile: ProfileMatchSnapshot, profileKind: "performer" | "facility") {
+  const actualAreas = profileKind === "performer"
+    ? (profile.areas?.length ? profile.areas : profile.area ? [profile.area] : [])
+    : (profile.area ? [profile.area] : []);
+  const areaMatch = !conditions.areas?.length || actualAreas.some((area) => areaMatches(conditions.areas, area));
+  if (!areaMatch) return false;
+  if (profileKind === "facility") return true;
+  return intersects(conditions.genres, profile.genres ?? [])
+    && intersects(conditions.instruments, profile.instruments ?? []);
+}
+
+function stableProfileFingerprint(profile: ProfileMatchSnapshot, profileKind: "performer" | "facility") {
+  const source = JSON.stringify({
+    kind: profileKind,
+    areas: [...(profile.areas ?? (profile.area ? [profile.area] : []))].map(normalize).sort(),
+    genres: [...(profile.genres ?? [])].map(normalize).sort(),
+    instruments: [...(profile.instruments ?? [])].map(normalize).sort(),
+    facilityType: profile.facilityType ? normalize(profile.facilityType) : "",
+  });
+  let hash = 2166136261;
+  for (let index = 0; index < source.length; index += 1) {
+    hash ^= source.charCodeAt(index);
+    hash = Math.imul(hash, 16777619);
+  }
+  return (hash >>> 0).toString(36);
+}
+
+/**
+ * Profile edits notify condition subscribers only when the new profile
+ * changes from non-matching to matching. Ordinary favorites are not notified
+ * for profile text edits. The profile fingerprint makes retries idempotent.
+ */
+export async function notifyNewProfileConditionMatches(
+  supabase: SupabaseClient,
+  input: {
+    ownerUserId: string;
+    profileKind: "performer" | "facility";
+    before: ProfileMatchSnapshot;
+    after: ProfileMatchSnapshot;
+  },
+) {
+  try {
+    const { data: settings, error: settingsError } = await supabase
+      .from("favorite_notification_settings")
+      .select("user_id, conditions")
+      .eq("enabled", true);
+    if (settingsError) {
+      console.error("プロフィール条件通知対象取得エラー:", settingsError.code ?? "UNKNOWN");
+      return { queued: 0 };
+    }
+    const recipientIds = (settings ?? [])
+      .filter((row) => {
+        const conditions = (row.conditions ?? {}) as Conditions;
+        return !profileMatchesConditions(conditions, input.before, input.profileKind)
+          && profileMatchesConditions(conditions, input.after, input.profileKind);
+      })
+      .map((row) => row.user_id as string)
+      .filter((id) => id !== input.ownerUserId);
+    if (!recipientIds.length) return { queued: 0 };
+
+    const { data: recipients, error: recipientsError } = await supabase
+      .from("users")
+      .select("id, line_user_id")
+      .in("id", recipientIds)
+      .eq("account_status", "active")
+      .not("line_user_id", "is", null);
+    if (recipientsError) {
+      console.error("プロフィール条件通知先確認エラー:", recipientsError.code ?? "UNKNOWN");
+      return { queued: 0 };
+    }
+
+    const fingerprint = stableProfileFingerprint(input.after, input.profileKind);
+    let queued = 0;
+    for (const recipient of recipients ?? []) {
+      if (!recipient.line_user_id) continue;
+      const { data, error } = await supabase.rpc("enqueue_line_notification", {
+        p_event_key: `favorite_profile_match:${input.profileKind}:${input.ownerUserId}:${fingerprint}:${recipient.id}`,
+        p_recipient_line_user_id: recipient.line_user_id,
+        p_text: [
+          input.profileKind === "performer" ? "条件に合う演奏者プロフィールが更新されました。" : "条件に合う施設プロフィールが更新されました。",
+          "MMatchを開いてプロフィールをご確認ください。",
+          "https://liff.line.me/2011785381-9aiN7yAT",
+        ].join("\\n"),
+      });
+      if (error) console.error("プロフィール条件通知Outbox登録エラー:", error.code ?? "UNKNOWN");
+      else if (data === true) queued += 1;
+    }
+    if (queued > 0) await drainLineNotificationOutbox(supabase, 5, { maxBatches: 2, maxDurationMs: 5_000 });
+    return { queued };
+  } catch (error) {
+    console.error("プロフィール条件通知処理エラー:", error instanceof Error ? error.name : "UNKNOWN");
+    return { queued: 0 };
+  }
+}
