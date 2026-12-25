@@ -28,6 +28,7 @@ type PerformanceRequest = {
   genres: string[];
   reward: number | null;
   status: string;
+  request_type?: string;
   facilities: Facility | null;
 };
 
@@ -47,6 +48,9 @@ type Match = {
   performance_status: string;
   completed_at: string | null;
   performance_requests: PerformanceRequest | null;
+  kind?: "performance" | "lesson" | "live";
+  categoryLabel?: string;
+  detailPath?: string;
 };
 
 type StatusFilter = "scheduled" | "completed" | "cancelled";
@@ -134,29 +138,92 @@ export default function PerformerMatchesPage() {
         }
 
 const accessToken = liff.getAccessToken();
+const idToken = liff.getIDToken();
 
-if (!accessToken) {
+if (!accessToken || !idToken) {
   throw new Error("LINEアクセストークンを取得できません。画面を開き直してください。");
 }
 
-const response = await fetch("/api/performer/matches", {
-  headers: {
-    Authorization: `Bearer ${accessToken}`,
-  },
-  cache: "no-store",
-});
+const [response, lessonResponse, liveResponse] = await Promise.all([
+  fetch("/api/performer/matches", { headers: { Authorization: `Bearer ${accessToken}` }, cache: "no-store" }),
+  fetch("/api/performer/lesson-history", { headers: { Authorization: `Bearer ${idToken}` }, cache: "no-store" }),
+  fetch("/api/live-events?scope=personal", { headers: { Authorization: `Bearer ${idToken}` }, cache: "no-store" }),
+]);
+const [data, lessonData, liveData] = await Promise.all([response.json(), lessonResponse.json(), liveResponse.json()]);
+if (!response.ok) throw new Error(data.error || "マッチング情報の取得に失敗しました");
+if (!lessonResponse.ok) throw new Error(lessonData.error || "レッスン情報の取得に失敗しました");
+if (!liveResponse.ok) throw new Error(liveData.error || "ライブ情報の取得に失敗しました");
 
-        const data = await response.json();
-
-        if (!response.ok) {
-          throw new Error(
-            data.error || "マッチング情報の取得に失敗しました"
-          );
-        }
-
-        if (!cancelled) {
-          setMatches(Array.isArray(data.matches) ? data.matches : []);
-        }
+const baseMatches: Match[] = Array.isArray(data.matches) ? data.matches : [];
+const lessonItems: Match[] = (Array.isArray(lessonData.lessons) ? lessonData.lessons : [])
+  .filter((lesson: any) => ["matched", "cancelled"].includes(lesson.application_status) && !!lesson.lesson_date)
+  .map((lesson: any) => ({
+    id: `lesson-${lesson.id}`,
+    request_id: lesson.offer_id,
+    performer_id: "",
+    band_id: null,
+    band: null,
+    isBandLeader: false,
+    matched_at: lesson.matched_at || lesson.created_at || new Date(0).toISOString(),
+    status: lesson.application_status === "cancelled" ? "cancelled" : "active",
+    performance_status: lesson.completed_at ? "completed" : lesson.application_status === "cancelled" ? "cancelled" : "scheduled",
+    completed_at: lesson.completed_at || null,
+    kind: "lesson",
+    categoryLabel: "レッスン",
+    detailPath: `/performer/lesson/${lesson.offer_id}`,
+    performance_requests: {
+      id: lesson.offer_id,
+      title: lesson.title || "レッスン",
+      description: null,
+      performance_date: lesson.lesson_date,
+      start_time: lesson.start_time || "00:00",
+      end_time: lesson.end_time || lesson.start_time || "00:00",
+      area: lesson.area || null,
+      venue_address: lesson.address || null,
+      instruments: [],
+      genres: [],
+      reward: null,
+      status: lesson.application_status,
+      facilities: null,
+    },
+  }));
+const liveItems: Match[] = (Array.isArray(liveData.events) ? liveData.events : [])
+  .filter((event: any) => event.is_mine || event.participation_status === "confirmed" || event.participation_status === "cancelled")
+  .map((event: any) => {
+    const cancelled = event.status === "cancelled" || (!event.is_mine && event.participation_status === "cancelled");
+    const completed = event.status === "completed";
+    return {
+      id: `live-${event.id}`,
+      request_id: event.id,
+      performer_id: "",
+      band_id: null,
+      band: null,
+      isBandLeader: false,
+      matched_at: event.created_at || new Date(0).toISOString(),
+      status: cancelled ? "cancelled" : "active",
+      performance_status: cancelled ? "cancelled" : completed ? "completed" : "scheduled",
+      completed_at: completed ? event.updated_at || null : null,
+      kind: "live",
+      categoryLabel: event.is_mine ? "自分のライブ" : "参加ライブ",
+      detailPath: `/performer/live-events/${event.id}`,
+      performance_requests: {
+        id: event.id,
+        title: event.title || "ライブ",
+        description: event.description || null,
+        performance_date: event.event_date,
+        start_time: event.start_time || "00:00",
+        end_time: event.end_time || event.start_time || "00:00",
+        area: event.area || null,
+        venue_address: event.venue || null,
+        instruments: [],
+        genres: [],
+        reward: null,
+        status: event.status,
+        facilities: null,
+      },
+    };
+  });
+if (!cancelled) setMatches([...baseMatches, ...lessonItems, ...liveItems]);
       } catch (err) {
         console.error("マッチング取得エラー:", err);
 
@@ -311,13 +378,13 @@ const response = await fetch("/api/performer/matches", {
       <button
         key={match.id}
         type="button"
-        onClick={() => router.push(`/performer/matches/${match.id}`)}
+        onClick={() => router.push(match.detailPath || `/performer/matches/${match.id}`)}
         className="w-full rounded-2xl border border-gray-100 bg-white p-5 text-left shadow-sm transition active:scale-[0.99]"
       >
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
             <p className="text-xs font-medium text-gray-400">
-              マッチング成立
+              {match.categoryLabel || (request.request_type === "rental" ? "レンタル" : "マッチング成立")}
             </p>
 
             <h2 className="mt-1 text-xl font-bold text-gray-900">
@@ -397,7 +464,7 @@ facility.avatar_type !== undefined ? (
 
         <div className="mt-4 rounded-xl bg-gray-50 p-4">
           <p className="text-xs font-medium text-gray-400">
-            演奏日時
+            予定日時
           </p>
 
           <p className="mt-1 font-bold text-gray-800">
