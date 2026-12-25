@@ -121,3 +121,34 @@ export async function enqueueLineNotification(
   const delivery = await drainLineNotificationOutbox(supabase, 5);
   return { queued: inserted === true, delivery };
 }
+
+/** Enqueue a preformatted LINE message (for example, a Flex Message) through the same Outbox. */
+export async function enqueueLineMessagesNotification(
+  supabase: SupabaseClient,
+  eventKey: string,
+  recipientLineUserId: string,
+  messages: LineMessage[],
+) {
+  if (!eventKey.trim() || !recipientLineUserId.trim() || messages.length === 0) {
+    return { queued: false, delivery: null };
+  }
+
+  const { error } = await supabase
+    .from("line_notification_outbox")
+    .insert({
+      event_key: eventKey,
+      recipient_line_user_id: recipientLineUserId,
+      messages,
+      status: "pending",
+    });
+
+  if (error) {
+    if (error.code !== "23505") {
+      console.error("LINE通知Outbox登録エラー:", error.code ?? error.name);
+    }
+    return { queued: false, delivery: null };
+  }
+
+  const delivery = await drainLineNotificationOutbox(supabase, 5);
+  return { queued: true, delivery };
+}
