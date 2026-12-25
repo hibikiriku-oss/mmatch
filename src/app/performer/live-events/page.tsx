@@ -171,12 +171,18 @@ export default function LiveEventsPage() {
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const wasEditing = Boolean(editingEventId);
+    const deadlineValue = new Date(form.application_deadline);
+    if (!form.application_deadline || !Number.isFinite(deadlineValue.getTime())) {
+      setFormError("募集締切を正しい日時で入力してください。募集締切欄をご確認ください。");
+      setImageUploadError("");
+      return;
+    }
     setBusy("create"); setError(""); setFormError(""); setImageUploadError(""); setNotice("");
     try {
       const response = await fetch(wasEditing ? `/api/live-events/${editingEventId}` : "/api/live-events", {
         method: wasEditing ? "PUT" : "POST",
         headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
-        body: JSON.stringify({ ...form, capacity: Number(form.capacity), min_participants: Number(form.min_participants), end_time: form.end_time, spectator_fee_yen_per_person: Number(form.spectator_fee_yen_per_person), application_deadline: new Date(form.application_deadline).toISOString() })
+        body: JSON.stringify({ ...form, capacity: Number(form.capacity), min_participants: Number(form.min_participants), end_time: form.end_time, spectator_fee_yen_per_person: Number(form.spectator_fee_yen_per_person), application_deadline: deadlineValue.toISOString() })
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "登録できませんでした");
@@ -212,7 +218,7 @@ export default function LiveEventsPage() {
       await load();
     } catch (e) {
       const message = e instanceof Error ? e.message : "登録できませんでした";
-      setImageUploadError(message); setFormError(message); setSelectedImages([]);
+      setImageUploadError(""); setFormError(message);
     } finally { setBusy(""); }
   }
 
