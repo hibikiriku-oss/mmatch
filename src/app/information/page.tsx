@@ -29,6 +29,7 @@ export default function InformationPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [openItemId, setOpenItemId] = useState<string | null>(null);
+  const [openGuideSection, setOpenGuideSection] = useState<"notification" | "home" | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -83,24 +84,38 @@ export default function InformationPage() {
         {activeTab === "guide" && (
           <>
             <article className="rounded-2xl border border-green-200 bg-white p-4 shadow-sm">
-              <p className="text-xs font-semibold text-green-700">通知を受け取るための設定</p>
-              <h2 className="mt-1 text-lg font-bold text-gray-900">MMatchは専用リンクから開いてください</h2>
-              <p className="mt-2 text-sm leading-6 text-gray-700">LINEのトークからMMatchを開くときは、通常のWebアドレスではなく、こちらのLIFF専用リンクをタップしてください。</p>
-              <a href={LIFF_APP_URL} className="mt-3 block rounded-lg bg-blue-700 px-4 py-3 text-center text-sm font-bold text-white active:opacity-90">LINEでMMatchを開く</a>
-              <h3 className="mt-4 text-base font-bold text-gray-900">通知を受け取るには友だち追加も必要です</h3>
-              <p className="mt-2 text-sm leading-6 text-gray-700">応募・マッチング、ライブ・レッスン、チャットなどのお知らせを受け取るには、アプリ登録とは別に公式LINEの友だち追加が必要です。</p>
-              <a href={LINE_FRIEND_URL} target="_blank" rel="noopener noreferrer" className="mt-3 block rounded-lg bg-[#06C755] px-4 py-3 text-center text-sm font-bold text-white active:opacity-90">LINE公式アカウントを友だち追加</a>
-              <p className="mt-2 text-xs text-gray-500">QRコードは「注意」タブにも掲載しています。</p>
+              <button type="button" aria-expanded={openGuideSection === "notification"} onClick={() => setOpenGuideSection(openGuideSection === "notification" ? null : "notification")} className="flex w-full items-center justify-between gap-3 text-left">
+                <span className="text-lg font-bold text-gray-900">MMatchの開き方・通知を受け取る設定</span>
+                <span aria-hidden="true" className="shrink-0 text-gray-500">{openGuideSection === "notification" ? "−" : "＋"}</span>
+              </button>
+              {openGuideSection === "notification" && (
+                <div className="mt-3 border-t border-gray-100 pt-3">
+                  <p className="text-xs font-semibold text-green-700">通知を受け取るための設定</p>
+                  <h3 className="mt-1 text-base font-bold text-gray-900">MMatchは専用リンクから開いてください</h3>
+                  <p className="mt-2 text-sm leading-6 text-gray-700">LINEのトークからMMatchを開くときは、通常のWebアドレスではなく、こちらのLIFF専用リンクをタップしてください。</p>
+                  <a href={LIFF_APP_URL} className="mt-3 block rounded-lg bg-blue-700 px-4 py-3 text-center text-sm font-bold text-white active:opacity-90">LINEでMMatchを開く</a>
+                  <h3 className="mt-4 text-base font-bold text-gray-900">通知を受け取るには友だち追加も必要です</h3>
+                  <p className="mt-2 text-sm leading-6 text-gray-700">応募・マッチング、ライブ・レッスン、チャットなどのお知らせを受け取るには、アプリ登録とは別に公式LINEの友だち追加が必要です。</p>
+                  <a href={LINE_FRIEND_URL} target="_blank" rel="noopener noreferrer" className="mt-3 block rounded-lg bg-[#06C755] px-4 py-3 text-center text-sm font-bold text-white active:opacity-90">LINE公式アカウントを友だち追加</a>
+                  <p className="mt-2 text-xs text-gray-500">QRコードは「注意」タブにも掲載しています。</p>
+                </div>
+              )}
             </article>
             <article className="rounded-2xl border border-blue-200 bg-white p-4 shadow-sm">
-              <p className="text-xs font-semibold text-blue-700">便利な使い方</p>
-              <h2 className="mt-1 text-lg font-bold text-gray-900">MMatchをホーム画面に追加する方法</h2>
-              <p className="mt-2 text-sm leading-6 text-gray-700">ホーム画面に追加すると、次回からアイコンをタップしてMMatchをすぐに開けます。</p>
-              <div className="mt-3 space-y-3 text-sm leading-6 text-gray-700">
-                <div><p className="font-bold">iPhone（Safari）</p><p>1. Safariで <a className="break-all font-semibold text-blue-700 underline" href="https://mmatch-app.vercel.app/">https://mmatch-app.vercel.app/</a> を開く</p><p>2. 画面下部の共有ボタンをタップ</p><p>3.「ホーム画面に追加」を選び、「追加」をタップ</p></div>
-                <div><p className="font-bold">Android（Chrome）</p><p>1. Chromeで <a className="break-all font-semibold text-blue-700 underline" href="https://mmatch-app.vercel.app/">https://mmatch-app.vercel.app/</a> を開く</p><p>2. 右上の「︙」メニューをタップ</p><p>3.「ホーム画面に追加」または「アプリをインストール」を選ぶ</p></div>
-              </div>
-              <p className="mt-3 text-xs leading-5 text-gray-500">※LINE内ブラウザで追加メニューが見つからない場合は、メニューからSafariまたはChromeで開いて操作してください。</p>
+              <button type="button" aria-expanded={openGuideSection === "home"} onClick={() => setOpenGuideSection(openGuideSection === "home" ? null : "home")} className="flex w-full items-center justify-between gap-3 text-left">
+                <span className="text-lg font-bold text-gray-900">MMatchをホーム画面に追加する方法</span>
+                <span aria-hidden="true" className="shrink-0 text-gray-500">{openGuideSection === "home" ? "−" : "＋"}</span>
+              </button>
+              {openGuideSection === "home" && (
+                <div className="mt-3 border-t border-gray-100 pt-3">
+                  <p className="text-sm leading-6 text-gray-700">ホーム画面に追加すると、次回からアイコンをタップしてMMatchをすぐに開けます。</p>
+                  <div className="mt-3 space-y-3 text-sm leading-6 text-gray-700">
+                    <div><p className="font-bold">iPhone（Safari）</p><p>1. Safariで <a className="break-all font-semibold text-blue-700 underline" href="https://mmatch-app.vercel.app/">https://mmatch-app.vercel.app/</a> を開く</p><p>2. 画面下部の共有ボタンをタップ</p><p>3.「ホーム画面に追加」を選び、「追加」をタップ</p></div>
+                    <div><p className="font-bold">Android（Chrome）</p><p>1. Chromeで <a className="break-all font-semibold text-blue-700 underline" href="https://mmatch-app.vercel.app/">https://mmatch-app.vercel.app/</a> を開く</p><p>2. 右上の「︙」メニューをタップ</p><p>3.「ホーム画面に追加」または「アプリをインストール」を選ぶ</p></div>
+                  </div>
+                  <p className="mt-3 text-xs leading-5 text-gray-500">※LINE内ブラウザで追加メニューが見つからない場合は、メニューからSafariまたはChromeで開いて操作してください。</p>
+                </div>
+              )}
             </article>
           </>
         )}
@@ -138,7 +153,13 @@ export default function InformationPage() {
         )}
 
         {activeTab === "question" && (
-          <div className="space-y-3">\n          <div className="mb-4 space-y-3">
+          <div className="space-y-3">
+            <div className="rounded-xl border border-blue-200 bg-blue-50 p-4">
+              <p className="text-sm leading-6 text-blue-900">掲載内容で解決しない場合は、マイページのお問い合わせからご連絡ください。</p>
+              <button type="button" onClick={openInquiry} className="mt-3 w-full rounded-lg bg-blue-700 px-4 py-3 text-sm font-bold text-white active:bg-blue-800">
+                お問い合わせ画面へ
+              </button>
+            </div>
             <article className="rounded-xl border border-green-200 bg-white p-4">
               <h2 className="font-bold text-gray-900">LINE通知が届かないとき</h2>
               <p className="mt-2 text-sm leading-6 text-gray-700">MMatch公式LINEを友だち追加しているか、ブロックしていないかをご確認ください。また、LINEトークからMMatchを開くときはLIFF専用リンクをご利用ください。</p>
@@ -151,12 +172,6 @@ export default function InformationPage() {
               <a href={LIFF_APP_URL} className="mt-3 block text-center text-sm font-semibold text-blue-700 underline">LINEでMMatchを開く</a>
             </article>
           </div>
-          <div className="rounded-xl border border-blue-200 bg-blue-50 p-4">
-            <p className="text-sm leading-6 text-blue-900">掲載内容で解決しない場合は、マイページのお問い合わせからご連絡ください。</p>
-            <button type="button" onClick={openInquiry} className="mt-3 w-full rounded-lg bg-blue-700 px-4 py-3 text-sm font-bold text-white active:bg-blue-800">
-              お問い合わせ画面へ
-            </button>
-          </div>\n          </div>
         )}
 
         {loading ? (
