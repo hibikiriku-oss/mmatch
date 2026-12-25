@@ -35,14 +35,22 @@ export default function Home() {
           throw new Error("NEXT_PUBLIC_LIFF_ID が設定されていません。");
         }
 
-        // LIFFブラウザ以外（LINEの通常ブラウザ・外部ブラウザ）では、
-        // 初期化時に必要なLINEログインを自動実行する。
+        // 外部ブラウザでは初期化時にLINEログインを自動実行する。
         await liff.init({
           liffId,
           withLoginOnExternalBrowser: true,
         });
 
         if (cancelled) return;
+
+        // LINEの通常アプリ内ブラウザでエンドポイントURLを直接開いた場合は、
+        // LIFFブラウザではないため、対応するLIFF URLへ切り替えて起動する。
+        // LIFFブラウザ内では isInClient() が true なので、この転送は行わない。
+        const isLineAppBrowser = /Line\//i.test(navigator.userAgent);
+        if (!liff.isInClient() && isLineAppBrowser) {
+          window.location.replace(`https://miniapp.line.me/${liffId}`);
+          return;
+        }
 
         const idToken = liff.getIDToken();
 
