@@ -1,6 +1,47 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { drainLineNotificationOutbox } from "@/lib/line-notification-outbox";
 
+const FAVORITE_NOTIFICATION_URL = "https://liff.line.me/2011785381-9aiN7yAT";
+
+function buildFavoriteFlexMessage(heading: string, title: string, area?: string | null) {
+  const contents: Record<string, unknown>[] = [
+    { type: "text", text: heading, weight: "bold", size: "md", wrap: true, color: "#29243A" },
+    { type: "separator", margin: "md", color: "#E8E5EF" },
+    { type: "text", text: title, weight: "bold", size: "lg", wrap: true, color: "#29243A", margin: "md" },
+  ];
+  if (area) {
+    contents.push({ type: "text", text: `エリア：${area}`, size: "sm", color: "#77717F", wrap: true, margin: "sm" });
+  }
+  return [{
+    type: "flex",
+    altText: `${heading} ${title}`,
+    contents: {
+      type: "bubble",
+      size: "mega",
+      header: {
+        type: "box",
+        layout: "vertical",
+        backgroundColor: "#51416F",
+        paddingAll: "15px",
+        contents: [{ type: "text", text: "MMatch お知らせ", color: "#FFFFFF", weight: "bold", size: "sm" }],
+      },
+      body: { type: "box", layout: "vertical", spacing: "md", contents },
+      footer: {
+        type: "box",
+        layout: "vertical",
+        spacing: "sm",
+        contents: [{
+          type: "button",
+          style: "primary",
+          color: "#51416F",
+          height: "md",
+          action: { type: "uri", label: "詳細を確認する", uri: FAVORITE_NOTIFICATION_URL },
+        }],
+      },
+    },
+  }];
+}
+
 type FavoriteAlertEvent = {
   ownerUserId: string;
   itemId: string;
@@ -130,26 +171,21 @@ export async function notifyFavoriteAndConditionMatches(
       return true;
     });
 
-    const message = [
-      event.itemKind === "lesson_offer" ? "新しいレッスン情報が登録されました。"
-        : isRentalRequest ? "新しいレンタル案件が登録されました。"
-        : event.itemKind === "live_event" || isLiveRequest ? "新しいライブ情報が登録されました。"
-        : "新しい演奏者募集案件が登録されました。",
-      event.title,
-      event.area ? `エリア：${event.area}` : "",
-      "MMatchを開いて詳細をご確認ください。",
-      "https://liff.line.me/2011785381-9aiN7yAT",
-    ].filter(Boolean).join("\n");
+    const heading = event.itemKind === "lesson_offer" ? "新しいレッスン情報が登録されました。"
+      : isRentalRequest ? "新しいレンタル案件が登録されました。"
+      : event.itemKind === "live_event" || isLiveRequest ? "新しいライブ情報が登録されました。"
+      : "新しい演奏者募集案件が登録されました。";
+    const messages = buildFavoriteFlexMessage(heading, event.title, event.area);
 
     let queued = 0;
     const recipientRows = eligibleRecipients;
     for (let offset = 0; offset < recipientRows.length; offset += 10) {
       await Promise.all(recipientRows.slice(offset, offset + 10).map(async (recipient) => {
         if (!recipient.line_user_id) return;
-        const { data, error } = await supabase.rpc("enqueue_line_notification", {
+        const { data, error } = await supabase.rpc("enqueue_line_messages_notification", {
           p_event_key: `favorite_new_item:${event.itemKind}:${event.itemId}:${recipient.id}`,
           p_recipient_line_user_id: recipient.line_user_id,
-          p_text: message,
+          p_messages: messages,
         });
         if (error) {
           console.error("お気に入り通知Outbox登録エラー:", error.code ?? "UNKNOWN");
@@ -257,14 +293,13 @@ export async function notifyNewProfileConditionMatches(
     let queued = 0;
     for (const recipient of recipients ?? []) {
       if (!recipient.line_user_id) continue;
-      const { data, error } = await supabase.rpc("enqueue_line_notification", {
+      const heading = input.profileKind === "performer"
+        ? "条件に合う演奏者プロフィールが更新されました。"
+        : "条件に合う施設プロフィールが更新されました。";
+      const { data, error } = await supabase.rpc("enqueue_line_messages_notification", {
         p_event_key: `favorite_profile_match:${input.profileKind}:${input.ownerUserId}:${fingerprint}:${recipient.id}`,
         p_recipient_line_user_id: recipient.line_user_id,
-        p_text: [
-          input.profileKind === "performer" ? "条件に合う演奏者プロフィールが更新されました。" : "条件に合う施設プロフィールが更新されました。",
-          "MMatchを開いてプロフィールをご確認ください。",
-          "https://liff.line.me/2011785381-9aiN7yAT",
-        ].join("\\n"),
+        p_messages: buildFavoriteFlexMessage(heading, "プロフィールを確認できます。"),
       });
       if (error) console.error("プロフィール条件通知Outbox登録エラー:", error.code ?? "UNKNOWN");
       else if (data === true) queued += 1;
