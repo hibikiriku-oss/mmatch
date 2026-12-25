@@ -19,17 +19,23 @@ const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{1
 export async function GET(request: NextRequest) {
   const auth = await requireAdmin(request);
   if (!auth.authorized) return auth.response;
-  const { data, error } = await supabase
-    .from("users")
-    .select("id, display_name, picture_url, user_type, created_at")
-    .eq("account_status", "pending_approval")
-    .order("created_at", { ascending: true })
-    .limit(100);
-  if (error) {
-    console.error("承認待ちユーザー取得エラー:", { code: error.code });
+  const [{ data, error }, { count, error: countError }] = await Promise.all([
+    supabase
+      .from("users")
+      .select("id, display_name, picture_url, user_type, created_at")
+      .eq("account_status", "pending_approval")
+      .order("created_at", { ascending: true })
+      .limit(100),
+    supabase
+      .from("users")
+      .select("id", { count: "exact", head: true })
+      .eq("account_status", "pending_approval"),
+  ]);
+  if (error || countError) {
+    console.error("承認待ちユーザー取得エラー:", { code: error?.code ?? countError?.code });
     return NextResponse.json({ error: "承認待ちユーザーを取得できませんでした" }, { status: 500, headers });
   }
-  return NextResponse.json({ users: data ?? [] }, { headers });
+  return NextResponse.json({ users: data ?? [], pendingCount: count ?? 0 }, { headers });
 }
 
 export async function POST(request: NextRequest) {
@@ -67,7 +73,6 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "承認待ちユーザーが見つからないか、既に処理されています" }, { status: 409, headers });
   }
 
-  const roleLabel = approved.user_type === "performer" ? "演奏者" : "施設";
   const displayName = approved.display_name?.trim() || "ご登録者";
   try {
     await enqueueLineMessagesNotification(
