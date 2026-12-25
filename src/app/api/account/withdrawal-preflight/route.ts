@@ -59,6 +59,15 @@ export async function GET(request: NextRequest) {
         if (m.performance_status !== "completed" && m.performance_status !== "cancelled") blockers.push({ id: m.id, title: req?.title || "演奏案件", description: "成立済みのマッチングを終了してください", href: "/performer/matches/" + m.id, category: "マッチング" });
       }
 
+      const { data: participantMatches, error: participantMatchError } = await supabase.from("matches")
+        .select("id,request_id,performance_status,completed_at,performance_requests!inner(id,title)")
+        .contains("participant_performer_ids", [performerId]).eq("status", "active").is("completed_at", null);
+      if (participantMatchError) throw participantMatchError;
+      for (const m of participantMatches ?? []) {
+        const req = Array.isArray(m.performance_requests) ? m.performance_requests[0] : m.performance_requests;
+        if (m.performance_status !== "completed" && m.performance_status !== "cancelled" && !blockers.some(x => x.id === m.id)) blockers.push({ id: m.id, title: req?.title || "参加中の案件", description: "参加者として成立しているマッチングを終了してください", href: "/performer/matches/" + m.id, category: "マッチング" });
+      }
+
       const { data: memberships, error: membershipError } = await supabase.from("band_members").select("band_id").eq("performer_id", performerId).eq("status", "active");
       if (membershipError) throw membershipError;
       const bandIds = (memberships ?? []).map((x: any) => x.band_id);
@@ -75,15 +84,45 @@ export async function GET(request: NextRequest) {
       if (appsError) throw appsError;
       for (const a of apps ?? []) blockers.push({ id: a.id, title: (a as any).performance_requests?.title || "演奏応募", description: a.source === "facility_invite" ? "未回答の直接依頼に回答してください" : "応募を取り下げてください", href: a.source === "facility_invite" ? "/performer/invitations" : "/performer/matches", category: a.source === "facility_invite" ? "直接依頼" : "応募" });
 
+      const { data: bandApps, error: bandAppsError } = bandIds.length
+        ? await supabase.from("applications").select("id,request_id,source,performance_requests(title)").in("band_id", bandIds).eq("status", "pending")
+        : { data: [], error: null };
+      if (bandAppsError) throw bandAppsError;
+      for (const a of bandApps ?? []) {
+        const req = Array.isArray(a.performance_requests) ? a.performance_requests[0] : a.performance_requests;
+        if (!blockers.some(x => x.id === a.id)) blockers.push({ id: a.id, title: req?.title || "バンド応募", description: "バンドの未処理応募を取り下げてください", href: "/performer/matches", category: "バンド応募" });
+      }
+
       const { data: lessons, error: lessonError } = await supabase.from("lesson_applications").select("id,status,lesson_offers(title)").eq("applicant_performer_id", performerId).in("status", ["pending", "matched"]);
       if (lessonError) throw lessonError;
       for (const l of lessons ?? []) blockers.push({ id: l.id, title: (l as any).lesson_offers?.title || "レッスン", description: l.status === "matched" ? "成立済みレッスンを完了してください" : "レッスン応募を取り下げてください", href: "/performer/matches", category: "レッスン" });
+
+      const { data: teachingOffers, error: teachingOfferError } = await supabase.from("lesson_offers").select("id,title").eq("performer_id", performerId);
+      if (teachingOfferError) throw teachingOfferError;
+      const teachingOfferIds = (teachingOffers ?? []).map((x: any) => x.id);
+      if (teachingOfferIds.length) {
+        const { data: teachingLessons, error: teachingLessonError } = await supabase.from("lesson_applications").select("id,status,lesson_offer_id").in("lesson_offer_id", teachingOfferIds).in("status", ["pending", "matched"]);
+        if (teachingLessonError) throw teachingLessonError;
+        for (const l of teachingLessons ?? []) blockers.push({ id: l.id, title: "自分が講師のレッスン", description: l.status === "matched" ? "成立済みレッスンを完了してください" : "未処理のレッスン応募に回答してください", href: "/performer/lesson", category: "レッスン" });
+      }
 
       const { data: offers, error: offerError } = await supabase.from("lesson_offers").select("id,title").eq("performer_id", performerId).eq("status", "open");
       if (offerError) throw offerError;
       for (const o of offers ?? []) blockers.push({ id: o.id, title: o.title || "レッスン募集", description: "公開中のレッスン募集を取り下げてください", href: "/performer/lesson", category: "レッスン募集" });
 
-      const { data: invitations, error: invitationError } = await supabase.from("band_invitations").select("id,band_id,status").or("inviter_performer_id.eq." + performerId + ",invitee_performer_id.eq." + performerId).eq("status", "pending");
+      const { data: leaderMemberships, error: leaderMembershipError } = await supabase.from("band_members").select("band_id").eq("performer_id", performerId).eq("status", "active").eq("role", "leader");
+      if (leaderMembershipError) throw leaderMembershipError;
+      const leaderBandIds = (leaderMemberships ?? []).map((x: any) => x.band_id);
+      const { data: directInvitations, error: invitationError } = await supabase.from("band_invitations").select("id,band_id,status").or("inviter_performer_id.eq." + performerId + ",invitee_performer_id.eq." + performerId).eq("status", "pending");
+      if (invitationError) throw invitationError;
+      const { data: leaderInvitations, error: leaderInvitationError } = leaderBandIds.length
+        ? await supabase.from("band_invitations").select("id,band_id,status").in("band_id", leaderBandIds).eq("status", "pending")
+        : { data: [], error: null };
+      if (leaderInvitationError) throw leaderInvitationError;
+      const invitations = [...(directInvitations ?? []), ...(leaderInvitations ?? [])];
+      for (const i of invitations) blockers.push({ id: i.id, title: "バンド招待", description: "未回答のバンド招待に回答してください", href: "/performer/bands", category: "バンド招待" });
+
+      /*
       if (invitationError) throw invitationError;
       for (const i of invitations ?? []) blockers.push({ id: i.id, title: "バンド招待", description: "未回答のバンド招待に回答してください", href: "/performer/bands", category: "バンド招待" });
 
@@ -101,6 +140,13 @@ export async function GET(request: NextRequest) {
       const { data: facility, error: facilityError } = await supabase.from("facilities").select("id").eq("user_id", userId).maybeSingle();
       if (facilityError) throw facilityError;
       if (!facility) return json({ error: "施設プロフィールが見つかりません" }, 404);
+      const { data: facilityMatches, error: facilityMatchError } = await supabase.from("matches").select("id,request_id,performance_status,completed_at,performance_requests!inner(id,title,facility_id)").eq("performance_requests.facility_id", facility.id).eq("status", "active").is("completed_at", null);
+      if (facilityMatchError) throw facilityMatchError;
+      for (const m of facilityMatches ?? []) {
+        const req = Array.isArray(m.performance_requests) ? m.performance_requests[0] : m.performance_requests;
+        if (m.performance_status !== "completed" && m.performance_status !== "cancelled") blockers.push({ id: m.id, title: req?.title || "成立済み案件", description: "成立済みのマッチングをキャンセルまたは完了してください", href: "/facility/matches/" + m.id, category: "マッチング" });
+      }
+
       const { data: requests, error: requestError } = await supabase.from("performance_requests").select("id,title,status").eq("facility_id", facility.id).in("status", ["open", "matched"]);
       if (requestError) throw requestError;
       for (const r of requests ?? []) blockers.push({ id: r.id, title: r.title || "演奏案件", description: r.status === "open" ? "募集中の案件を終了してください" : "成立済み案件をキャンセルまたは完了してください", href: "/facility/requests/" + r.id, category: "募集案件" });
