@@ -369,6 +369,7 @@ export async function POST(request: NextRequest) {
       .insert({
         user_id: auth.userId,
         target_user_id: targetUserId,
+        notification_enabled: true,
       })
       .select("id, created_at, notification_enabled")
       .single();
