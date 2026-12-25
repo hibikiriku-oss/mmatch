@@ -57,6 +57,31 @@ function getValidLiffIdToken(): string | null {
   return null;
 }
 
+function forceLiffReauthentication(): void {
+  // サーバーが401を返した場合は、ローカルのexp表示にかかわらず認証情報を更新する。
+  // 同一セッションでの再認証は1回に制限し、ループを防ぐ。
+  if (window.sessionStorage.getItem(ID_TOKEN_REFRESH_GUARD) === "1") {
+    throw new Error(
+      "LINEの本人確認を更新できませんでした。LINEアプリを閉じて、もう一度開いてください。"
+    );
+  }
+
+  window.sessionStorage.setItem(ID_TOKEN_REFRESH_GUARD, "1");
+
+  if (liff.isInClient()) {
+    window.location.reload();
+    return;
+  }
+
+  if (liff.isLoggedIn()) {
+    liff.logout();
+  }
+
+  liff.login({
+    redirectUri: `${window.location.origin}${window.location.pathname}${window.location.search}`,
+  });
+}
+
 export default function Home() {
   const [profile, setProfile] = useState<LineProfile | null>(null);
   const [loading, setLoading] = useState(true);
@@ -112,10 +137,13 @@ export default function Home() {
           return;
         }
 
-        if (
-          adminRoleResponse.status !== 401 &&
-          adminRoleResponse.status !== 403
-        ) {
+        if (adminRoleResponse.status === 401) {
+          // 認証エラーは「管理者ではない」と区別し、認証情報を更新して起動し直す。
+          forceLiffReauthentication();
+          return;
+        }
+
+        if (adminRoleResponse.status !== 403) {
           throw new Error(
             "管理者権限の確認に失敗しました。時間をおいて再度お試しください。"
           );
@@ -158,9 +186,9 @@ export default function Home() {
         }
 
         if (response.status === 401) {
-          // サーバー側でも期限切れ／無効と判定された場合は、再認証を1回だけ行う。
-          const refreshed = getValidLiffIdToken();
-          if (!refreshed) return;
+          // サーバー側でも期限切れ／無効と判定された場合は、認証情報を更新して起動し直す。
+          forceLiffReauthentication();
+          return;
         }
 
         if (response.status !== 404) {
