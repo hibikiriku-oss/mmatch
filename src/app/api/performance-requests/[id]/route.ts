@@ -1,4 +1,5 @@
 import { isAllowedDescription } from "@/lib/description-validation";
+import { notifyFavoriteAndConditionMatches } from "@/lib/favorite-notifications";
 
 import { NextRequest, NextResponse } from "next/server";
 import { createLazySupabaseClient } from "@/lib/supabase-server";
@@ -691,6 +692,24 @@ export async function PATCH(
         },
         { status: 409 }
       );
+    }
+
+    const { data: facilityOwner } = await supabase
+      .from("facilities")
+      .select("user_id")
+      .eq("id", facility.id)
+      .maybeSingle();
+    if (facilityOwner?.user_id) {
+      await notifyFavoriteAndConditionMatches(supabase, {
+        ownerUserId: facilityOwner.user_id,
+        itemId: data.id,
+        itemKind: "performance_request",
+        title: data.title,
+        area: data.area,
+        genres: Array.isArray(data.genres) ? data.genres : [],
+        instruments: Array.isArray(data.instruments) ? data.instruments : [],
+        requestType: data.request_type,
+      });
     }
 
     return NextResponse.json({
