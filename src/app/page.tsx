@@ -18,6 +18,45 @@ type RegisteredUser = {
   account_status: "active" | "pending_approval";
 };
 
+// IDトークンは発行から1時間で期限切れになるため、APIへ送る前に期限を確認する。
+// トークン自体やLINEユーザーIDはログへ出力しない。
+const ID_TOKEN_REFRESH_GUARD = "mmatch:liff-id-token-refresh";
+
+function getValidLiffIdToken(): string | null {
+  const idToken = liff.getIDToken();
+  const decoded = liff.getDecodedIDToken() as { exp?: number } | null;
+  const expiresAt = Number(decoded?.exp ?? 0);
+
+  if (idToken && Number.isFinite(expiresAt) && expiresAt > Math.floor(Date.now() / 1000) + 60) {
+    window.sessionStorage.removeItem(ID_TOKEN_REFRESH_GUARD);
+    return idToken;
+  }
+
+  // 同一セッション内での再認証は1回だけ。無限リダイレクトを防ぐ。
+  if (window.sessionStorage.getItem(ID_TOKEN_REFRESH_GUARD) === "1") {
+    throw new Error(
+      "LINEの本人確認情報を更新できませんでした。LINEアプリを閉じて、もう一度開いてください。"
+    );
+  }
+
+  window.sessionStorage.setItem(ID_TOKEN_REFRESH_GUARD, "1");
+
+  if (liff.isInClient()) {
+    // LIFFブラウザ内では liff.login() を呼べないため、初期化からやり直す。
+    window.location.reload();
+    return null;
+  }
+
+  // 外部ブラウザ／LINE内ブラウザでは、ログイン状態を作り直して戻る。
+  if (liff.isLoggedIn()) {
+    liff.logout();
+  }
+  liff.login({
+    redirectUri: `${window.location.origin}${window.location.pathname}${window.location.search}`,
+  });
+  return null;
+}
+
 export default function Home() {
   const [profile, setProfile] = useState<LineProfile | null>(null);
   const [loading, setLoading] = useState(true);
@@ -52,13 +91,8 @@ export default function Home() {
           return;
         }
 
-        const idToken = liff.getIDToken();
-
-        if (!idToken) {
-          throw new Error(
-            "LINEの本人確認情報を取得できませんでした。LIFF URLから開き直すか、LINEに再ログインしてください。"
-          );
-        }
+        const idToken = getValidLiffIdToken();
+        if (!idToken) return;
 
         // 管理者は一般ユーザーの単一 user_type ではなく、専用ロール選択画面へ進む。
         const adminRoleResponse = await fetch("/api/admin/account/roles", {
@@ -115,6 +149,12 @@ export default function Home() {
           throw new Error("登録済みユーザーの種別が不正です。");
         }
 
+        if (response.status === 401) {
+          // サーバー側でも期限切れ／無効と判定された場合は、再認証を1回だけ行う。
+          const refreshed = getValidLiffIdToken();
+          if (!refreshed) return;
+        }
+
         if (response.status !== 404) {
           const data = await response.json().catch(() => ({}));
           throw new Error(
@@ -164,14 +204,8 @@ export default function Home() {
 
     try {
 
-      const idToken = liff.getIDToken();
-
-      if (!idToken) {
-        alert(
-          "LINEの本人確認情報を取得できませんでした。LINEに再ログインしてください。"
-        );
-        return;
-      }
+      const idToken = getValidLiffIdToken();
+      if (!idToken) return;
 
       const response = await fetch("/api/users", {
         method: "POST",
