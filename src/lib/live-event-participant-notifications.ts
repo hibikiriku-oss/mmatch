@@ -1,15 +1,17 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { drainLineNotificationOutbox } from "@/lib/line-notification-outbox";
 
-function getAppBaseUrl() {
+function getLiveEventUrl(eventId: string) {
   const host = process.env.VERCEL_ENV === "production"
     ? process.env.VERCEL_PROJECT_PRODUCTION_URL ?? process.env.VERCEL_URL
     : process.env.VERCEL_BRANCH_URL ?? process.env.VERCEL_URL;
-  return host ? `https://${host}` : "https://liff.line.me/2011785381-9aiN7yAT";
+  return host
+    ? `https://${host}/performer/live-events/${eventId}`
+    : "https://liff.line.me/2011785381-9aiN7yAT";
 }
 
 function buildThresholdMessage(heading: string, title: string, eventId: string) {
-  const url = `${getAppBaseUrl()}/performer/live-events/${eventId}`;
+  const url = getLiveEventUrl(eventId);
   return [{
     type: "flex",
     altText: `${heading} ${title}`,
