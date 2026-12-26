@@ -73,6 +73,14 @@ type LessonApplication = {
   completionDisputeReason?: string | null;
 };
 
+function levelLabel(value: string) {
+  const normalized = value.trim().toLowerCase();
+  if (["beginner", "初心者", "初級", "初級者"].includes(normalized)) return "ビギナー";
+  if (["amateur", "アマ", "アマチュア"].includes(normalized)) return "アマチュア";
+  if (["pro", "プロ", "プロフェッショナル"].includes(normalized)) return "プロ";
+  return value;
+}
+
 function listText(values?: string[] | null) {
   return values?.length ? values.join("、") : "指定なし";
 }
@@ -428,7 +436,13 @@ export default function LessonDetailPage() {
         );
       }
 
-      setNotice("レッスン募集を取り下げました。");
+      const cancelledCount = Number(data.cancelledCount ?? 0);
+      const refundTotal = Number(data.refundTotal ?? 0);
+      setNotice(
+        "レッスン募集を取り下げました。" +
+        (cancelledCount > 0 ? " 未完了の成立済みレッスンを" + cancelledCount + "件キャンセルしました。" : "") +
+        (refundTotal > 0 ? " 返金合計：" + refundTotal + "コイン。" : "")
+      );
       await loadOffer();
     } catch (e) {
       setError(
@@ -597,7 +611,7 @@ export default function LessonDetailPage() {
                 key={level}
                 className="rounded-full bg-blue-50 px-3 py-1 text-sm text-blue-700"
               >
-                {level === "初心者" ? "ビギナー" : level}
+                {levelLabel(level)}
               </span>
             ))
           ) : (
@@ -634,7 +648,7 @@ export default function LessonDetailPage() {
             <p className="font-semibold">{teacherName}</p>
             {performer?.status_level && (
               <p className="mt-1 text-sm text-gray-600">
-                レベル：{performer.status_level}
+                レベル：{levelLabel(performer.status_level)}
               </p>
             )}
             {performer?.bio && (
