@@ -469,12 +469,15 @@ export default function LessonDetailPage() {
         throw new Error(data.error || "レッスンをキャンセルできませんでした。");
       }
       const refundAmount = Number(data.refundAmount ?? 0);
+      const refundPendingAmount = Number(data.refundPendingAmount ?? 0);
       setNotice(
         data.alreadyCancelled
           ? "このレッスンは既にキャンセルされています。"
-          : refundAmount > 0
-            ? `レッスンをキャンセルしました。支払者に${refundAmount}コインを返金しました。`
-            : "レッスンをキャンセルしました。"
+          : data.refundPending && refundPendingAmount > 0
+            ? `レッスンをキャンセルしました。返金対象の${refundPendingAmount}コインは返金処理待ちです。`
+            : refundAmount > 0
+              ? `レッスンをキャンセルしました。支払者に${refundAmount}コインを返金しました。`
+              : "レッスンをキャンセルしました。"
       );
       await loadOffer();
     } catch (e) {
