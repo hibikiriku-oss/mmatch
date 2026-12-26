@@ -2,6 +2,7 @@
 "use client";
 
 import FloatingFormError from "@/components/FloatingFormError";
+import WithdrawalPreflight from "@/components/WithdrawalPreflight";
 
 import { useEffect, useState } from "react";
 import ProfileVideoManager from "@/components/ProfileVideoManager";
@@ -642,14 +643,7 @@ export default function FacilityProfileEditPage() {
             </div>
           )}
 
-          <button
-            type="button"
-            onClick={handleWithdraw}
-            disabled={saving || withdrawing}
-            className="w-full mt-5 border border-red-300 text-red-700 bg-white rounded-xl p-4 font-bold disabled:opacity-50"
-          >
-            {withdrawing ? "退会処理中..." : "退会する"}
-          </button>
+          <WithdrawalPreflight onProceed={handleWithdraw} disabled={saving || withdrawing} />
         </section>
       </div>
     <FloatingFormError message={formError} onDismiss={() => setFormError("")} />

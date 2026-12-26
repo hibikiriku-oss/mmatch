@@ -2,6 +2,7 @@
 "use client";
 
 import FloatingFormError from "@/components/FloatingFormError";
+import WithdrawalPreflight from "@/components/WithdrawalPreflight";
 
 import { instrumentOptions, genreOptions } from "@/lib/music-options";
 import ProfileVideoManager from "@/components/ProfileVideoManager";
@@ -967,14 +968,7 @@ if (!response.ok || !data.performer) {
               </div>
             )}
 
-            <button
-              type="button"
-              onClick={handleWithdraw}
-              disabled={saving || withdrawing}
-              className="w-full mt-5 border border-red-300 text-red-700 bg-white rounded-xl p-4 font-bold disabled:opacity-50"
-            >
-              {withdrawing ? "退会処理中..." : "退会する"}
-            </button>
+            <WithdrawalPreflight onProceed={handleWithdraw} disabled={saving || withdrawing} />
             </section>
           </>
         )}
