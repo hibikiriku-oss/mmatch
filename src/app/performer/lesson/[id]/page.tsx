@@ -391,16 +391,19 @@ export default function LessonDetailPage() {
   }
 
   async function handleWithdraw() {
-    if (!offer || !offer.is_mine || offer.status !== "open" || withdrawing) {
+    if (!offer || !offer.is_mine || (offer.status !== "open" && offer.status !== "withdrawn") || withdrawing) {
       return;
     }
 
+    const isAlreadyWithdrawn = offer.status === "withdrawn";
     const confirmed = window.confirm(
-      "このレッスン募集を取り下げますか？\n\n" +
-      "未成立の応募は見送りになります。\n" +
-      "成立済みで未完了のレッスンは、既存の返金ルールに従って自動キャンセルされます。\n" +
-      "完了済み・異議申し立て中のレッスンは自動キャンセルされません。\n\n" +
-      "取り下げ後、この募集への新しい応募はできなくなります。"
+      isAlreadyWithdrawn
+        ? "この募集は既に取り下げ済みです。\n\n残っている未完了の成立済みレッスンを自動キャンセルしますか？\n既存の返金ルールに従って返金し、相手にも通知します。\n完了済み・異議申し立て中のレッスンは対象外です。"
+        : "このレッスン募集を取り下げますか？\n\n" +
+          "未成立の応募は見送りになります。\n" +
+          "成立済みで未完了のレッスンは、既存の返金ルールに従って自動キャンセルされます。\n" +
+          "完了済み・異議申し立て中のレッスンは自動キャンセルされません。\n\n" +
+          "取り下げ後、この募集への新しい応募はできなくなります。"
     );
 
     if (!confirmed) return;
@@ -440,8 +443,14 @@ export default function LessonDetailPage() {
       const cancelledCount = Number(data.cancelledCount ?? 0);
       const refundTotal = Number(data.refundTotal ?? 0);
       setNotice(
-        "レッスン募集を取り下げました。" +
-        (cancelledCount > 0 ? " 未完了の成立済みレッスンを" + cancelledCount + "件キャンセルしました。" : "") +
+        (data.alreadyWithdrawn
+          ? "この募集は既に取り下げ済みです。"
+          : "レッスン募集を取り下げました。") +
+        (cancelledCount > 0
+          ? " 未完了の成立済みレッスンを" + cancelledCount + "件キャンセルしました。"
+          : data.alreadyWithdrawn
+            ? " 自動キャンセルの対象となるレッスンはありませんでした。"
+            : "") +
         (refundTotal > 0 ? " 返金合計：" + refundTotal + "コイン。" : "")
       );
       await loadOffer();
@@ -780,26 +789,21 @@ export default function LessonDetailPage() {
               </button>
             )}
 
-            {isOpen && (
+            {(isOpen || offer.status === "withdrawn") && (
               <button
                 type="button"
                 onClick={handleWithdraw}
-                disabled={
-                  withdrawing ||
-                  applicationsLoading ||
-                  Boolean(applicationsError) ||
-                  applications.some((application) => application.status === "matched")
-                }
+                disabled={withdrawing || applicationsLoading || Boolean(applicationsError)}
                 className="w-full rounded-xl border border-red-300 bg-white px-4 py-3 font-bold text-red-700 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {withdrawing
-                  ? "取り下げ中…"
+                  ? "キャンセル処理中…"
                   : applicationsLoading
                     ? "応募状況を確認中…"
                     : applicationsError
-                      ? "応募状況を確認できないため取り下げできません"
-                      : applications.some((application) => application.status === "matched")
-                        ? "マッチング済みのため取り下げできません"
+                      ? "応募状況を確認できないため操作できません"
+                      : offer.status === "withdrawn"
+                        ? "未完了の成立済みレッスンを整理する"
                         : "募集を取り下げる"}
               </button>
             )}
