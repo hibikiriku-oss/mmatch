@@ -96,12 +96,10 @@ export default function Home() {
           throw new Error("NEXT_PUBLIC_LIFF_ID が設定されていません。");
         }
 
-        // 外部ブラウザでは初期化時にLINEログインを自動実行する。
+        // 自動ログインは無効にし、初期化完了後の getValidLiffIdToken() から
+        // 外部ブラウザのログインを1回だけ開始する（二重ログイン防止）。
         setDiagnosticStage("LIFFとの接続を初期化しています");
-        await liff.init({
-          liffId,
-          withLoginOnExternalBrowser: true,
-        });
+        await liff.init({ liffId });
 
         if (cancelled) return;
 
