@@ -18,43 +18,38 @@ type RegisteredUser = {
   account_status: "active" | "pending_approval";
 };
 
-// IDトークンは発行から1時間で期限切れになるため、APIへ送る前に期限を確認する。
-// トークン自体やLINEユーザーIDはログへ出力しない。
+// LIFF SDKが返すIDトークンをそのまま使用し、有効期限の独自判定は行わない。
+// トークンの有効性・期限はAPI側でも検証する。トークン自体はログへ出力しない。
 const ID_TOKEN_REFRESH_GUARD = "mmatch:liff-id-token-refresh";
 
 function getValidLiffIdToken(): string | null {
   const idToken = liff.getIDToken();
-  const decoded = liff.getDecodedIDToken() as { exp?: number } | null;
-  const expiresAt = Number(decoded?.exp ?? 0);
 
-  if (idToken && Number.isFinite(expiresAt) && expiresAt > Math.floor(Date.now() / 1000) + 60) {
+  if (idToken) {
     window.sessionStorage.removeItem(ID_TOKEN_REFRESH_GUARD);
     return idToken;
   }
 
-  // 同一セッション内での再認証は1回だけ。無限リダイレクトを防ぐ。
-  if (window.sessionStorage.getItem(ID_TOKEN_REFRESH_GUARD) === "1") {
-    throw new Error(
-      "LINEの本人確認情報を更新できませんでした。LINEアプリを閉じて、もう一度開いてください。"
-    );
-  }
+  // LIFF初期化後も未ログインなら、外部ブラウザではログインへ進む。
+  // withLoginOnExternalBrowser による自動ログインと重ねて logout/login は行わない。
+  if (!liff.isLoggedIn() && !liff.isInClient()) {
+    if (window.sessionStorage.getItem(ID_TOKEN_REFRESH_GUARD) === "1") {
+      throw new Error(
+        "LINEログインを完了できませんでした。画面を閉じて、QRコードからもう一度開いてください。"
+      );
+    }
 
-  window.sessionStorage.setItem(ID_TOKEN_REFRESH_GUARD, "1");
-
-  if (liff.isInClient()) {
-    // LIFFブラウザ内では liff.login() を呼べないため、初期化からやり直す。
-    window.location.reload();
+    window.sessionStorage.setItem(ID_TOKEN_REFRESH_GUARD, "1");
+    liff.login({
+      redirectUri: `${window.location.origin}${window.location.pathname}${window.location.search}`,
+    });
     return null;
   }
 
-  // 外部ブラウザ／LINE内ブラウザでは、ログイン状態を作り直して戻る。
-  if (liff.isLoggedIn()) {
-    liff.logout();
-  }
-  liff.login({
-    redirectUri: `${window.location.origin}${window.location.pathname}${window.location.search}`,
-  });
-  return null;
+  // ログイン済みなのにIDトークンがない場合、logoutで状態を壊さず原因を明示する。
+  throw new Error(
+    "LINEの本人確認情報を取得できませんでした。LINEアプリを閉じて、もう一度開いてください。"
+  );
 }
 
 function forceLiffReauthentication(): void {
@@ -101,12 +96,10 @@ export default function Home() {
           throw new Error("NEXT_PUBLIC_LIFF_ID が設定されていません。");
         }
 
-        // 外部ブラウザでは初期化時にLINEログインを自動実行する。
+        // 自動ログインは無効にし、初期化完了後の getValidLiffIdToken() から
+        // 外部ブラウザのログインを1回だけ開始する（二重ログイン防止）。
         setDiagnosticStage("LIFFとの接続を初期化しています");
-        await liff.init({
-          liffId,
-          withLoginOnExternalBrowser: true,
-        });
+        await liff.init({ liffId });
 
         if (cancelled) return;
 
