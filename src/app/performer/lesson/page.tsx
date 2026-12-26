@@ -50,6 +50,14 @@ const levelOptions = ["初心者", "アマ", "プロ"];
 const inputClass =
   "w-full border border-gray-200 rounded-xl px-3 py-3 bg-white text-gray-900 outline-none focus:ring-2 focus:ring-black";
 
+function levelLabel(value: string) {
+  const normalized = value.trim().toLowerCase();
+  if (["beginner", "初心者", "初級", "初級者"].includes(normalized)) return "ビギナー";
+  if (["amateur", "アマ", "アマチュア"].includes(normalized)) return "アマチュア";
+  if (["pro", "プロ", "プロフェッショナル"].includes(normalized)) return "プロ";
+  return value;
+}
+
 function formatDate(date: string | null) {
   if (!date) return "日時未定";
 
@@ -220,7 +228,6 @@ export default function LessonListPage() {
     if (offerFilter === "mine" && !offer.is_mine) return false;
     if (offerFilter === "others" && offer.is_mine) return false;
     if (viewMode === "mine") {
-      if (["cancelled", "canceled", "withdrawn"].includes((offer.status || "").toLowerCase())) return false;
       if (!offer.lesson_date) return periodTab === "upcoming";
       return periodTab === "upcoming" ? offer.lesson_date >= lessonDateKey : offer.lesson_date < lessonDateKey;
     }
@@ -520,7 +527,7 @@ export default function LessonListPage() {
               const teacherName = teacher?.name || "先生";
 
               const targetLevels = (offer.target_levels || []).filter(
-                (level) => levelOptions.includes(level)
+                (level) => levelOptions.includes(level) || ["beginner", "amateur", "pro"].includes(level.toLowerCase())
               );
 
               return (
@@ -541,11 +548,10 @@ export default function LessonListPage() {
                       </div>
                     </div>
 
-                    {offer.is_mine && (
-                      <span className="shrink-0 rounded-full bg-gray-100 text-gray-700 px-3 py-1 text-xs font-bold">
-                        自分の募集
-                      </span>
-                    )}
+                    <div className="flex shrink-0 flex-col items-end gap-1">
+                      {offer.is_mine && <span className="rounded-full bg-gray-100 text-gray-700 px-3 py-1 text-xs font-bold">自分の募集</span>}
+                      {offer.status !== "open" && <span className="rounded-full bg-amber-50 text-amber-800 px-3 py-1 text-xs font-bold">{offer.status === "withdrawn" ? "取り下げ済み" : ["cancelled", "canceled"].includes(offer.status.toLowerCase()) ? "キャンセル済み" : "募集終了"}</span>}
+                    </div>
                   </div>
 
                   <div className="mt-4 rounded-xl bg-gray-50 p-3">
@@ -570,7 +576,7 @@ export default function LessonListPage() {
                             key={level}
                             className="rounded-full bg-blue-50 text-blue-800 border border-blue-100 px-3 py-1 text-xs font-bold"
                           >
-                            {level === "初心者" ? "ビギナー" : level}
+                            {levelLabel(level)}
                           </span>
                         ))
                       ) : (
