@@ -168,6 +168,7 @@ export default function LessonDetailPage() {
   const [applications, setApplications] = useState<LessonApplication[]>([]);
   const [myApplication, setMyApplication] = useState<LessonApplication | null>(null);
   const [completionActionId, setCompletionActionId] = useState("");
+  const [cancellationActionId, setCancellationActionId] = useState("");
   const [applicationsLoading, setApplicationsLoading] = useState(false);
   const [applicationsError, setApplicationsError] = useState("");
 
@@ -440,6 +441,52 @@ export default function LessonDetailPage() {
     }
   }
 
+  async function handleLessonCancellation(applicationId: string) {
+    if (cancellationActionId) return;
+    const confirmed = window.confirm(
+      "募集者がレッスン募集を取り下げています。\n\n" +
+      "この成立済みレッスンをキャンセルしますか？\n" +
+      "キャンセル処理では、既存の返金ルールに従って支払済みレッスン手数料を返金します。"
+    );
+    if (!confirmed) return;
+
+    setCancellationActionId(applicationId);
+    setError("");
+    setNotice("");
+
+    try {
+      const idToken = liff.getIDToken();
+      if (!idToken) {
+        throw new Error("LINEの本人確認情報を取得できません。再ログインしてください。");
+      }
+      const response = await fetch(`/api/lesson-applications/${applicationId}/cancel`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${idToken}` },
+        cache: "no-store",
+      });
+      const data = await response.json();
+      if (!response.ok || !data.success) {
+        throw new Error(data.error || "レッスンをキャンセルできませんでした。");
+      }
+      const refundAmount = Number(data.refundAmount ?? 0);
+      const refundPendingAmount = Number(data.refundPendingAmount ?? 0);
+      setNotice(
+        data.alreadyCancelled
+          ? "このレッスンは既にキャンセルされています。"
+          : data.refundPending && refundPendingAmount > 0
+            ? `レッスンをキャンセルしました。返金対象の${refundPendingAmount}コインは返金処理待ちです。`
+            : refundAmount > 0
+              ? `レッスンをキャンセルしました。支払者に${refundAmount}コインを返金しました。`
+              : "レッスンをキャンセルしました。"
+      );
+      await loadOffer();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "レッスンのキャンセルに失敗しました。");
+    } finally {
+      setCancellationActionId("");
+    }
+  }
+
   async function handleCompletionReport(applicationId: string) {
     if (completionActionId) return;
     const confirmed = window.confirm("このレッスンの実施が完了したことを報告しますか？\n双方が報告すると直ちに完了となり、片方のみの場合は7日後に自動完了します。");
@@ -683,6 +730,16 @@ export default function LessonDetailPage() {
               完了状況に異議を申し立てる
             </button>
           )}
+          {offer.status === "withdrawn" && !myApplication.completedAt && !myApplication.completionDisputedAt && (
+            <button
+              type="button"
+              disabled={Boolean(cancellationActionId)}
+              onClick={() => void handleLessonCancellation(myApplication.id)}
+              className="w-full rounded-xl border border-red-300 bg-white px-4 py-3 text-sm font-bold text-red-700 disabled:opacity-50"
+            >
+              {cancellationActionId === myApplication.id ? "キャンセル処理中…" : "取り下げ済みのレッスンをキャンセルする"}
+            </button>
+          )}
         </section>
       )}
 
@@ -887,6 +944,16 @@ export default function LessonDetailPage() {
                               <button type="button" disabled={completionActionId===application.id} onClick={() => void handleCompletionReport(application.id)} className="rounded-lg bg-blue-700 px-3 py-2 text-xs font-bold text-white disabled:opacity-50">完了を報告</button>
                               <button type="button" disabled={completionActionId===application.id} onClick={() => void handleCompletionDispute(application.id)} className="rounded-lg border border-amber-400 bg-white px-3 py-2 text-xs font-bold text-amber-800 disabled:opacity-50">異議申し立て</button>
                             </div>
+                          )}
+                          {offer.status === "withdrawn" && !application.completedAt && !application.completionDisputedAt && (
+                            <button
+                              type="button"
+                              disabled={Boolean(cancellationActionId)}
+                              onClick={() => void handleLessonCancellation(application.id)}
+                              className="w-full rounded-lg border border-red-300 bg-white px-3 py-2 text-xs font-bold text-red-700 disabled:opacity-50"
+                            >
+                              {cancellationActionId === application.id ? "キャンセル処理中…" : "取り下げ済みのレッスンをキャンセルする"}
+                            </button>
                           )}
                         </div>
                       )}
