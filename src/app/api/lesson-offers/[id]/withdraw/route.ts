@@ -130,6 +130,8 @@ export async function POST(
       success: true,
       alreadyWithdrawn: data.already_withdrawn ?? false,
       rejectedCount: data.rejected_count ?? 0,
+      cancelledCount: data.cancelled_count ?? 0,
+      refundTotal: data.refund_total ?? 0,
       notificationPending,
     });
   } catch (error) {
