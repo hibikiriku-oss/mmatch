@@ -99,9 +99,9 @@ export async function GET(request: NextRequest) {
         if (!blockers.some(x => x.id === a.id)) blockers.push({ id: a.id, title: req?.title || "バンド応募", description: "バンドの未処理応募を取り下げてください", href: "/performer/matches", category: "バンド応募" });
       }
 
-      const { data: lessons, error: lessonError } = await supabase.from("lesson_applications").select("id,status,lesson_offers(title)").eq("applicant_performer_id", performerId).in("status", ["pending", "matched"]);
+      const { data: lessons, error: lessonError } = await supabase.from("lesson_applications").select("id,status,lesson_offer_id,lesson_offers(title)").eq("applicant_performer_id", performerId).in("status", ["pending", "matched"]);
       if (lessonError) throw lessonError;
-      for (const l of lessons ?? []) blockers.push({ id: l.id, title: (l as any).lesson_offers?.title || "レッスン", description: l.status === "matched" ? "成立済みレッスンを完了してください" : "レッスン応募を取り下げてください", href: "/performer/matches", category: "レッスン" });
+      for (const l of lessons ?? []) blockers.push({ id: l.id, title: (l as any).lesson_offers?.title || "レッスン", description: l.status === "matched" ? "成立済みレッスンを完了してください" : "レッスン応募を取り下げてください", href: "/performer/lesson/" + l.lesson_offer_id, category: "レッスン" });
 
       const { data: teachingOffers, error: teachingOfferError } = await supabase.from("lesson_offers").select("id,title").eq("performer_id", performerId);
       if (teachingOfferError) throw teachingOfferError;
@@ -109,7 +109,7 @@ export async function GET(request: NextRequest) {
       if (teachingOfferIds.length) {
         const { data: teachingLessons, error: teachingLessonError } = await supabase.from("lesson_applications").select("id,status,lesson_offer_id").in("lesson_offer_id", teachingOfferIds).in("status", ["pending", "matched"]);
         if (teachingLessonError) throw teachingLessonError;
-        for (const l of teachingLessons ?? []) blockers.push({ id: l.id, title: "自分が講師のレッスン", description: l.status === "matched" ? "成立済みレッスンを完了してください" : "未処理のレッスン応募に回答してください", href: "/performer/lesson", category: "レッスン" });
+        for (const l of teachingLessons ?? []) blockers.push({ id: l.id, title: "自分が講師のレッスン", description: l.status === "matched" ? "成立済みレッスンを完了してください" : "未処理のレッスン応募に回答してください", href: "/performer/lesson/" + l.lesson_offer_id, category: "レッスン" });
       }
 
       const { data: offers, error: offerError } = await supabase.from("lesson_offers").select("id,title").eq("performer_id", performerId).eq("status", "open");
