@@ -228,6 +228,7 @@ export async function PUT(request: NextRequest) {
           "performance_reward_fee_percent",
           "lesson_match_fee_percent",
           "coin_purchase_yen_per_coin",
+          "rating_match_fee_multiplier",
           "updated_at",
           "updated_by_line_user_id",
         ].join(", ")
