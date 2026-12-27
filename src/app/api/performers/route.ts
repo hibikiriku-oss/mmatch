@@ -161,6 +161,7 @@ export async function GET(request: NextRequest) {
           .from("reviews")
           .select("reviewee_id, rating")
           .in("reviewee_id", userIds)
+          .is("rating_target_band_id", null)
           .in("match_id", completedMatchIds);
 
       if (reviewError) {
