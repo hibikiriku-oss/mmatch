@@ -66,6 +66,9 @@ $migration$;
 DO $migration$
 DECLARE
   v_definition text;
+  v_marker text;
+  v_replacement text;
+  v_marker_position integer;
 BEGIN
   SELECT pg_get_functiondef(
     'public.accept_application_with_coins_pre_reward_fee_v48(uuid,uuid,uuid)'::regprocedure
@@ -104,10 +107,9 @@ BEGIN
     '     OR v_rating_multiplier < 0 OR v_rating_multiplier > 100'
   );
 
-  v_definition := replace(
-    v_definition,
-    '  IF v_event THEN' || chr(10) ||
-    '    SELECT CASE WHEN v_request_type = ''rental''',
+  v_marker := '  IF v_event THEN' || chr(10) ||
+    '    SELECT CASE WHEN v_request_type = ''rental''';
+  v_replacement :=
     '  IF v_application_band_id IS NOT NULL THEN' || chr(10) ||
     '    SELECT COALESCE(SUM(r.rating), 0)::bigint INTO v_rating_total' || chr(10) ||
     '    FROM public.reviews r WHERE r.rating_target_band_id = v_application_band_id;' || chr(10) ||
@@ -120,8 +122,14 @@ BEGIN
     '    RAISE EXCEPTION ''評価連動手数料が上限を超えています。管理者にお問い合わせください'';' || chr(10) ||
     '  END IF;' || chr(10) ||
     '  v_required_match_fee := v_required_match_fee + v_rating_fee::integer;' || chr(10) ||
-    '  IF v_event THEN' || chr(10) ||
-    '    SELECT CASE WHEN v_request_type = ''rental'''
+    v_marker;
+  v_marker_position := strpos(v_definition, v_marker);
+  IF v_marker_position = 0 THEN
+    RAISE EXCEPTION 'Unable to find facility match fee block; refusing unsafe migration';
+  END IF;
+  v_definition := overlay(
+    v_definition placing v_replacement
+    from v_marker_position for char_length(v_marker)
   );
 
   IF position('v_rating_multiplier' IN v_definition) = 0
