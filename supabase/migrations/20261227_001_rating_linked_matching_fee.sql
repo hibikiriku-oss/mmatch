@@ -52,12 +52,6 @@ BEGIN
     RAISE EXCEPTION 'Unable to add band-specific review target; refusing unsafe migration';
   END IF;
 
-  IF position('v_rating_multiplier' IN v_definition) = 0
-     OR position('rating_target_band_id' IN v_definition) = 0
-     OR position('v_rating_fee' IN v_definition) = 0 THEN
-    RAISE EXCEPTION 'Unable to add rating-linked matching fee logic; refusing unsafe migration';
-  END IF;
-
   EXECUTE v_definition;
 END
 $migration$;
@@ -86,8 +80,7 @@ BEGIN
     '  v_required_match_fee integer := 100;' || chr(10) ||
     '  v_rating_multiplier numeric := 1.00;' || chr(10) ||
     '  v_rating_total bigint := 0;' || chr(10) ||
-    '  v_rating_fee bigint := 0;' || chr(10) ||
-    '  v_rating_user_id uuid;'
+    '  v_rating_fee bigint := 0;'
   );
 
   v_definition := replace(
@@ -126,6 +119,12 @@ BEGIN
     '  IF v_event THEN' || chr(10) ||
     '    SELECT CASE WHEN v_request_type = ''rental'''
   );
+
+  IF position('v_rating_multiplier' IN v_definition) = 0
+     OR position('rating_target_band_id' IN v_definition) = 0
+     OR position('v_rating_fee' IN v_definition) = 0 THEN
+    RAISE EXCEPTION 'Unable to add rating-linked matching fee logic; refusing unsafe migration';
+  END IF;
 
   EXECUTE v_definition;
 END
