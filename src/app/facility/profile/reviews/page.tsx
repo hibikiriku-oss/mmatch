@@ -31,7 +31,7 @@ function renderStars(rating: number) {
 
 export default function FacilityReviewsPage() {
   const router = useRouter();
-  const returnHome = () => router.push("/facility/home");
+  const returnHome = () => router.push("/facility/mypage");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [reviewData, setReviewData] = useState<ReviewData | null>(null);
@@ -72,7 +72,7 @@ export default function FacilityReviewsPage() {
   return (
     <main className="min-h-screen bg-gray-50">
       <div className="mx-auto max-w-md px-4 py-6">
-        <button type="button" onClick={returnHome} className="text-sm text-gray-500">← 施設ホームに戻る</button>
+        <button type="button" onClick={returnHome} className="text-sm text-gray-500">← マイページに戻る</button>
         <header className="mb-6 mt-6">
           <h1 className="mt-1 text-2xl font-bold">受け取った評価</h1>
           <p className="mt-2 text-sm text-gray-500">演奏者から受け取った施設への評価とコメントを確認できます。</p>
@@ -82,7 +82,7 @@ export default function FacilityReviewsPage() {
         ) : error ? (
           <section className="rounded-2xl border border-red-200 bg-white p-5">
             <p className="text-sm text-red-600">{error}</p>
-            <button type="button" onClick={returnHome} className="mt-4 w-full rounded-xl bg-black p-3 font-bold text-white">施設ホームに戻る</button>
+            <button type="button" onClick={returnHome} className="mt-4 w-full rounded-xl bg-black p-3 font-bold text-white">マイページに戻る</button>
           </section>
         ) : !reviewData || reviewData.review_count === 0 ? (
           <section className="rounded-2xl bg-white p-6 text-center">
