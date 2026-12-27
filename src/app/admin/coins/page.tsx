@@ -1496,6 +1496,8 @@ function CoinRateSettingsPanel({ token: _token }: { token: string }) {
         setError(
           field.integer
             ? `${field.label}は${field.min.toLocaleString()}〜${field.max.toLocaleString()}の整数で入力してください。`
+            : field.key === "rating_match_fee_multiplier"
+            ? `${field.label}は0〜100倍の範囲で小数第2位まで入力してください。`
             : `${field.label}は0〜100の範囲で小数第2位まで入力してください。`
         );
         return;
