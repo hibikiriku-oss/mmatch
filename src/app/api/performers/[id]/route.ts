@@ -160,6 +160,7 @@ export async function GET(
           .from("reviews")
           .select("match_id, rating, comment, created_at")
           .eq("reviewee_id", performer.user_id)
+          .is("rating_target_band_id", null)
           .in("match_id", completedMatchIds)
           .order("created_at", { ascending: false });
 

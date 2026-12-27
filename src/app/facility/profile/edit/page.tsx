@@ -576,7 +576,7 @@ export default function FacilityProfileEditPage() {
 
         </form>
 
-        {facilityId && <><div className="mt-6"><MediaAssetManager scopeType="facility_profile" scopeId={facilityId} title="プロフィール紹介画像" /></div><ProfileVideoManager profileType="facility" profileId={facilityId} /></>}
+        {facilityId && <><div className="mt-6"><MediaAssetManager scopeType="facility_profile" scopeId={facilityId} title="プロフィール紹介画像" /></div><div className="mt-6 rounded-xl border border-blue-100 bg-blue-50 p-4"><p className="text-sm font-bold text-blue-900">プロフィール動画について</p><p className="mt-1 text-sm leading-6 text-blue-800">プロフィール動画の掲載には月額50コインが必要です。初回有効化時に50コインを消費し、以後は月ごとに更新されます。</p></div><ProfileVideoManager profileType="facility" profileId={facilityId} /></>}
 
         <div className="mt-6 bg-gray-50 border border-gray-100 rounded-2xl p-5">
 <div className="bg-gray-50 border-t border-gray-100 p-5">

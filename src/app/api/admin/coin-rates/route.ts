@@ -20,6 +20,8 @@ const FIXED_RATE_FIELDS = [
   "coin_purchase_yen_per_coin",
 ] as const;
 
+const RATING_MULTIPLIER_FIELDS = ["rating_match_fee_multiplier"] as const;
+
 const PERCENT_RATE_FIELDS = [
   "completion_fee_percent",
   "performance_reward_fee_percent",
@@ -29,6 +31,7 @@ const PERCENT_RATE_FIELDS = [
 const ALL_RATE_FIELDS = [
   ...FIXED_RATE_FIELDS,
   ...PERCENT_RATE_FIELDS,
+  ...RATING_MULTIPLIER_FIELDS,
 ];
 
 const NO_STORE_HEADERS = {
@@ -94,6 +97,7 @@ export async function GET(request: NextRequest) {
           "performance_reward_fee_percent",
           "lesson_match_fee_percent",
           "coin_purchase_yen_per_coin",
+          "rating_match_fee_multiplier",
           "updated_at",
           "updated_by_line_user_id",
         ].join(", ")
@@ -191,6 +195,20 @@ export async function PUT(request: NextRequest) {
       values[field] = value;
     }
 
+    for (const field of RATING_MULTIPLIER_FIELDS) {
+      const value = input[field];
+      if (
+        typeof value !== "number" ||
+        !Number.isFinite(value) ||
+        value < 0 ||
+        value > 100 ||
+        Math.round(value * 100) !== value * 100
+      ) {
+        return jsonError(`${field} は0〜100倍の範囲で小数第2位まで指定してください。`, 400);
+      }
+      values[field] = value;
+    }
+
     const { data, error } = await supabase
       .from("coin_rate_settings")
       .update({
@@ -210,6 +228,7 @@ export async function PUT(request: NextRequest) {
           "performance_reward_fee_percent",
           "lesson_match_fee_percent",
           "coin_purchase_yen_per_coin",
+          "rating_match_fee_multiplier",
           "updated_at",
           "updated_by_line_user_id",
         ].join(", ")

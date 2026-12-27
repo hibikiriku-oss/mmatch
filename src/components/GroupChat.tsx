@@ -11,6 +11,8 @@ type Message = {
   created_at: string;
   sender_name: string;
   isMine: boolean;
+  edited_at?: string | null;
+  deleted_at?: string | null;
 };
 
 type Props = {
@@ -41,6 +43,9 @@ export default function GroupChat({ scopeType, scopeId, title, backPath }: Props
   const [loadingOlder, setLoadingOlder] = useState(false);
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
+  const [editingMessageId, setEditingMessageId] = useState<string | null>(null);
+  const [editingText, setEditingText] = useState("");
+  const [updatingMessage, setUpdatingMessage] = useState(false);
   const [error, setError] = useState("");
   const containerRef = useRef<HTMLDivElement | null>(null);
   const endRef = useRef<HTMLDivElement | null>(null);
@@ -124,6 +129,30 @@ export default function GroupChat({ scopeType, scopeId, title, backPath }: Props
     }
   }
 
+  async function changeMessage(messageId: string, action: "edit" | "delete", message = "") {
+    if (updatingMessage) return;
+    if (action === "delete" && !window.confirm("このメッセージを削除しますか？")) return;
+    setUpdatingMessage(true);
+    setError("");
+    try {
+      const response = await fetch(`/api/group-chats/${scopeType}/${scopeId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token()}` },
+        body: JSON.stringify({ messageId, action, message }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "メッセージを変更できませんでした。");
+      const updated = data.message as Message;
+      setMessages((previous) => previous.map((item) => item.id === messageId ? { ...item, ...updated } : item));
+      setEditingMessageId(null);
+      setEditingText("");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "メッセージを変更できませんでした。");
+    } finally {
+      setUpdatingMessage(false);
+    }
+  }
+
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const message = messageText.trim();
@@ -177,9 +206,25 @@ export default function GroupChat({ scopeType, scopeId, title, backPath }: Props
               <div className="flex max-w-[85%] flex-col">
                 {!item.isMine && <p className="mb-1 px-1 text-xs text-gray-500">{item.sender_name}</p>}
                 <div className={`rounded-2xl px-4 py-3 shadow-sm ${item.isMine ? "rounded-br-md bg-black text-white" : "rounded-bl-md border border-gray-100 bg-white"}`}>
-                  <p className="whitespace-pre-wrap break-words text-sm leading-6">{item.message}</p>
+                  {editingMessageId === item.id ? (
+                    <div className="w-full min-w-52">
+                      <textarea value={editingText} onChange={(event) => setEditingText(event.target.value)} maxLength={1000} rows={3} disabled={updatingMessage} className="w-full rounded-lg bg-white p-2 text-sm text-gray-900" />
+                      <div className="mt-2 flex justify-end gap-2">
+                        <button type="button" onClick={() => { setEditingMessageId(null); setEditingText(""); }} disabled={updatingMessage} className="rounded-lg border border-white/40 px-3 py-1 text-xs">キャンセル</button>
+                        <button type="button" onClick={() => void changeMessage(item.id, "edit", editingText)} disabled={updatingMessage || !editingText.trim()} className="rounded-lg bg-white px-3 py-1 text-xs font-bold text-black">{updatingMessage ? "保存中…" : "保存"}</button>
+                      </div>
+                    </div>
+                  ) : (
+                    <p className="whitespace-pre-wrap break-words text-sm leading-6">{item.message}</p>
+                  )}
                 </div>
-                <p className={`mt-1 px-1 text-[11px] text-gray-400 ${item.isMine ? "text-right" : ""}`}>{formatTime(item.created_at)}</p>
+                {item.isMine && canPost && !item.deleted_at && editingMessageId !== item.id && (
+                  <div className="mt-1 flex justify-end gap-3 px-1">
+                    <button type="button" onClick={() => { setEditingMessageId(item.id); setEditingText(item.message); }} className="text-[11px] text-blue-600">編集</button>
+                    <button type="button" onClick={() => void changeMessage(item.id, "delete")} disabled={updatingMessage} className="text-[11px] text-red-600">削除</button>
+                  </div>
+                )}
+                <p className={`mt-1 px-1 text-[11px] text-gray-400 ${item.isMine ? "text-right" : ""}`}>{formatTime(item.created_at)}{item.edited_at && !item.deleted_at ? " ・ 編集済み" : ""}</p>
               </div>
             </div>
           ))}

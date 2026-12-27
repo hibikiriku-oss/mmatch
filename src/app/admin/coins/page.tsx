@@ -1245,6 +1245,7 @@ type CoinRateDraft = {
   completion_fee_percent: string;
   free_lesson_match_fee_coins: string;
   performance_reward_fee_percent: string;
+  rating_match_fee_multiplier: string;
   lesson_match_fee_percent: string;
   coin_purchase_yen_per_coin: string;
 };
@@ -1286,12 +1287,22 @@ const COIN_RATE_FIELDS: CoinRateField[] = [
   {
     key: "match_fee_coins",
     label: "施設側マッチング成立手数料",
-    description: "マッチング成立時に施設から徴収。演奏者の応募料とは別の手数料",
+    description: "マッチング成立時に施設から徴収。演奏者の応募料とは別の基本手数料",
     unit: "コイン",
     min: 1,
     max: 1000000,
     step: 1,
     integer: true,
+  },
+  {
+    key: "rating_match_fee_multiplier",
+    label: "評価連動倍率（施設側成立手数料への加算）",
+    description: "演奏者またはバンドが受けた評価の星数合計に、この倍率を掛けたコインを基本手数料に加算します。バンド応募ではバンド自身の評価のみを集計します。",
+    unit: "倍",
+    min: 0,
+    max: 100,
+    step: 0.01,
+    integer: false,
   },
   {
     key: "completion_fee_percent",
@@ -1352,6 +1363,7 @@ const DEFAULT_COIN_RATE_DRAFT: CoinRateDraft = {
   completion_fee_percent: "1",
   free_lesson_match_fee_coins: "5",
   performance_reward_fee_percent: "10",
+  rating_match_fee_multiplier: "1",
   lesson_match_fee_percent: "10",
   coin_purchase_yen_per_coin: "10",
 };
@@ -1418,6 +1430,9 @@ function CoinRateSettingsPanel({ token: _token }: { token: string }) {
         performance_reward_fee_percent: String(
           saved.performance_reward_fee_percent ?? 10
         ),
+        rating_match_fee_multiplier: String(
+          saved.rating_match_fee_multiplier ?? 1
+        ),
         lesson_match_fee_percent: String(
           saved.lesson_match_fee_percent ?? 10
         ),
@@ -1481,6 +1496,8 @@ function CoinRateSettingsPanel({ token: _token }: { token: string }) {
         setError(
           field.integer
             ? `${field.label}は${field.min.toLocaleString()}〜${field.max.toLocaleString()}の整数で入力してください。`
+            : field.key === "rating_match_fee_multiplier"
+            ? `${field.label}は0〜100倍の範囲で小数第2位まで入力してください。`
             : `${field.label}は0〜100の範囲で小数第2位まで入力してください。`
         );
         return;
@@ -1495,6 +1512,7 @@ function CoinRateSettingsPanel({ token: _token }: { token: string }) {
         `直接依頼料：${numericRates.direct_invitation_fee_coins} コイン\n` +
         `施設側成立手数料：${numericRates.match_fee_coins} コイン\n` +
         `演奏案件の成立時報酬手数料：${numericRates.performance_reward_fee_percent}%\n` +
+        `評価連動倍率：${numericRates.rating_match_fee_multiplier}倍\n` +
         `演奏完了時の手数料率（成立時徴収済みは対象外）：${numericRates.completion_fee_percent}%\n` +
         `無料レッスン：${numericRates.free_lesson_match_fee_coins} コイン / 人\n` +
         `レッスン講師手数料：${numericRates.lesson_match_fee_percent}%\n` +
@@ -1549,6 +1567,9 @@ function CoinRateSettingsPanel({ token: _token }: { token: string }) {
         performance_reward_fee_percent: String(
           saved.performance_reward_fee_percent ?? 10
         ),
+        rating_match_fee_multiplier: String(
+          saved.rating_match_fee_multiplier ?? 1
+        ),
         lesson_match_fee_percent: String(
           saved.lesson_match_fee_percent ?? 10
         ),
@@ -1581,7 +1602,7 @@ function CoinRateSettingsPanel({ token: _token }: { token: string }) {
 
       <p className="mt-2 text-sm leading-6 text-gray-600">
         各機能で消費するコイン数や手数料率を設定します。
-        固定料金は1〜1,000,000コイン、割合は0〜100%で指定できます。
+        固定料金は1〜1,000,000コイン、割合は0〜100%、評価連動倍率は0〜100倍（0.01刻み）で指定できます。
       </p>
 
       {error && (

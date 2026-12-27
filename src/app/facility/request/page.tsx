@@ -814,6 +814,13 @@ export default function FacilityRequestPage() {
             <p className="text-center text-xs text-gray-400 mt-3 leading-relaxed">
               登録した依頼は「自分の依頼」から確認できます。
             </p>
+            <button
+              type="button"
+              onClick={() => router.push("/facility/home")}
+              className="mt-4 w-full rounded-2xl border border-gray-300 bg-white p-4 font-bold text-gray-700"
+            >
+              ホームに戻る
+            </button>
           </div>
         </form>
       </div>
