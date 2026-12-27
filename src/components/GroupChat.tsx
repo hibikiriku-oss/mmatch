@@ -218,7 +218,7 @@ export default function GroupChat({ scopeType, scopeId, title, backPath }: Props
                     <p className="whitespace-pre-wrap break-words text-sm leading-6">{item.message}</p>
                   )}
                 </div>
-                {item.isMine && !item.deleted_at && editingMessageId !== item.id && (
+                {item.isMine && canPost && !item.deleted_at && editingMessageId !== item.id && (
                   <div className="mt-1 flex justify-end gap-3 px-1">
                     <button type="button" onClick={() => { setEditingMessageId(item.id); setEditingText(item.message); }} className="text-[11px] text-blue-600">編集</button>
                     <button type="button" onClick={() => void changeMessage(item.id, "delete")} disabled={updatingMessage} className="text-[11px] text-red-600">削除</button>
