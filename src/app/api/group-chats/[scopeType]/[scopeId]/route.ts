@@ -184,7 +184,7 @@ export async function GET(request: NextRequest, context: Params) {
     const before = request.nextUrl.searchParams.get("before");
     const beforeId = request.nextUrl.searchParams.get("beforeId");
     let query = supabase.from("group_chat_messages")
-      .select("id, sender_user_id, message, created_at")
+      .select("id, sender_user_id, message, created_at, edited_at, deleted_at")
       .eq("room_id", access.roomId)
       .order("created_at", { ascending: false })
       .order("id", { ascending: false })
@@ -216,7 +216,8 @@ export async function GET(request: NextRequest, context: Params) {
     const senderMap = new Map((senders ?? []).map((sender) => [sender.id, sender.display_name]));
     return NextResponse.json({
       messages: messages.map((row) => ({
-        id: row.id, message: row.message, created_at: row.created_at,
+        id: row.id, message: row.deleted_at ? "このメッセージは削除されました" : row.message, created_at: row.created_at,
+        edited_at: row.edited_at, deleted_at: row.deleted_at,
         sender_name: senderMap.get(row.sender_user_id) || "参加者",
         isMine: row.sender_user_id === auth.user.id,
       })),
@@ -245,14 +246,63 @@ export async function POST(request: NextRequest, context: Params) {
 
     const { data, error } = await supabase.from("group_chat_messages")
       .insert({ room_id: access.roomId, sender_user_id: auth.user.id, message })
-      .select("id, sender_user_id, message, created_at").single();
+      .select("id, sender_user_id, message, created_at, edited_at, deleted_at").single();
     if (error?.code === "P0001") return fail("投稿資格が変更されたため送信できません。画面を更新してください。", 403);
     if (error) throw error;
     return NextResponse.json({
-      message: { id: data.id, message: data.message, created_at: data.created_at, sender_name: "自分", isMine: true },
+      message: { id: data.id, message: data.message, created_at: data.created_at, edited_at: data.edited_at, deleted_at: data.deleted_at, sender_name: "自分", isMine: true },
     }, { status: 201, headers: NO_STORE });
   } catch (error) {
     logSafeServerError("グループチャット送信APIエラー:", error);
     return fail("メッセージを送信できませんでした。", 500);
+  }
+}
+
+export async function PATCH(request: NextRequest, context: Params) {
+  try {
+    const auth = await authenticate(request);
+    if ("response" in auth) return auth.response;
+    const { scopeType, scopeId } = await context.params;
+    if (!["live_event", "lesson_offer"].includes(scopeType) || !UUID.test(scopeId)) return fail("チャットの指定が正しくありません。", 400);
+
+    const body = await request.json().catch(() => null);
+    if (!body || typeof body !== "object" || Array.isArray(body)) return fail("変更内容が正しくありません。", 400);
+    const messageId = typeof body.messageId === "string" ? body.messageId.trim() : "";
+    const action = body.action === "delete" ? "delete" : body.action === "edit" ? "edit" : "";
+    const message = typeof body.message === "string" ? body.message.trim() : "";
+    if (!UUID.test(messageId) || !action) return fail("変更対象の指定が正しくありません。", 400);
+    if (action === "edit" && (!message || message.length > 1000)) return fail("メッセージは1〜1000文字で入力してください。", 400);
+
+    const access = await resolveMembership(scopeType as "live_event" | "lesson_offer", scopeId, auth.user.id, auth.performer.id);
+    if (!access || access.member.access_mode !== "write") return fail("このチャットではメッセージを変更できません。", 403);
+
+    const updates = action === "delete"
+      ? { deleted_at: new Date().toISOString() }
+      : { message, edited_at: new Date().toISOString() };
+    const { data, error } = await supabase.from("group_chat_messages")
+      .update(updates)
+      .eq("id", messageId)
+      .eq("room_id", access.roomId)
+      .eq("sender_user_id", auth.user.id)
+      .is("deleted_at", null)
+      .select("id, message, created_at, edited_at, deleted_at")
+      .maybeSingle();
+    if (error) throw error;
+    if (!data) return fail("自分のメッセージが見つからないか、すでに削除されています。", 404);
+
+    return NextResponse.json({
+      message: {
+        id: data.id,
+        message: data.deleted_at ? "このメッセージは削除されました" : data.message,
+        created_at: data.created_at,
+        edited_at: data.edited_at,
+        deleted_at: data.deleted_at,
+        sender_name: "自分",
+        isMine: true,
+      },
+    }, { headers: NO_STORE });
+  } catch (error) {
+    logSafeServerError("グループチャット変更APIエラー:", error);
+    return fail("メッセージを変更できませんでした。", 500);
   }
 }
