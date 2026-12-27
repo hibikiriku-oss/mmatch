@@ -9,7 +9,7 @@ ALTER TABLE public.coin_rate_settings
 
 ALTER TABLE public.reviews
   ADD COLUMN IF NOT EXISTS rating_target_band_id uuid
-  REFERENCES public.bands(id) ON DELETE SET NULL;
+  REFERENCES public.bands(id) ON DELETE RESTRICT;
 
 CREATE INDEX IF NOT EXISTS reviews_rating_target_band_id_idx
   ON public.reviews (rating_target_band_id)
@@ -46,6 +46,17 @@ BEGIN
     '    p_reviewee_id,' || chr(10) || '    p_rating,',
     '    p_reviewee_id,' || chr(10) || '    CASE WHEN p_reviewer_id = v_match.facility_user_id THEN v_match.band_id ELSE NULL END,' || chr(10) || '    p_rating,'
   );
+
+  IF position('rating_target_band_id' IN v_definition) = 0
+     OR position('m.band_id' IN v_definition) = 0 THEN
+    RAISE EXCEPTION 'Unable to add band-specific review target; refusing unsafe migration';
+  END IF;
+
+  IF position('v_rating_multiplier' IN v_definition) = 0
+     OR position('rating_target_band_id' IN v_definition) = 0
+     OR position('v_rating_fee' IN v_definition) = 0 THEN
+    RAISE EXCEPTION 'Unable to add rating-linked matching fee logic; refusing unsafe migration';
+  END IF;
 
   EXECUTE v_definition;
 END
