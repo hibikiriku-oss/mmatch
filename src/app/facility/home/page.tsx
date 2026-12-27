@@ -400,17 +400,6 @@ export default function FacilityHomePage() {
               </p>
             </button>
 
-            {/* 受け取った評価 */}
-            <button
-              type="button"
-              onClick={() => router.push("/facility/profile/reviews")}
-              className="bg-white border border-gray-200 rounded-2xl p-4 text-left shadow-sm active:scale-[0.99] transition"
-            >
-              <div className="text-2xl">⭐</div>
-              <div className="mt-3 font-bold text-gray-900">受け取った評価</div>
-              <p className="mt-1 text-xs leading-relaxed text-gray-500">演奏者からの評価とコメントを確認できます</p>
-            </button>
-
             {/* マイページ */}
             <button
               type="button"
