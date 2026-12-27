@@ -65,6 +65,12 @@ const menuLinks: Record<AccountRole, MenuLink[]> = {
       href: "/facility/calendar",
     },
     {
+      icon: "⭐",
+      title: "受け取った評価",
+      description: "演奏者からの評価とコメントを確認できます。",
+      href: "/facility/profile/reviews",
+    },
+    {
       icon: "🏢",
       title: "施設プロフィール",
       description: "施設名・種類・住所・紹介文などを編集できます。",
