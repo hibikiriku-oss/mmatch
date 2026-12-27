@@ -7,6 +7,10 @@ ALTER TABLE public.coin_rate_settings
   ADD CONSTRAINT coin_rate_settings_rating_match_fee_multiplier_check
   CHECK (rating_match_fee_multiplier >= 0 AND rating_match_fee_multiplier <= 100);
 
+-- Preview environments may have schema without the singleton settings row.
+INSERT INTO public.coin_rate_settings (id) VALUES (1)
+ON CONFLICT (id) DO NOTHING;
+
 ALTER TABLE public.reviews
   ADD COLUMN IF NOT EXISTS rating_target_band_id uuid
   REFERENCES public.bands(id) ON DELETE RESTRICT;
