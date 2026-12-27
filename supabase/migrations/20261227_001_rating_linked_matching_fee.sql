@@ -24,6 +24,7 @@ BEGIN
   SELECT pg_get_functiondef(
     'public.create_review_with_reward(uuid,uuid,uuid,integer,text)'::regprocedure
   ) INTO v_definition;
+  v_definition := replace(v_definition, chr(13), '');
 
   IF position('m.performer_id,' || chr(10) || '    m.status' IN v_definition) = 0
      OR position('reviewee_id,' || chr(10) || '    rating,' IN v_definition) = 0 THEN
@@ -60,6 +61,7 @@ BEGIN
   SELECT pg_get_functiondef(
     'public.accept_application_with_coins_pre_reward_fee_v48(uuid,uuid,uuid)'::regprocedure
   ) INTO v_definition;
+  v_definition := replace(v_definition, chr(13), '');
 
   IF position('v_required_match_fee integer := 100;' IN v_definition) = 0
      OR position('IF v_event THEN' IN v_definition) = 0
