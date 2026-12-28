@@ -7,6 +7,8 @@ const supabase = createLazySupabaseClient();
 function isAlwaysAllowed(pathname: string) {
   return (
     pathname === "/maintenance" ||
+    pathname === "/facility/profile/edit" ||
+    pathname === "/performer/profile/edit" ||
     pathname.startsWith("/admin") ||
     pathname === "/api/maintenance/status" ||
     pathname.startsWith("/api/admin/") ||
