@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createLazySupabaseClient } from "@/lib/supabase-server";
-import { verifyLineIdToken } from "@/lib/line-auth";
+import { verifyLineBearerToken } from "@/lib/line-auth";
 import { getAdminActiveRoleContextForIdentity, readAdminRoleCookie } from "@/lib/admin-role-context";
 export const dynamic = "force-dynamic";
 const supabase = createLazySupabaseClient();
@@ -10,7 +10,7 @@ export async function GET(request: NextRequest) {
     const authorization = request.headers.get("authorization") ?? "";
     const token = authorization.match(/^Bearer\s+(.+)$/i)?.[1]?.trim() ?? "";
     if (!token) return NextResponse.json({ error: "ログインが必要です" }, { status: 401, headers: NO_STORE });
-    const verified = await verifyLineIdToken(token);
+    const verified = await verifyLineBearerToken(token);
     if (!verified?.userId) return NextResponse.json({ error: "本人確認に失敗しました" }, { status: 401, headers: NO_STORE });
     const { data: user, error } = await supabase.from("users").select("id").eq("line_user_id", verified.userId).eq("account_status", "active").maybeSingle();
     if (error || !user) return NextResponse.json({ error: "ユーザー情報を確認できません" }, { status: error ? 500 : 404, headers: NO_STORE });
