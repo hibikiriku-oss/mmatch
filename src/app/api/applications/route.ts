@@ -426,6 +426,9 @@ export async function POST(request: NextRequest) {
 
       userId = user.id;
     }
+    const restrictionResponse = await enforceUserRestriction(userId, "partial");
+    if (restrictionResponse) return restrictionResponse;
+
     const {
       data: performer,
       error: performerError,
