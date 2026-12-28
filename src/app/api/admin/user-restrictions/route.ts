@@ -45,7 +45,56 @@ export async function GET(request: NextRequest) {
   }
   const { data, error } = await query;
   if (error) return json({ error: "ユーザー検索に失敗しました。" }, 500);
-  return json({ users: data ?? [] });
+
+  const now = new Date();
+  const nowIso = now.toISOString();
+  const userIds = (data ?? []).map((user) => user.id);
+  const { data: restrictionRows, error: restrictionError } = userIds.length
+    ? await supabase.from("user_restrictions")
+        .select("user_id, restriction_level, starts_at, expires_at")
+        .in("user_id", userIds)
+    : { data: [], error: null };
+  if (restrictionError) {
+    console.error("ユーザー一覧の制限状態取得エラー:", restrictionError.code ?? "UNKNOWN");
+    return json({ error: "ユーザーの制限状態を取得できません。" }, 500);
+  }
+
+  const restrictionByUserId = new Map((restrictionRows ?? []).map((row) => {
+    const isActive =
+      row.restriction_level !== "none" &&
+      (!row.starts_at || new Date(row.starts_at).getTime() <= now.getTime()) &&
+      (!row.expires_at || new Date(row.expires_at).getTime() > now.getTime());
+    return [row.user_id, { restriction_level: row.restriction_level, expires_at: row.expires_at, is_active: isActive }];
+  }));
+
+  const users = (data ?? []).map((user) => ({
+    ...user,
+    restriction: restrictionByUserId.get(user.id) ?? {
+      restriction_level: "none", expires_at: null, is_active: false,
+    },
+  })).sort((a, b) => {
+    const priority = (user: typeof a) => {
+      if (!user.restriction.is_active) return 3;
+      if (user.restriction.restriction_level === "full") return 0;
+      if (user.restriction.restriction_level === "partial") return 1;
+      if (user.restriction.restriction_level === "warning") return 2;
+      return 3;
+    };
+    return priority(a) - priority(b);
+  });
+
+  const { count: restrictedCount, error: countError } = await supabase
+    .from("user_restrictions")
+    .select("user_id", { count: "exact", head: true })
+    .in("restriction_level", ["partial", "full"])
+    .lte("starts_at", nowIso)
+    .or("expires_at.is.null,expires_at.gt." + nowIso);
+  if (countError) {
+    console.error("利用制限者数取得エラー:", countError.code ?? "UNKNOWN");
+    return json({ error: "利用制限者数を取得できません。" }, 500);
+  }
+
+  return json({ users, restrictedCount: restrictedCount ?? 0 });
 }
 
 export async function POST(request: NextRequest) {
