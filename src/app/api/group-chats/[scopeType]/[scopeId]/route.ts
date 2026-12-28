@@ -234,6 +234,8 @@ export async function POST(request: NextRequest, context: Params) {
   try {
     const auth = await authenticate(request);
     if ("response" in auth) return auth.response;
+    const restrictionResponse = await enforceUserRestriction(auth.user.id, "partial");
+    if (restrictionResponse) return restrictionResponse;
     const { scopeType, scopeId } = await context.params;
     if (!["live_event", "lesson_offer"].includes(scopeType) || !UUID.test(scopeId)) return fail("チャットの指定が正しくありません。", 400);
     const body = await request.json().catch(() => null);
