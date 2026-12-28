@@ -265,6 +265,8 @@ export async function PATCH(request: NextRequest, context: Params) {
   try {
     const auth = await authenticate(request);
     if ("response" in auth) return auth.response;
+    const restriction = await enforceUserRestriction(auth.user.id, "full");
+    if (restriction) return restriction;
     const { scopeType, scopeId } = await context.params;
     if (!["live_event", "lesson_offer"].includes(scopeType) || !UUID.test(scopeId)) return fail("チャットの指定が正しくありません。", 400);
 
