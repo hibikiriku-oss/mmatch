@@ -12,6 +12,7 @@ import {
   proxyUnauthorizedResponse,
 } from "@/lib/proxy-operation";
 import { normalizeRequiredStringArray } from "@/lib/profile-input";
+import { enforceUserRestriction } from "@/lib/user-restrictions";
 
 const supabase = createLazySupabaseClient(undefined);
 
