@@ -20,9 +20,10 @@ CREATE TABLE IF NOT EXISTS public.user_restrictions (
     )
 );
 
+-- Keep audit history even if a user row is eventually hard-deleted.
 CREATE TABLE IF NOT EXISTS public.user_restriction_audit_logs (
   id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-  user_id uuid NOT NULL REFERENCES public.users(id) ON DELETE CASCADE,
+  user_id uuid NOT NULL,
   previous_level text NOT NULL CHECK (previous_level IN ('none', 'warning', 'partial', 'full')),
   new_level text NOT NULL CHECK (new_level IN ('none', 'warning', 'partial', 'full')),
   reason text NOT NULL CHECK (length(btrim(reason)) > 0),
@@ -62,6 +63,7 @@ DECLARE
   v_starts_at timestamptz;
 BEGIN
   IF p_user_id IS NULL
+     OR p_restriction_level IS NULL
      OR p_restriction_level NOT IN ('warning', 'partial', 'full', 'none')
      OR p_reason IS NULL
      OR length(btrim(p_reason)) = 0
@@ -96,14 +98,16 @@ BEGIN
       reason = v_reason,
       starts_at = v_starts_at,
       expires_at = CASE WHEN v_new_level = 'none' THEN NULL ELSE p_expires_at END,
-      updated_by_line_user_id = p_admin_line_user_id,
+      updated_by_line_user_id = btrim(p_admin_line_user_id),
       updated_at = now()
   WHERE user_id = p_user_id;
 
   INSERT INTO public.user_restriction_audit_logs (
     user_id, previous_level, new_level, reason, expires_at, admin_line_user_id
   ) VALUES (
-    p_user_id, v_previous_level, v_new_level, btrim(p_reason), p_expires_at, btrim(p_admin_line_user_id)
+    p_user_id, v_previous_level, v_new_level, btrim(p_reason),
+    CASE WHEN v_new_level = 'none' THEN NULL ELSE p_expires_at END,
+    btrim(p_admin_line_user_id)
   );
 
   RETURN jsonb_build_object(
@@ -113,7 +117,7 @@ BEGIN
     'reason', v_reason,
     'starts_at', v_starts_at,
     'expires_at', CASE WHEN v_new_level = 'none' THEN NULL ELSE p_expires_at END,
-    'updated_by_line_user_id', p_admin_line_user_id,
+    'updated_by_line_user_id', btrim(p_admin_line_user_id),
     'updated_at', now()
   );
 END;
