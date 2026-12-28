@@ -62,7 +62,7 @@ export default function WithdrawalPage() {
         <h1 className="mt-6 text-2xl font-bold text-gray-900">退会手続き</h1>
         <p className="mt-3 text-sm leading-6 text-gray-600">メンテナンス中のため、通常のプロフィール編集や各種機能はご利用いただけません。退会前の未処理項目の確認と退会手続きのみ行えます。</p>
         {error ? <div className="mt-5 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">{error}</div> : null}
-        {ready && !error ? <WithdrawalPreflight onProceed={withdraw} disabled={busy} skipProxySession /> : null}
+        {ready && !error ? <WithdrawalPreflight onProceed={withdraw} disabled={busy} skipProxySession maintenanceMode /> : null}
         {!ready && !error ? <p className="mt-5 text-sm text-gray-500">LINE認証を確認しています…</p> : null}
         <p className="mt-5 text-xs leading-5 text-gray-500">管理者アカウントは退会できません。退会条件の最終確認はサーバー側でも行われます。</p>
       </section>
