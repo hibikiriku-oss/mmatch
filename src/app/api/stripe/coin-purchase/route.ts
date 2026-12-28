@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { createHash } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
 import { verifyLineBearerToken } from "@/lib/line-auth";
+import { enforceUserRestriction } from "@/lib/user-restrictions";
 import {
   StripeRequestError,
   assertStripeEventMode,
@@ -339,6 +340,9 @@ export async function POST(request: NextRequest) {
         { status: 401, headers: noStore },
       );
     }
+
+    const restriction = await enforceUserRestriction(user.id, "full");
+    if (restriction) return restriction;
 
     processingStage = "load_purchase_settings";
     const settings = await getPurchaseSettings();

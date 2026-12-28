@@ -362,6 +362,10 @@ export async function POST(request: NextRequest) {
 export async function PATCH(request: NextRequest) {
   try {
     const auth = await getFacilityUser(request);
+    if (auth.user) {
+      const restriction = await enforceUserRestriction(auth.user.id, "partial");
+      if (restriction) return restriction;
+    }
 
     if (request.cookies.has(PROXY_SESSION_COOKIE) && !auth.proxyContext) {
       return proxyUnauthorizedResponse();
