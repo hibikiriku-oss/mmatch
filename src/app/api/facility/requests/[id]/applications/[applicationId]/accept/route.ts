@@ -333,6 +333,50 @@ export async function POST(
       );
     }
 
+    // 応募者本人、またはバンド応募の場合は所属メンバーのいずれかが
+    // 利用制限中なら、新規マッチング（採用）を成立させない。
+    if (application.performer_id) {
+      const { data: applicant, error: applicantError } = await supabase
+        .from("performers")
+        .select("user_id")
+        .eq("id", application.performer_id)
+        .maybeSingle();
+
+      if (applicantError || !applicant?.user_id) {
+        logDatabaseError("採用対象演奏者の利用状態取得エラー", applicantError);
+        return jsonResponse({ error: "応募者の利用状態を確認できませんでした。" }, 503);
+      }
+
+      const applicantRestriction = await enforceUserRestriction(applicant.user_id, "partial");
+      if (applicantRestriction) return applicantRestriction;
+    } else if (application.band_id) {
+      const { data: bandMembers, error: bandMembersError } = await supabase
+        .from("band_members")
+        .select("performer_id")
+        .eq("band_id", application.band_id)
+        .eq("status", "active");
+
+      if (bandMembersError || !bandMembers?.length) {
+        logDatabaseError("採用対象バンドメンバー取得エラー", bandMembersError);
+        return jsonResponse({ error: "バンド応募者の利用状態を確認できませんでした。" }, 503);
+      }
+
+      const { data: memberPerformers, error: memberPerformersError } = await supabase
+        .from("performers")
+        .select("user_id")
+        .in("id", bandMembers.map((member) => member.performer_id));
+
+      if (memberPerformersError || !memberPerformers?.length) {
+        logDatabaseError("採用対象バンドアカウント取得エラー", memberPerformersError);
+        return jsonResponse({ error: "バンド応募者の利用状態を確認できませんでした。" }, 503);
+      }
+
+      for (const member of memberPerformers) {
+        const memberRestriction = await enforceUserRestriction(member.user_id, "partial");
+        if (memberRestriction) return memberRestriction;
+      }
+    }
+
     // バンド応募なのにバンドIDがない不整合データは採用しない
     if (
       application.source === "band_apply" &&
