@@ -25,6 +25,7 @@ export default function MaintenancePage() {
         <p className="mt-6 text-xs text-slate-400">ご不便をおかけしますが、再開までしばらくお待ちください。</p>
         <div className="mt-7 flex flex-wrap justify-center gap-3">
           <a href="/withdrawal" className="inline-flex rounded-xl border border-slate-300 px-4 py-3 text-sm font-semibold text-slate-700">退会手続き</a>
+          <a href="/admin/coins" className="inline-flex rounded-xl border border-slate-300 px-4 py-3 text-sm font-semibold text-slate-700">管理者メニューへ戻る</a>
         </div>
       </section>
     </main>
