@@ -3,6 +3,7 @@ import { createLazySupabaseClient } from "@/lib/supabase-server";
 import { verifyLineIdToken } from "@/lib/line-auth";
 import { getAdminActiveRoleContextForIdentity } from "@/lib/admin-role-context";
 import { logSafeServerError } from "@/lib/safe-server-log";
+import { enforceUserRestriction } from "@/lib/user-restrictions";
 
 export const dynamic = "force-dynamic";
 
@@ -233,6 +234,8 @@ export async function POST(request: NextRequest, context: Params) {
   try {
     const auth = await authenticate(request);
     if ("response" in auth) return auth.response;
+    const restrictionResponse = await enforceUserRestriction(auth.user.id, "partial");
+    if (restrictionResponse) return restrictionResponse;
     const { scopeType, scopeId } = await context.params;
     if (!["live_event", "lesson_offer"].includes(scopeType) || !UUID.test(scopeId)) return fail("チャットの指定が正しくありません。", 400);
     const body = await request.json().catch(() => null);
@@ -262,6 +265,8 @@ export async function PATCH(request: NextRequest, context: Params) {
   try {
     const auth = await authenticate(request);
     if ("response" in auth) return auth.response;
+    const restriction = await enforceUserRestriction(auth.user.id, "full");
+    if (restriction) return restriction;
     const { scopeType, scopeId } = await context.params;
     if (!["live_event", "lesson_offer"].includes(scopeType) || !UUID.test(scopeId)) return fail("チャットの指定が正しくありません。", 400);
 

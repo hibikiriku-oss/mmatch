@@ -5,6 +5,7 @@ import { logSafeServerError } from "@/lib/safe-server-log";
 import { createLazySupabaseClient } from "@/lib/supabase-server";
 import { verifyLineIdToken } from "@/lib/line-auth";
 import { drainLineNotificationOutbox } from "@/lib/line-notification-outbox";
+import { enforceUserRestriction } from "@/lib/user-restrictions";
 
 const supabase = createLazySupabaseClient(undefined);
 
@@ -43,7 +44,7 @@ async function getCurrentPerformer(lineUserId: string) {
     );
   }
 
-  return performer;
+  return performer ? { ...performer, userId: user.id } : null;
 }
 
 function normalizeStringArray(value: unknown): string[] | null {
@@ -290,6 +291,9 @@ const performer = await getCurrentPerformer(verified.userId);
         { status: 403 }
       );
     }
+
+    const restriction = await enforceUserRestriction(performer.userId, "partial");
+    if (restriction) return restriction;
 
     const body = await request.json();
 

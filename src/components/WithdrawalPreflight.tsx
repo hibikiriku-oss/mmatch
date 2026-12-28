@@ -7,7 +7,7 @@ import { requireLineIdToken } from "@/lib/require-line-id-token";
 
 type Blocker = { id: string; title: string; description: string; href: string; category: string };
 
-export default function WithdrawalPreflight({ onProceed, disabled }: { onProceed: () => void; disabled?: boolean }) {
+export default function WithdrawalPreflight({ onProceed, disabled, skipProxySession = false, maintenanceMode = false }: { onProceed: () => void; disabled?: boolean; skipProxySession?: boolean; maintenanceMode?: boolean }) {
   const router = useRouter();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -20,12 +20,17 @@ export default function WithdrawalPreflight({ onProceed, disabled }: { onProceed
     setChecked(false);
     try {
       const headers: Record<string, string> = {};
-      const sessionResponse = await fetch("/api/proxy-operation/session", { cache: "no-store" });
-      const session = await sessionResponse.json();
-      if (!sessionResponse.ok) throw new Error(session.error || "代理操作状態を確認できませんでした");
-      if (session.active !== true) {
+      if (skipProxySession) {
         const token = requireLineIdToken(liff.getIDToken());
         headers.Authorization = `Bearer ${token}`;
+      } else {
+        const sessionResponse = await fetch("/api/proxy-operation/session", { cache: "no-store" });
+        const session = await sessionResponse.json();
+        if (!sessionResponse.ok) throw new Error(session.error || "代理操作状態を確認できませんでした");
+        if (session.active !== true) {
+          const token = requireLineIdToken(liff.getIDToken());
+          headers.Authorization = `Bearer ${token}`;
+        }
       }
       const response = await fetch("/api/account/withdrawal-preflight", { headers, cache: "no-store" });
       const data = await response.json();
@@ -47,7 +52,7 @@ export default function WithdrawalPreflight({ onProceed, disabled }: { onProceed
         <div className="flex items-center justify-between gap-3">
           <div>
             <p className="font-bold text-gray-900">退会前の未処理項目</p>
-            <p className="mt-1 text-xs text-gray-500">退会前に必要な対応を確認します。各項目から対象画面を開けます。</p>
+            <p className="mt-1 text-xs text-gray-500">退会前に必要な対応を確認します。</p>
           </div>
           <button type="button" onClick={() => void load()} disabled={loading || disabled} className="shrink-0 rounded-lg border border-gray-300 bg-white px-3 py-2 text-xs font-bold disabled:opacity-50">再確認</button>
         </div>
@@ -64,7 +69,7 @@ export default function WithdrawalPreflight({ onProceed, disabled }: { onProceed
                     <p className="mt-1 text-sm font-bold text-gray-900">{item.title}</p>
                     <p className="mt-1 text-xs leading-5 text-gray-600">{item.description}</p>
                   </div>
-                  <button type="button" onClick={() => router.push(item.href)} className="shrink-0 rounded-lg border border-gray-300 px-3 py-2 text-xs font-bold text-gray-800">対象を開く</button>
+                  {maintenanceMode ? <span className="shrink-0 text-xs text-gray-500">メンテナンス解除後に対応できます</span> : <button type="button" onClick={() => router.push(item.href)} className="shrink-0 rounded-lg border border-gray-300 px-3 py-2 text-xs font-bold text-gray-800">対象を開く</button>}
                 </div>
               </div>
             ))}

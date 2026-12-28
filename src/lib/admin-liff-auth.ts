@@ -93,7 +93,7 @@ async function initializeLiff(): Promise<void> {
     const promise = liff
       .init({
         liffId,
-        withLoginOnExternalBrowser: true,
+        // 自動ログインは無効化し、未ログイン時は下の liff.login() で現在URLを戻り先に指定する。
       })
       .then(() => {
         console.info("[Admin LIFF診断] 初期化完了", {

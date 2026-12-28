@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { verifyLineIdToken } from "@/lib/line-auth";
+import { enforceUserRestriction } from "@/lib/user-restrictions";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -45,6 +46,9 @@ export async function POST(request: NextRequest) {
     if (userError || !user) {
       return NextResponse.json({ error: "有効なユーザーが見つかりません" }, { status: 404 });
     }
+
+    const restriction = await enforceUserRestriction(user.id, "full");
+    if (restriction) return restriction;
 
     const { data, error } = await supabase.rpc(
       action === "subscribe"

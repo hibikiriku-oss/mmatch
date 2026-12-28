@@ -95,6 +95,7 @@ export default function AdminCoinsPage() {
   const [notice, setNotice] = useState("");
   const [switchingRole, setSwitchingRole] = useState(false);
   const [pendingApprovalCount, setPendingApprovalCount] = useState<number | null>(null);
+  const [restrictedUserCount, setRestrictedUserCount] = useState<number | null>(null);
 
   const [keyword, setKeyword] = useState("");
   const [users, setUsers] = useState<AdminUser[]>([]);
@@ -265,6 +266,21 @@ export default function AdminCoinsPage() {
           const approvalsData = await approvalsResponse.json().catch(() => ({}));
           if (active && typeof approvalsData.pendingCount === "number") {
             setPendingApprovalCount(approvalsData.pendingCount);
+          }
+        }
+
+        const restrictionsResponse = await fetch("/api/admin/user-restrictions", {
+          headers,
+          cache: "no-store",
+        });
+        if (restrictionsResponse.status === 401) {
+          handleUnauthorized();
+          return;
+        }
+        if (restrictionsResponse.ok) {
+          const restrictionsData = await restrictionsResponse.json().catch(() => ({}));
+          if (active && typeof restrictionsData.restrictedCount === "number") {
+            setRestrictedUserCount(restrictionsData.restrictedCount);
           }
         }
 
@@ -662,6 +678,13 @@ export default function AdminCoinsPage() {
             </a>
             <a href="/admin/information" className="inline-flex rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-sm font-bold text-blue-900">インフォメーション管理</a>
             <a href="/admin/map-usage" className="inline-flex rounded-xl border border-indigo-200 bg-indigo-50 px-4 py-3 text-sm font-bold text-indigo-900">地図利用制限</a>
+            <a href="/admin/maintenance" className="inline-flex rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm font-bold text-amber-900">メンテナンス管理</a>
+            <a href="/admin/user-restrictions" className="inline-flex items-center rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-bold text-rose-900">
+              <span>ユーザー利用制限</span>
+              <span className="ml-2 inline-flex min-w-6 items-center justify-center rounded-full bg-rose-200 px-2 py-0.5 text-xs font-bold tabular-nums text-rose-900">
+                {restrictedUserCount === null ? "—" : restrictedUserCount}
+              </span>
+            </a>
 
             <a
               href="/admin/simulator"

@@ -2,6 +2,7 @@ import { isAllowedDescription } from "@/lib/description-validation";
 import { NextRequest, NextResponse } from "next/server";
 import { createLazySupabaseClient } from "@/lib/supabase-server";
 import { verifyLineIdToken } from "@/lib/line-auth";
+import { enforceUserRestriction } from "@/lib/user-restrictions";
 
 const supabase = createLazySupabaseClient(undefined);
 const levels = ["初心者", "アマ", "プロ"];
@@ -18,7 +19,7 @@ async function currentPerformer(request: NextRequest) {
   const { data: performer, error } = await supabase.from("performers").select("id").eq("user_id", user.id).maybeSingle();
   if (error) throw error;
   if (!performer) return { error: "演奏者プロフィールが見つかりません。", status: 404 as const };
-  return { performerId: performer.id };
+  return { performerId: performer.id, userId: user.id };
 }
 
 function isDate(value: unknown): value is string {
@@ -51,6 +52,8 @@ export async function POST(request: NextRequest) {
   try {
     const auth = await currentPerformer(request);
     if ("error" in auth) return NextResponse.json({ error: auth.error }, { status: auth.status });
+    const restriction = await enforceUserRestriction(auth.userId, "partial");
+    if (restriction) return restriction;
     const body = await request.json();
     const title = typeof body.title === "string" ? body.title.trim() : "";
     const description = typeof body.description === "string" ? body.description.trim() : "";

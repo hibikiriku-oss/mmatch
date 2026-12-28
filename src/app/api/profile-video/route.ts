@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { verifyLineIdToken } from "@/lib/line-auth";
+import { enforceUserRestriction } from "@/lib/user-restrictions";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -91,6 +92,8 @@ export async function POST(request: NextRequest) {
   try {
     const auth = await authenticate(request);
     if (!auth) return jsonNoStore({ error: "ログインが必要です" }, { status: 401 });
+    const restriction = await enforceUserRestriction(auth.userId, "partial");
+    if (restriction) return restriction;
     const body = await request.json().catch(() => null);
     const profileType = body?.profileType as ProfileType;
     const profileId = typeof body?.profileId === "string" ? body.profileId : "";
@@ -113,6 +116,8 @@ export async function DELETE(request: NextRequest) {
   try {
     const auth = await authenticate(request);
     if (!auth) return jsonNoStore({ error: "ログインが必要です" }, { status: 401 });
+    const restriction = await enforceUserRestriction(auth.userId, "partial");
+    if (restriction) return restriction;
     const body = await request.json().catch(() => null);
     const profileType = body?.profileType as ProfileType;
     const profileId = typeof body?.profileId === "string" ? body.profileId : "";

@@ -5,6 +5,7 @@ import {
   enqueueLineNotification,
 } from "@/lib/line-notification-outbox";
 import { verifyLineIdToken } from "@/lib/line-auth";
+import { enforceUserRestriction } from "@/lib/user-restrictions";
 import {
   PROXY_SESSION_COOKIE,
   getProxyOperationContext,
@@ -109,6 +110,9 @@ export async function POST(
       userId = user.id;
     }
 
+    const restriction = await enforceUserRestriction(userId, "partial");
+    if (restriction) return restriction;
+
     // ----------------------------------------
     // 2. 演奏者情報を取得
     // ----------------------------------------
@@ -179,6 +183,19 @@ export async function POST(
         { status: 404 }
       );
     }
+
+    // 依頼元施設が利用制限中なら、直接依頼の承諾・マッチングも成立させない。
+    const facilityRelation = Array.isArray(performanceRequest.facilities)
+      ? performanceRequest.facilities[0]
+      : performanceRequest.facilities;
+    if (!facilityRelation?.user_id) {
+      return NextResponse.json(
+        { error: "依頼元施設の利用状態を確認できませんでした" },
+        { status: 503 }
+      );
+    }
+    const facilityRestriction = await enforceUserRestriction(facilityRelation.user_id, "partial");
+    if (facilityRestriction) return facilityRestriction;
 
     // ----------------------------------------
     // 4. 代理操作の監査ログ

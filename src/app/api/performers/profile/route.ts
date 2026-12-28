@@ -12,6 +12,7 @@ import {
   proxyUnauthorizedResponse,
 } from "@/lib/proxy-operation";
 import { normalizeRequiredStringArray } from "@/lib/profile-input";
+import { enforceUserRestriction } from "@/lib/user-restrictions";
 
 const supabase = createLazySupabaseClient(undefined);
 
@@ -291,6 +292,9 @@ export async function PATCH(request: NextRequest) {
         return privateJson({ error: "演奏者ロールを選択してください" }, { status: adminRole.ok ? 403 : adminRole.response.status });
       }
     }
+
+    const restrictionResponse = await enforceUserRestriction(userId, "partial");
+    if (restrictionResponse) return restrictionResponse;
 
     let body: Record<string, unknown>;
 

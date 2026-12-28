@@ -9,6 +9,7 @@ import {
 } from "@/lib/proxy-operation";
 
 import { enforceAdminRoleForRequest } from "@/lib/admin-role-context";
+import { enforceUserRestriction } from "@/lib/user-restrictions";
 function privateJson(body: unknown, init?: ResponseInit) {
   const headers = new Headers(init?.headers);
   headers.set("Cache-Control", "no-store, no-cache, must-revalidate");
@@ -117,7 +118,7 @@ async function getAuthenticatedPerformer(request: NextRequest) {
     };
   }
 
-  return { performerId: performer.id };
+  return { performerId: performer.id, userId: user.id };
 }
 
 export async function GET(request: NextRequest) {
@@ -315,6 +316,9 @@ export async function POST(request: NextRequest) {
     if ("error" in auth) {
       return auth.error;
     }
+
+    const restriction = await enforceUserRestriction(auth.userId, "partial");
+    if (restriction) return restriction;
 
     let body: unknown;
 

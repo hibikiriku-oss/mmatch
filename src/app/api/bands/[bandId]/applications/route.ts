@@ -2,6 +2,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { verifyLineIdToken } from "@/lib/line-auth";
+import { enforceUserRestriction } from "@/lib/user-restrictions";
 import { drainLineNotificationOutbox } from "@/lib/line-notification-outbox";
 import {
   PROXY_SESSION_COOKIE,
@@ -356,6 +357,9 @@ export async function POST(
       return auth.error;
     }
 
+    const restriction = await enforceUserRestriction(auth.user.id, "partial");
+    if (restriction) return restriction;
+
     let body: unknown;
 
     try {
@@ -471,7 +475,7 @@ export async function POST(
       error: performanceRequestError,
     } = await supabase
       .from("performance_requests")
-      .select("id, status, request_type, reward, application_deadline")
+      .select("id, status, request_type, reward, application_deadline, facility_id")
       .eq("id", input.requestId)
       .maybeSingle();
 
@@ -490,6 +494,24 @@ export async function POST(
         { status: 409 }
       );
     }
+
+    // 募集元施設が利用制限中の場合、バンドからの新規応募も受け付けない。
+    const { data: requestFacility, error: requestFacilityError } = await supabase
+      .from("facilities")
+      .select("user_id")
+      .eq("id", performanceRequest.facility_id)
+      .maybeSingle();
+
+    if (requestFacilityError || !requestFacility?.user_id) {
+      console.error("バンド応募の募集元施設取得エラー:", requestFacilityError);
+      return privateJson(
+        { error: "募集元施設の利用状態を確認できませんでした" },
+        { status: 503 }
+      );
+    }
+
+    const facilityRestriction = await enforceUserRestriction(requestFacility.user_id, "partial");
+    if (facilityRestriction) return facilityRestriction;
 
     if (performanceRequest.request_type === "session") {
       return privateJson(

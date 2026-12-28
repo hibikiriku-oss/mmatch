@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createLazySupabaseClient } from "@/lib/supabase-server";
 import { verifyLineIdToken } from "@/lib/line-auth";
+import { enforceUserRestriction } from "@/lib/user-restrictions";
 import { drainLineNotificationOutbox } from "@/lib/line-notification-outbox";
 
 function privateJson(body: unknown, init?: ResponseInit) {
@@ -461,6 +462,9 @@ const lineUserId = verified.userId;
       );
     }
 
+    const restriction = await enforceUserRestriction(user.id, "partial");
+    if (restriction) return restriction;
+
     // 申し込む本人の演奏者プロフィールを特定
     const { data: performer, error: performerError } =
       await supabase
@@ -494,6 +498,38 @@ const lineUserId = verified.userId;
         { status: 404 }
       );
     }
+
+    // 募集者が利用制限中の場合、他ユーザーからの新規レッスン応募も受け付けない。
+    const { data: lessonOffer, error: lessonOfferError } = await supabase
+      .from("lesson_offers")
+      .select("id, performer_id")
+      .eq("id", lessonOfferId)
+      .maybeSingle();
+
+    if (lessonOfferError || !lessonOffer) {
+      console.error("レッスン募集者の確認エラー", lessonOfferError);
+      return privateJson(
+        { success: false, error: "レッスン募集を確認できませんでした" },
+        { status: lessonOfferError ? 503 : 404 }
+      );
+    }
+
+    const { data: lessonOwner, error: lessonOwnerError } = await supabase
+      .from("performers")
+      .select("user_id")
+      .eq("id", lessonOffer.performer_id)
+      .maybeSingle();
+
+    if (lessonOwnerError || !lessonOwner?.user_id) {
+      console.error("レッスン募集者アカウント取得エラー", lessonOwnerError);
+      return privateJson(
+        { success: false, error: "レッスン募集者の利用状態を確認できませんでした" },
+        { status: 503 }
+      );
+    }
+
+    const ownerRestriction = await enforceUserRestriction(lessonOwner.user_id, "partial");
+    if (ownerRestriction) return ownerRestriction;
 
     // 既存のDB関数による応募・コイン精算処理を維持
     const { data, error } = await supabase.rpc(

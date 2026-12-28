@@ -25,7 +25,7 @@ export default function AdminRoleSelectPage() {
       try {
         const liffId = process.env.NEXT_PUBLIC_LIFF_ID;
         if (!liffId) throw new Error("LIFF設定がありません");
-        await liff.init({ liffId, withLoginOnExternalBrowser: true });
+        await liff.init({ liffId });
         if (!liff.isLoggedIn()) { liff.login({ redirectUri: window.location.href }); return; }
         const token = liff.getIDToken();
         if (!token) throw new Error("LINE本人確認情報を取得できません");

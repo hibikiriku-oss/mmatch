@@ -4,6 +4,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { createLazySupabaseClient } from "@/lib/supabase-server";
 import { verifyLineIdToken } from "@/lib/line-auth";
 import { getAdminActiveRoleContextForIdentity } from "@/lib/admin-role-context";
+import { enforceUserRestriction } from "@/lib/user-restrictions";
 
 const supabase = createLazySupabaseClient(undefined);
 
@@ -76,6 +77,8 @@ export async function POST(request: NextRequest) {
   try {
     const auth = await authenticate(request);
     if (auth.response) return auth.response;
+    const restriction = await enforceUserRestriction(auth.userId, "partial");
+    if (restriction) return restriction;
     const body = await request.json();
     const title = typeof body.title === "string" ? body.title.trim() : "";
     const description = typeof body.description === "string" ? body.description.trim() : null;

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { logSafeServerError } from "@/lib/safe-server-log";
 import { createLazySupabaseClient } from "@/lib/supabase-server";
 import { verifyLineIdToken } from "@/lib/line-auth";
+import { enforceUserRestriction } from "@/lib/user-restrictions";
 
 export const dynamic = "force-dynamic";
 
@@ -324,6 +325,8 @@ export async function POST(
     }
 
     const { currentUser } = authorization;
+    const restrictionResponse = await enforceUserRestriction(currentUser.id, "partial");
+    if (restrictionResponse) return restrictionResponse;
 
     let body: unknown;
 

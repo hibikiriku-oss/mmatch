@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { logSafeServerError } from "@/lib/safe-server-log";
 import { createClient } from "@supabase/supabase-js";
 import { verifyLineIdToken } from "@/lib/line-auth";
+import { enforceUserRestriction } from "@/lib/user-restrictions";
 import {
   PROXY_SESSION_COOKIE,
   getProxyOperationContext,
@@ -357,6 +358,7 @@ export async function PATCH(
     }
 
     let performerId: string;
+    let restrictionUserId: string;
 
     if (proxyContext) {
       if (!isSameOriginRequest(request)) {
@@ -399,6 +401,7 @@ export async function PATCH(
       }
 
       performerId = performer.id;
+      restrictionUserId = proxyContext.targetUserId;
     } else {
       const authorization = request.headers.get("authorization");
       const tokenMatch = authorization?.match(/^Bearer\s+(.+)$/i);
@@ -472,7 +475,11 @@ export async function PATCH(
       }
 
       performerId = performer.id;
+      restrictionUserId = user.id;
     }
+
+    const restriction = await enforceUserRestriction(restrictionUserId, "partial");
+    if (restriction) return restriction;
 
     const { data: membership, error: membershipError } = await supabase
       .from("band_members")
@@ -704,6 +711,9 @@ export async function DELETE(
         { status: 404 }
       );
     }
+
+    const restriction = await enforceUserRestriction(user.id, "full");
+    if (restriction) return restriction;
 
     const { data: performer, error: performerError } = await supabase
       .from("performers")

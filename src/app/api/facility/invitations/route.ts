@@ -2,6 +2,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createLazySupabaseClient } from "@/lib/supabase-server";
 import { verifyLineIdToken } from "@/lib/line-auth";
+import { enforceUserRestriction } from "@/lib/user-restrictions";
 import { getAdminActiveRoleContextForIdentity } from "@/lib/admin-role-context";
 import {
   PROXY_SESSION_COOKIE,
@@ -93,6 +94,9 @@ export async function POST(request: NextRequest) {
       userId = normalUser.id;
     }
 
+    const restriction = await enforceUserRestriction(userId, "partial");
+    if (restriction) return restriction;
+
     const body = await request.json();
 
     const requestId = body.request_id;
@@ -181,6 +185,10 @@ export async function POST(request: NextRequest) {
         { status: 404 }
       );
     }
+
+    // 制限対象の演奏者には、施設からの新規直接依頼を送れない。
+    const performerRestriction = await enforceUserRestriction(performer.user_id, "partial");
+    if (performerRestriction) return performerRestriction;
 
     // 演奏者のLINE情報を取得
     const { data: performerUser, error: performerUserError } =

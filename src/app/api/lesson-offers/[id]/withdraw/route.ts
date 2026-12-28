@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { logSafeServerError } from "@/lib/safe-server-log";
 import { createLazySupabaseClient } from "@/lib/supabase-server";
 import { verifyLineIdToken } from "@/lib/line-auth";
+import { enforceUserRestriction } from "@/lib/user-restrictions";
 import { drainLineNotificationOutbox } from "@/lib/line-notification-outbox";
 
 const supabase = createLazySupabaseClient(undefined);
@@ -40,7 +41,7 @@ async function getCurrentPerformer(lineUserId: string) {
     );
   }
 
-  return performer;
+  return performer ? { ...performer, userId: user.id } : null;
 }
 
 export async function POST(
@@ -86,6 +87,9 @@ export async function POST(
         { status: 403 }
       );
     }
+
+    const restriction = await enforceUserRestriction(performer.userId, "full");
+    if (restriction) return restriction;
 
     const { data, error } = await supabase.rpc(
       "withdraw_lesson_offer",

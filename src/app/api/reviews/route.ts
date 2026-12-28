@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { createLazySupabaseClient } from "@/lib/supabase-server";
 import { getAdminActiveRoleContextForIdentity } from "@/lib/admin-role-context";
 import { verifyLineIdToken } from "@/lib/line-auth";
+import { enforceUserRestriction } from "@/lib/user-restrictions";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -253,6 +254,9 @@ export async function POST(request: NextRequest) {
         404
       );
     }
+
+    const restriction = await enforceUserRestriction(user.id, "full");
+    if (restriction) return jsonResponse({ error: "全面的な利用制限中は評価を登録できません。" }, 403);
 
     let body: unknown;
 
