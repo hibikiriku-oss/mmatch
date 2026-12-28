@@ -186,6 +186,10 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    // 制限対象の演奏者には、施設からの新規直接依頼を送れない。
+    const performerRestriction = await enforceUserRestriction(performer.user_id, "partial");
+    if (performerRestriction) return performerRestriction;
+
     // 演奏者のLINE情報を取得
     const { data: performerUser, error: performerUserError } =
       await supabase
