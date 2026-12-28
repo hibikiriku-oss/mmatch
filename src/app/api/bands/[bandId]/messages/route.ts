@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { logSafeServerError } from "@/lib/safe-server-log";
 import { createClient } from "@supabase/supabase-js";
 import { verifyLineIdToken } from "@/lib/line-auth";
+import { enforceUserRestriction } from "@/lib/user-restrictions";
 import {
   PROXY_SESSION_COOKIE,
   getProxyOperationContext,
@@ -149,7 +150,7 @@ async function getAuthenticatedPerformer(
     };
   }
 
-  return { performerId: performer.id, lineUserId: verified.userId };
+  return { performerId: performer.id, userId: user.id, lineUserId: verified.userId };
 }
 
 async function verifyActiveBandMember(
@@ -328,6 +329,9 @@ export async function POST(
     if ("error" in auth) {
       return auth.error;
     }
+
+    const restriction = await enforceUserRestriction(auth.userId, "partial");
+    if (restriction) return restriction;
 
     let body: unknown;
 

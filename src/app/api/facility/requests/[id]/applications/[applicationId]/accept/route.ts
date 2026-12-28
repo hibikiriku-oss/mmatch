@@ -6,6 +6,7 @@ import {
   enqueueLineNotification,
 } from "@/lib/line-notification-outbox";
 import { verifyLineIdToken } from "@/lib/line-auth";
+import { enforceUserRestriction } from "@/lib/user-restrictions";
 import {
   PROXY_SESSION_COOKIE,
   getProxyOperationContext,
@@ -237,6 +238,9 @@ export async function POST(
         404
       );
     }
+
+    const restriction = await enforceUserRestriction(userId, "partial");
+    if (restriction) return restriction;
 
     // ----------------------------------------
     // 5. 施設取得
