@@ -23,7 +23,7 @@ export default function MaintenancePage() {
         <h1 className="text-2xl font-bold text-slate-900">MMatch メンテナンス中</h1>
         <p className="mt-5 whitespace-pre-wrap text-sm leading-7 text-slate-600">{message}</p>
         <p className="mt-6 text-xs text-slate-400">ご不便をおかけしますが、再開までしばらくお待ちください。</p>
-        <a href="/account/withdraw" className="mt-7 inline-flex rounded-xl border border-slate-300 px-4 py-3 text-sm font-semibold text-slate-700">退会手続きはこちら</a>
+        <div className="mt-7 flex flex-wrap justify-center gap-3"><a href="/performer/profile/edit" className="inline-flex rounded-xl border border-slate-300 px-4 py-3 text-sm font-semibold text-slate-700">演奏者の退会手続き</a><a href="/facility/profile/edit" className="inline-flex rounded-xl border border-slate-300 px-4 py-3 text-sm font-semibold text-slate-700">施設の退会手続き</a></div>
       </section>
     </main>
   );
