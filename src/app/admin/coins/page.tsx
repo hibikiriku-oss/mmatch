@@ -662,6 +662,7 @@ export default function AdminCoinsPage() {
             </a>
             <a href="/admin/information" className="inline-flex rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-sm font-bold text-blue-900">インフォメーション管理</a>
             <a href="/admin/map-usage" className="inline-flex rounded-xl border border-indigo-200 bg-indigo-50 px-4 py-3 text-sm font-bold text-indigo-900">地図利用制限</a>
+            <a href="/admin/maintenance" className="inline-flex rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm font-bold text-amber-900">メンテナンス管理</a>
 
             <a
               href="/admin/simulator"
