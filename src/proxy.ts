@@ -2,8 +2,6 @@ import { NextRequest, NextResponse } from "next/server";
 import { createLazySupabaseClient } from "@/lib/supabase-server";
 import { verifyLineIdToken } from "@/lib/line-auth";
 
-export const runtime = "nodejs";
-
 const supabase = createLazySupabaseClient();
 
 function isAlwaysAllowed(pathname: string) {
