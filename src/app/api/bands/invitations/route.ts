@@ -535,6 +535,10 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    // 制限対象の演奏者には、バンドから新規加入招待を送れない。
+    const inviteeRestriction = await enforceUserRestriction(invitee.user_id, "partial");
+    if (inviteeRestriction) return inviteeRestriction;
+
     const { data: existingMember, error: existingMemberError } =
       await supabase
         .from("band_members")
