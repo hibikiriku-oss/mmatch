@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createLazySupabaseClient } from "@/lib/supabase-server";
 import { verifyLineIdToken } from "@/lib/line-auth";
+import { enforceUserRestriction } from "@/lib/user-restrictions";
 import { drainLineNotificationOutbox } from "@/lib/line-notification-outbox";
 
 export const dynamic = "force-dynamic";
@@ -24,6 +25,9 @@ export async function POST(
       .from("users").select("id").eq("line_user_id", verified.userId).eq("account_status", "active").maybeSingle();
     if (userError) throw userError;
     if (!user) return NextResponse.json({ error: "有効なユーザーが見つかりません。" }, { status: 403 });
+
+    const restriction = await enforceUserRestriction(user.id, "full");
+    if (restriction) return restriction;
 
     const { data: performer, error: performerError } = await supabase
       .from("performers").select("id").eq("user_id", user.id).maybeSingle();

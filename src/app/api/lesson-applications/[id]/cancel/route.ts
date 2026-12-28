@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createLazySupabaseClient } from "@/lib/supabase-server";
 import { verifyLineIdToken } from "@/lib/line-auth";
+import { enforceUserRestriction } from "@/lib/user-restrictions";
 import { drainLineNotificationOutbox } from "@/lib/line-notification-outbox";
 
 const supabase = createLazySupabaseClient(undefined);
@@ -21,6 +22,9 @@ export async function POST(
     const { data: user, error: userError } = await supabase
       .from("users").select("id").eq("line_user_id", verified.userId).eq("account_status", "active").single();
     if (userError || !user) return NextResponse.json({ error: "有効なユーザーが見つかりません" }, { status: 404 });
+    const restriction = await enforceUserRestriction(user.id, "full");
+    if (restriction) return restriction;
+
     const { data: performer, error: performerError } = await supabase
       .from("performers").select("id").eq("user_id", user.id).single();
     if (performerError || !performer) return NextResponse.json({ error: "演奏者プロフィールが見つかりません" }, { status: 404 });

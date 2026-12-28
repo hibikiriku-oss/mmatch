@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { createLazySupabaseClient } from "@/lib/supabase-server";
 import { drainLineNotificationOutbox } from "@/lib/line-notification-outbox";
 import { verifyLineIdToken } from "@/lib/line-auth";
+import { enforceUserRestriction } from "@/lib/user-restrictions";
 import {
   PROXY_SESSION_COOKIE,
   getProxyOperationContext,
@@ -92,6 +93,9 @@ export async function POST(
 
       userId = normalUser.id;
     }
+
+    const restriction = await enforceUserRestriction(userId, "full");
+    if (restriction) return restriction;
 
     const { id: matchId } = await context.params;
 
