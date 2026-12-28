@@ -293,6 +293,9 @@ export async function PATCH(request: NextRequest) {
       }
     }
 
+    const restrictionResponse = await enforceUserRestriction(userId, "partial");
+    if (restrictionResponse) return restrictionResponse;
+
     let body: Record<string, unknown>;
 
     try {
