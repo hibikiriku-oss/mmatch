@@ -2,6 +2,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { verifyLineIdToken } from "@/lib/line-auth";
+import { enforceUserRestriction } from "@/lib/user-restrictions";
 import { drainLineNotificationOutbox } from "@/lib/line-notification-outbox";
 import {
   PROXY_SESSION_COOKIE,
@@ -355,6 +356,9 @@ export async function POST(
     if ("error" in auth) {
       return auth.error;
     }
+
+    const restriction = await enforceUserRestriction(auth.user.id, "partial");
+    if (restriction) return restriction;
 
     let body: unknown;
 

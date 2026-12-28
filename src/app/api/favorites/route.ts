@@ -3,6 +3,7 @@ import { logSafeServerError } from "@/lib/safe-server-log";
 import { createLazySupabaseClient } from "@/lib/supabase-server";
 import { verifyLineBearerToken } from "@/lib/line-auth";
 import { getAdminActiveRoleContextForIdentity } from "@/lib/admin-role-context";
+import { enforceUserRestriction } from "@/lib/user-restrictions";
 import { getProxyOperationContextOrThrow, isSameOriginRequest, logProxyOperation } from "@/lib/proxy-operation";
 
 const supabase = createLazySupabaseClient(undefined);
@@ -399,6 +400,8 @@ export async function POST(request: NextRequest) {
     if ("response" in auth) {
       return auth.response;
     }
+    const restriction = await enforceUserRestriction(auth.userId, "full");
+    if (restriction) return restriction;
 
     if (auth.proxyContext && !isSameOriginRequest(request)) {
       return NextResponse.json({ error: "不正なリクエストです" }, { status: 403 });
@@ -529,6 +532,8 @@ export async function PATCH(request: NextRequest) {
   try {
     const auth = await getAuthenticatedUser(request);
     if ("response" in auth) return auth.response;
+    const restriction = await enforceUserRestriction(auth.userId, "full");
+    if (restriction) return restriction;
     if (auth.userType !== "facility" && auth.userType !== "performer") return NextResponse.json({ error: "このアカウントではお気に入りを利用できません" }, { status: 403 });
     if (auth.proxyContext && !isSameOriginRequest(request)) return NextResponse.json({ error: "不正なリクエストです" }, { status: 403 });
     const body = await request.json();
@@ -571,6 +576,8 @@ export async function DELETE(request: NextRequest) {
     if ("response" in auth) {
       return auth.response;
     }
+    const restriction = await enforceUserRestriction(auth.userId, "full");
+    if (restriction) return restriction;
 
     if (auth.proxyContext && !isSameOriginRequest(request)) {
       return NextResponse.json({ error: "不正なリクエストです" }, { status: 403 });

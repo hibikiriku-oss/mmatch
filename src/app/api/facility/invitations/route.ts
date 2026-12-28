@@ -2,6 +2,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createLazySupabaseClient } from "@/lib/supabase-server";
 import { verifyLineIdToken } from "@/lib/line-auth";
+import { enforceUserRestriction } from "@/lib/user-restrictions";
 import { getAdminActiveRoleContextForIdentity } from "@/lib/admin-role-context";
 import {
   PROXY_SESSION_COOKIE,
@@ -92,6 +93,9 @@ export async function POST(request: NextRequest) {
       }
       userId = normalUser.id;
     }
+
+    const restriction = await enforceUserRestriction(userId, "partial");
+    if (restriction) return restriction;
 
     const body = await request.json();
 

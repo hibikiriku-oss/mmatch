@@ -4,6 +4,7 @@ import { createClient } from "@supabase/supabase-js";
 import { verifyLineBearerToken } from "@/lib/line-auth";
 import { getAdminActiveRoleContextForIdentity } from "@/lib/admin-role-context";
 import { drainLineNotificationOutbox } from "@/lib/line-notification-outbox";
+import { enforceUserRestriction } from "@/lib/user-restrictions";
 import {
   PROXY_SESSION_COOKIE,
   getProxyOperationContext,
@@ -127,7 +128,7 @@ async function getAuthenticatedPerformer(request: NextRequest) {
     };
   }
 
-  return { performerId: performer.id, lineUserId: verified.userId };
+  return { performerId: performer.id, userId: user.id, lineUserId: verified.userId };
 }
 
 export async function GET(request: NextRequest) {
@@ -390,6 +391,9 @@ export async function POST(request: NextRequest) {
     if ("error" in auth) {
       return auth.error;
     }
+
+    const restriction = await enforceUserRestriction(auth.userId, "partial");
+    if (restriction) return restriction;
 
     let body: unknown;
 
@@ -688,6 +692,9 @@ export async function PATCH(request: NextRequest) {
       return auth.error;
     }
 
+    const fullRestriction = await enforceUserRestriction(auth.userId, "full");
+    if (fullRestriction) return fullRestriction;
+
     let body: unknown;
 
     try {
@@ -729,6 +736,11 @@ export async function PATCH(request: NextRequest) {
         { error: "承認または拒否を指定してください" },
         { status: 400 }
       );
+    }
+
+    if (input.decision === "accepted") {
+      const partialRestriction = await enforceUserRestriction(auth.userId, "partial");
+      if (partialRestriction) return partialRestriction;
     }
 
     // 回答処理の前に、招待した側と対象バンドを取得する

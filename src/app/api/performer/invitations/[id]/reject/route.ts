@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { createLazySupabaseClient } from "@/lib/supabase-server";
 import { drainLineNotificationOutbox } from "@/lib/line-notification-outbox";
 import { verifyLineIdToken } from "@/lib/line-auth";
+import { enforceUserRestriction } from "@/lib/user-restrictions";
 import {
   PROXY_SESSION_COOKIE,
   getProxyOperationContext,
@@ -114,6 +115,9 @@ export async function POST(
 
       userId = user.id;
     }
+
+    const restriction = await enforceUserRestriction(userId, "full");
+    if (restriction) return restriction;
 
     // ----------------------------------------
     // 2. 演奏者情報を取得
