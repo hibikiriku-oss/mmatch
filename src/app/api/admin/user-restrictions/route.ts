@@ -43,12 +43,42 @@ export async function GET(request: NextRequest) {
     const escaped = keyword.replace(/[\\%_(),]/g, "\\$&");
     query = query.or(`display_name.ilike.%${escaped}%,member_id.ilike.%${escaped}%`);
   }
-  const { data, error } = await query;
+  const { data: recentUsers, error } = await query;
   if (error) return json({ error: "ユーザー検索に失敗しました。" }, 500);
 
   const now = new Date();
   const nowIso = now.toISOString();
-  const userIds = (data ?? []).map((user) => user.id);
+  const { data: activeRestrictionRows, error: activeRestrictionError } = await supabase
+    .from("user_restrictions")
+    .select("user_id, restriction_level, starts_at, expires_at")
+    .in("restriction_level", ["warning", "partial", "full"])
+    .lte("starts_at", nowIso)
+    .or("expires_at.is.null,expires_at.gt." + nowIso);
+  if (activeRestrictionError) {
+    console.error("有効な利用制限の取得エラー:", activeRestrictionError.code ?? "UNKNOWN");
+    return json({ error: "ユーザーの制限状態を取得できません。" }, 500);
+  }
+
+  const activeRestrictionIds = (activeRestrictionRows ?? []).map((row) => row.user_id);
+  let activeUsers: typeof recentUsers = [];
+  if (activeRestrictionIds.length) {
+    let activeUsersQuery = supabase.from("users")
+      .select("id, member_id, display_name, user_type, coin_balance, created_at")
+      .in("id", activeRestrictionIds);
+    if (keyword) {
+      const escaped = keyword.replace(/[\\%_(),]/g, "\\$&");
+      activeUsersQuery = activeUsersQuery.or(`display_name.ilike.%${escaped}%,member_id.ilike.%${escaped}%`);
+    }
+    const { data: foundActiveUsers, error: activeUsersError } = await activeUsersQuery;
+    if (activeUsersError) return json({ error: "制限中ユーザーの情報を取得できません。" }, 500);
+    activeUsers = foundActiveUsers ?? [];
+  }
+
+  const mergedUsers = new Map<string, (typeof recentUsers)[number]>();
+  for (const user of recentUsers ?? []) mergedUsers.set(user.id, user);
+  for (const user of activeUsers) mergedUsers.set(user.id, user);
+  const userIds = Array.from(mergedUsers.keys());
+
   const { data: restrictionRows, error: restrictionError } = userIds.length
     ? await supabase.from("user_restrictions")
         .select("user_id, restriction_level, starts_at, expires_at")
@@ -76,7 +106,7 @@ export async function GET(request: NextRequest) {
     });
   }
 
-  const users = (data ?? []).map((user) => ({
+  const users = Array.from(mergedUsers.values()).map((user) => ({
     ...user,
     restriction: restrictionByUserId.get(user.id) ?? {
       restriction_level: "none", expires_at: null, is_active: false,
@@ -89,7 +119,7 @@ export async function GET(request: NextRequest) {
       if (user.restriction.restriction_level === "warning") return 2;
       return 3;
     };
-    return priority(a) - priority(b);
+    return priority(a) - priority(b) || new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
   });
 
   const { count: restrictedCount, error: countError } = await supabase
