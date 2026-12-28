@@ -11,6 +11,7 @@ import {
 } from "@/lib/proxy-operation";
 
 import { enforceAdminRoleForRequest } from "@/lib/admin-role-context";
+import { enforceUserRestriction } from "@/lib/user-restrictions";
 const supabase = createLazySupabaseClient(undefined);
 
 const UUID_PATTERN =
