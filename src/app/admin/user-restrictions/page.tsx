@@ -3,11 +3,23 @@
 import { useCallback, useEffect, useState } from "react";
 import { getAdminAuthorizationHeaders } from "@/lib/admin-liff-auth";
 
-type User = { id: string; member_id: string | null; display_name: string | null; user_type: string | null; coin_balance: number; created_at: string };
+type User = { id: string; member_id: string | null; display_name: string | null; user_type: string | null; coin_balance: number; created_at: string; restriction?: { restriction_level: "none" | "warning" | "partial" | "full"; expires_at: string | null; is_active: boolean } };
 type Current = { restriction_level: "none" | "warning" | "partial" | "full"; reason: string | null; starts_at: string | null; expires_at: string | null; updated_by_line_user_id: string | null; updated_at: string | null; is_active: boolean };
 type Log = { id: number; previous_level: string; new_level: string; reason: string; expires_at: string | null; admin_line_user_id: string; created_at: string };
 const levelNames: Record<string, string> = { none: "制限なし", warning: "警告のみ", partial: "一部機能制限", full: "全面制限" };
 const userTypeNames: Record<string, string> = { performer: "演奏者", facility: "施設" };
+const restrictionStyles: Record<string, string> = {
+  full: "bg-red-100 text-red-800 ring-red-200",
+  partial: "bg-orange-100 text-orange-800 ring-orange-200",
+  warning: "bg-amber-100 text-amber-800 ring-amber-200",
+};
+const restrictionPriority = (user: User) => {
+  if (!user.restriction?.is_active) return 3;
+  if (user.restriction.restriction_level === "full") return 0;
+  if (user.restriction.restriction_level === "partial") return 1;
+  if (user.restriction.restriction_level === "warning") return 2;
+  return 3;
+};
 
 export default function AdminUserRestrictionsPage() {
   const [keyword, setKeyword] = useState("");
@@ -32,7 +44,8 @@ export default function AdminUserRestrictionsPage() {
       const response = await fetch(`/api/admin/user-restrictions?q=${encodeURIComponent(q)}`, { headers, cache: "no-store" });
       const data = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(data.error || "ユーザー一覧を取得できません。");
-      setUsers(data.users ?? []);
+      const sortedUsers = (data.users ?? []).slice().sort((a: User, b: User) => restrictionPriority(a) - restrictionPriority(b));
+      setUsers(sortedUsers);
     } catch (e) { setError(e instanceof Error ? e.message : "ユーザー一覧を取得できません。"); }
     finally { setLoading(false); }
   }, [authHeaders]);
@@ -86,7 +99,19 @@ export default function AdminUserRestrictionsPage() {
       </form>
       {loading ? <p className="mt-4 text-sm text-slate-500">読み込み中…</p> : <div className="mt-4 divide-y">
         {users.map(user => <button type="button" key={user.id} onClick={() => void loadSelected(user)} className={`w-full rounded-lg px-2 py-3 text-left hover:bg-slate-50 ${selected?.id === user.id ? "bg-blue-50" : ""}`}>
-          <span className="block font-semibold">{user.display_name || "名前未設定"} <span className="text-xs font-normal text-slate-500">({userTypeNames[user.user_type ?? ""] || user.user_type || "未設定"})</span></span>
+          <span className="flex flex-wrap items-center gap-2 font-semibold">
+            <span>{user.display_name || "名前未設定"}</span>
+            <span className="text-xs font-normal text-slate-500">({userTypeNames[user.user_type ?? ""] || user.user_type || "未設定"})</span>
+            {user.restriction?.is_active ? (
+              <span className={`rounded-full px-2 py-0.5 text-xs font-bold ring-1 ${restrictionStyles[user.restriction.restriction_level] || "bg-slate-100 text-slate-700 ring-slate-200"}`}>
+                {levelNames[user.restriction.restriction_level]}
+              </span>
+            ) : user.restriction && user.restriction.restriction_level !== "none" ? (
+              <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-500 ring-1 ring-slate-200">期限切れ：{levelNames[user.restriction.restriction_level]}</span>
+            ) : (
+              <span className="rounded-full bg-slate-50 px-2 py-0.5 text-xs font-medium text-slate-400 ring-1 ring-slate-200">制限なし</span>
+            )}
+          </span>
           <span className="text-xs text-slate-500">会員ID：{user.member_id || "未設定"} ・ 登録：{new Date(user.created_at).toLocaleDateString("ja-JP")}</span>
         </button>)}
         {!users.length && <p className="py-4 text-sm text-slate-500">該当するユーザーはいません。</p>}
