@@ -184,6 +184,19 @@ export async function POST(
       );
     }
 
+    // 依頼元施設が利用制限中なら、直接依頼の承諾・マッチングも成立させない。
+    const facilityRelation = Array.isArray(performanceRequest.facilities)
+      ? performanceRequest.facilities[0]
+      : performanceRequest.facilities;
+    if (!facilityRelation?.user_id) {
+      return NextResponse.json(
+        { error: "依頼元施設の利用状態を確認できませんでした" },
+        { status: 503 }
+      );
+    }
+    const facilityRestriction = await enforceUserRestriction(facilityRelation.user_id, "partial");
+    if (facilityRestriction) return facilityRestriction;
+
     // ----------------------------------------
     // 4. 代理操作の監査ログ
     // ----------------------------------------
