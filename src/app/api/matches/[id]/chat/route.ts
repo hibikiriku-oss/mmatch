@@ -325,6 +325,8 @@ export async function POST(
     }
 
     const { currentUser } = authorization;
+    const restrictionResponse = await enforceUserRestriction(currentUser.id, "partial");
+    if (restrictionResponse) return restrictionResponse;
 
     let body: unknown;
 
