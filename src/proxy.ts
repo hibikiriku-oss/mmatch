@@ -72,7 +72,19 @@ export async function proxy(request: NextRequest) {
     );
   }
 
-  return NextResponse.redirect(new URL("/maintenance", request.url));
+  const maintenanceUrl = new URL("/maintenance", request.url);
+
+  // Preview環境のみ、メンテナンス画面へ転送された元のパスを調査用に付与する。
+  // Productionの画面・遷移・メンテナンス制御には影響させない。
+  if (process.env.VERCEL_ENV === "preview") {
+    maintenanceUrl.searchParams.set("gate_from", pathname);
+    console.info("[Maintenance診断] メンテナンス画面へ転送", {
+      from: pathname,
+      host: request.nextUrl.host,
+    });
+  }
+
+  return NextResponse.redirect(maintenanceUrl);
 }
 
 export const config = {
