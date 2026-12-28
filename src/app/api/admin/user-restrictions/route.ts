@@ -74,7 +74,7 @@ export async function GET(request: NextRequest) {
     activeUsers = foundActiveUsers ?? [];
   }
 
-  const mergedUsers = new Map<string, (typeof recentUsers)[number]>();
+  const mergedUsers = new Map<string, NonNullable<typeof recentUsers>[number]>();
   for (const user of recentUsers ?? []) mergedUsers.set(user.id, user);
   for (const user of activeUsers) mergedUsers.set(user.id, user);
   const userIds = Array.from(mergedUsers.keys());
