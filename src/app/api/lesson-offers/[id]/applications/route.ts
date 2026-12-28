@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createLazySupabaseClient } from "@/lib/supabase-server";
 import { verifyLineIdToken } from "@/lib/line-auth";
+import { enforceUserRestriction } from "@/lib/user-restrictions";
 import { drainLineNotificationOutbox } from "@/lib/line-notification-outbox";
 
 function privateJson(body: unknown, init?: ResponseInit) {
@@ -460,6 +461,9 @@ const lineUserId = verified.userId;
         { status: 404 }
       );
     }
+
+    const restriction = await enforceUserRestriction(user.id, "partial");
+    if (restriction) return restriction;
 
     // 申し込む本人の演奏者プロフィールを特定
     const { data: performer, error: performerError } =

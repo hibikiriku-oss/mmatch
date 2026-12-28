@@ -3,6 +3,7 @@ import { logSafeServerError } from "@/lib/safe-server-log";
 import { createClient } from "@supabase/supabase-js";
 import { verifyLineIdToken } from "@/lib/line-auth";
 import { getAdminActiveRoleContextForIdentity } from "@/lib/admin-role-context";
+import { enforceUserRestriction } from "@/lib/user-restrictions";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -100,6 +101,8 @@ export async function POST(request: NextRequest) {
     const db = serviceClient();
     const user = await authenticate(request, db);
     if (!user) return NextResponse.json({ error: "ログイン状態を確認できません" }, { status: 401 });
+    const restriction = await enforceUserRestriction(user.id, "partial");
+    if (restriction) return restriction;
 
     const form = await request.formData();
     const scope = String(form.get("scopeType") ?? "") as Scope;
@@ -216,6 +219,8 @@ export async function PATCH(request: NextRequest) {
     const db = serviceClient();
     const user = await authenticate(request, db);
     if (!user) return NextResponse.json({ error: "ログイン状態を確認できません" }, { status: 401 });
+    const restriction = await enforceUserRestriction(user.id, "partial");
+    if (restriction) return restriction;
     const body = await request.json().catch(() => ({}));
     const action = body?.action;
     if (action === "set-avatar") {
@@ -262,6 +267,8 @@ export async function DELETE(request: NextRequest) {
     const db = serviceClient();
     const user = await authenticate(request, db);
     if (!user) return NextResponse.json({ error: "ログイン状態を確認できません" }, { status: 401 });
+    const restriction = await enforceUserRestriction(user.id, "partial");
+    if (restriction) return restriction;
     const { assetId } = await request.json().catch(() => ({}));
     if (typeof assetId !== "string" || !UUID.test(assetId)) return NextResponse.json({ error: "画像指定が正しくありません" }, { status: 400 });
     const { data: asset } = await db.from("media_assets").select("id,storage_path,owner_user_id").eq("id", assetId).eq("owner_user_id", user.id).eq("is_deleted", false).maybeSingle();
