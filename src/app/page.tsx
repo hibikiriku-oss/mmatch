@@ -178,6 +178,14 @@ export default function Home() {
           throw new Error("登録済みユーザーの種別が不正です。");
         }
 
+        if (response.status === 503) {
+          const maintenanceData = await response.json().catch(() => ({}));
+          if (maintenanceData.error === "MAINTENANCE") {
+            window.location.replace("/maintenance");
+            return;
+          }
+        }
+
         if (response.status === 401) {
           // サーバー側でも期限切れ／無効と判定された場合は、認証情報を更新して起動し直す。
           forceLiffReauthentication();
