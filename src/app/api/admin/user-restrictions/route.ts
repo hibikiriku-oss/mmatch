@@ -59,13 +59,22 @@ export async function GET(request: NextRequest) {
     return json({ error: "ユーザーの制限状態を取得できません。" }, 500);
   }
 
-  const restrictionByUserId = new Map((restrictionRows ?? []).map((row) => {
+  const restrictionByUserId = new Map<string, {
+    restriction_level: string;
+    expires_at: string | null;
+    is_active: boolean;
+  }>();
+  for (const row of restrictionRows ?? []) {
     const isActive =
       row.restriction_level !== "none" &&
       (!row.starts_at || new Date(row.starts_at).getTime() <= now.getTime()) &&
       (!row.expires_at || new Date(row.expires_at).getTime() > now.getTime());
-    return [row.user_id, { restriction_level: row.restriction_level, expires_at: row.expires_at, is_active: isActive }];
-  }));
+    restrictionByUserId.set(row.user_id, {
+      restriction_level: row.restriction_level,
+      expires_at: row.expires_at,
+      is_active: isActive,
+    });
+  }
 
   const users = (data ?? []).map((user) => ({
     ...user,
