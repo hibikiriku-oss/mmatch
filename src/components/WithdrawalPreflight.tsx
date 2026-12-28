@@ -7,7 +7,7 @@ import { requireLineIdToken } from "@/lib/require-line-id-token";
 
 type Blocker = { id: string; title: string; description: string; href: string; category: string };
 
-export default function WithdrawalPreflight({ onProceed, disabled }: { onProceed: () => void; disabled?: boolean }) {
+export default function WithdrawalPreflight({ onProceed, disabled, skipProxySession = false }: { onProceed: () => void; disabled?: boolean; skipProxySession?: boolean }) {
   const router = useRouter();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -20,12 +20,17 @@ export default function WithdrawalPreflight({ onProceed, disabled }: { onProceed
     setChecked(false);
     try {
       const headers: Record<string, string> = {};
-      const sessionResponse = await fetch("/api/proxy-operation/session", { cache: "no-store" });
-      const session = await sessionResponse.json();
-      if (!sessionResponse.ok) throw new Error(session.error || "代理操作状態を確認できませんでした");
-      if (session.active !== true) {
+      if (skipProxySession) {
         const token = requireLineIdToken(liff.getIDToken());
         headers.Authorization = `Bearer ${token}`;
+      } else {
+        const sessionResponse = await fetch("/api/proxy-operation/session", { cache: "no-store" });
+        const session = await sessionResponse.json();
+        if (!sessionResponse.ok) throw new Error(session.error || "代理操作状態を確認できませんでした");
+        if (session.active !== true) {
+          const token = requireLineIdToken(liff.getIDToken());
+          headers.Authorization = `Bearer ${token}`;
+        }
       }
       const response = await fetch("/api/account/withdrawal-preflight", { headers, cache: "no-store" });
       const data = await response.json();
