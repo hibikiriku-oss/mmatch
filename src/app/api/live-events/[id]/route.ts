@@ -5,6 +5,7 @@ import { createLazySupabaseClient } from "@/lib/supabase-server";
 import { verifyLineIdToken } from "@/lib/line-auth";
 import { getAdminActiveRoleContextForIdentity } from "@/lib/admin-role-context";
 import { notifyLiveEventParticipantThresholds } from "@/lib/live-event-participant-notifications";
+import { enforceUserRestriction } from "@/lib/user-restrictions";
 
 const supabase = createLazySupabaseClient(undefined);
 type Context = { params: Promise<{ id: string }> };
@@ -90,6 +91,12 @@ export async function POST(request: NextRequest, context: Context) {
     const body = await request.json().catch(() => ({}));
     const action = body.action;
     if (!["join", "cancel_participation", "cancel_event"].includes(action)) return NextResponse.json({ error: "操作内容が正しくありません" }, { status: 400 });
+    const fullRestriction = await enforceUserRestriction(auth.userId, "full");
+    if (fullRestriction) return fullRestriction;
+    if (action === "join") {
+      const partialRestriction = await enforceUserRestriction(auth.userId, "partial");
+      if (partialRestriction) return partialRestriction;
+    }
     const rpc = action === "join" ? "join_live_event" : action === "cancel_participation" ? "cancel_live_event_participation" : "cancel_live_event";
     const rpcArgs = action === "cancel_event" ? { p_event_id: id, p_host_performer_id: auth.performerId } : { p_event_id: id, p_performer_id: auth.performerId };
     const { data, error } = await supabase.rpc(rpc, rpcArgs);
@@ -117,6 +124,8 @@ export async function PUT(request: NextRequest, context: Context) {
     if (auth.response) return auth.response;
     const { id } = await context.params;
     if (!uuidPattern.test(id)) return NextResponse.json({ error: "募集IDが正しくありません" }, { status: 400 });
+    const restriction = await enforceUserRestriction(auth.userId, "partial");
+    if (restriction) return restriction;
 
     const body = await request.json().catch(() => ({}));
     const title = typeof body.title === "string" ? body.title.trim() : "";

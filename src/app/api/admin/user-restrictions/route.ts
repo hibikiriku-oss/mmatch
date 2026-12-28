@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createLazySupabaseClient } from "@/lib/supabase-server";
 import { requireAdmin } from "@/lib/admin-auth";
+import { drainLineNotificationOutbox } from "@/lib/line-notification-outbox";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -74,6 +75,9 @@ export async function POST(request: NextRequest) {
     return json({ error: "制限解除時に終了日時は指定できません。" }, 400);
   }
 
+  const { data: targetUser, error: targetUserError } = await supabase.from("users").select("id,line_user_id").eq("id", body.userId).maybeSingle();
+  if (targetUserError || !targetUser) return json({ error: "対象ユーザーが見つかりません。" }, 404);
+
   const { data, error } = await supabase.rpc("set_user_restriction", {
     p_user_id: body.userId,
     p_restriction_level: body.level,
@@ -86,5 +90,21 @@ export async function POST(request: NextRequest) {
     const notFound = error?.message?.includes("USER_NOT_FOUND");
     return json({ error: notFound ? "対象ユーザーが見つかりません。" : "制限状態を保存できませんでした。入力内容とPreview DBの状態を確認してください。" }, notFound ? 404 : 500);
   }
-  return json({ success: true, restriction: data });
+  if (targetUser.line_user_id) {
+    const labels: Record<string, string> = { warning: "警告", partial: "一部機能の利用制限", full: "全面的な利用制限", none: "利用制限の解除" };
+    const expiry = expiresAt ? "\n終了予定：" + new Date(expiresAt).toLocaleString("ja-JP", { timeZone: "Asia/Tokyo" }) : "";
+    const message = "MMatchからのお知らせ\n\nアカウントの状態が「" + labels[String(body.level)] + "」に変更されました。\n理由：" + body.reason.trim() + expiry + "\n\n詳細はホーム画面上部の「！」から確認できます。ご不明な点はお問い合わせから管理者へご連絡ください。";
+    try {
+      const { error: enqueueError } = await supabase.rpc("enqueue_line_messages_notification", {
+        p_event_key: "user_restriction:" + String(body.userId) + ":" + String(data.updated_at ?? Date.now()),
+        p_recipient_line_user_id: targetUser.line_user_id,
+        p_messages: [{ type: "text", text: message }],
+      });
+      if (enqueueError) console.error("利用制限LINE通知の登録に失敗:", enqueueError.code ?? "UNKNOWN");
+      else await drainLineNotificationOutbox(supabase, 5, { maxBatches: 2, maxDurationMs: 5000 });
+    } catch (notificationError) {
+      console.error("利用制限LINE通知エラー:", notificationError instanceof Error ? notificationError.name : "UNKNOWN");
+    }
+  }
+  return json({ success: true, restriction: data, notificationQueued: Boolean(targetUser.line_user_id) });
 }
