@@ -20,7 +20,7 @@ function isAlwaysAllowed(pathname: string) {
 
 async function isAdministratorApiRequest(request: NextRequest) {
   const authorization = request.headers.get("authorization");
-  const token = authorization?.match(/^Bearer\\s+(.+)$/i)?.[1];
+  const token = authorization?.match(/^Bearer\s+(.+)$/i)?.[1];
   const adminLineUserId = process.env.ADMIN_LINE_USER_ID?.trim();
   if (!token || !adminLineUserId) return false;
   const verified = await verifyLineIdToken(token);
