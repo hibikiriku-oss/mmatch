@@ -488,6 +488,21 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    // 募集元施設が利用制限中の場合、他ユーザーからの新規応募も受け付けない。
+    const { data: requestFacility, error: requestFacilityError } = await supabase
+      .from("facilities")
+      .select("user_id")
+      .eq("id", performanceRequest.facility_id)
+      .maybeSingle();
+
+    if (requestFacilityError || !requestFacility?.user_id) {
+      logSafeServerError("募集元施設の利用状態取得エラー:", requestFacilityError);
+      return jsonResponse({ error: "募集元施設の利用状態を確認できませんでした" }, { status: 503 });
+    }
+
+    const facilityRestriction = await enforceUserRestriction(requestFacility.user_id, "partial");
+    if (facilityRestriction) return facilityRestriction;
+
     const today = getJapanToday();
     const applicationDeadline = String(
       performanceRequest.application_deadline || ""
