@@ -5,6 +5,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { createLazySupabaseClient } from "@/lib/supabase-server";
 import { verifyLineIdToken } from "@/lib/line-auth";
 import { getAdminActiveRoleContextForIdentity } from "@/lib/admin-role-context";
+import { enforceUserRestriction } from "@/lib/user-restrictions";
 import {
   getProxyOperationContextOrThrow,
   isSameOriginRequest,
@@ -56,6 +57,11 @@ async function getFacilityByUserId(userId: string) {
   if (error || !facility) return null;
   return facility;
 }
+async function getRestrictionUserId(lineUserId: string) {
+  const { data, error } = await supabase.from("users").select("id").eq("line_user_id", lineUserId).eq("account_status", "active").maybeSingle();
+  return error || !data ? null : data.id;
+}
+
 // 案件詳細取得
 export async function GET(
   request: NextRequest,
@@ -313,11 +319,13 @@ export async function PATCH(
     const { id } = await context.params;
     const proxyContext = await getProxyOperationContextOrThrow(request);
     let facility: { id: string } | null = null;
+    let restrictionUserId: string | null = null;
 
     if (proxyContext) {
       if (proxyContext.targetRole !== "facility" || !isSameOriginRequest(request)) {
         return NextResponse.json({ error: "この操作は許可されていません" }, { status: 403 });
       }
+      restrictionUserId = proxyContext.targetUserId;
       facility = await getFacilityByUserId(proxyContext.targetUserId);
       if (!facility) {
         return NextResponse.json({ error: "施設プロフィールが見つかりません" }, { status: 403 });
@@ -343,11 +351,16 @@ export async function PATCH(
         );
       }
 
+      restrictionUserId = await getRestrictionUserId(verified.userId);
       facility = await getFacilityByLineUserId(request, verified.userId);
       if (!facility) {
         return NextResponse.json({ error: "施設ユーザーとして認証できません" }, { status: 403 });
       }
     }
+
+    if (!restrictionUserId) return NextResponse.json({ error: "ユーザー情報を確認できません" }, { status: 404 });
+    const restriction = await enforceUserRestriction(restrictionUserId, "partial");
+    if (restriction) return restriction;
 
     const { data: existingRequest, error: existingError } =
       await supabase
@@ -744,6 +757,7 @@ export async function DELETE(
 
     let facilityId: string;
     let lineUserId: string | null = null;
+    let restrictionUserId: string | null = null;
 
     if (proxyContext) {
       if (proxyContext.targetRole !== "facility") {
@@ -770,6 +784,7 @@ export async function DELETE(
       }
 
       facilityId = facility.id;
+      restrictionUserId = proxyContext.targetUserId;
 
       const audit = await logProxyOperation(
         proxyContext,
@@ -821,7 +836,12 @@ export async function DELETE(
 
       facilityId = facility.id;
       lineUserId = verified.userId;
+      restrictionUserId = await getRestrictionUserId(verified.userId);
     }
+
+    if (!restrictionUserId) return NextResponse.json({ error: "ユーザー情報を確認できません" }, { status: 404 });
+    const restriction = await enforceUserRestriction(restrictionUserId, "full");
+    if (restriction) return restriction;
 
     const { data: deletion, error: deletionError } = await supabase.rpc(
       "delete_open_performance_request_atomic",
