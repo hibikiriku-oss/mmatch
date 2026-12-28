@@ -3,6 +3,7 @@ import { logSafeServerError } from "@/lib/safe-server-log";
 import { createLazySupabaseClient } from "@/lib/supabase-server";
 import { verifyLineIdToken } from "@/lib/line-auth";
 import { drainLineNotificationOutbox } from "@/lib/line-notification-outbox";
+import { enforceUserRestriction } from "@/lib/user-restrictions";
 
 const supabase = createLazySupabaseClient(undefined);
 
@@ -25,6 +26,11 @@ export async function POST(request: NextRequest) {
         { status: 401 }
       );
     }
+
+    const { data: targetUser, error: targetUserError } = await supabase.from("users").select("id").eq("line_user_id", verified.userId).maybeSingle();
+    if (targetUserError || !targetUser) return NextResponse.json({ error: "ユーザー情報が見つかりません" }, { status: 404 });
+    const restriction = await enforceUserRestriction(targetUser.id, "full");
+    if (restriction) return restriction;
 
     // 管理者LINE IDは一般ユーザーの退会対象にしない。
     const adminLineUserId = process.env.ADMIN_LINE_USER_ID?.trim();

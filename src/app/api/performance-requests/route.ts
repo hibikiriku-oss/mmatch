@@ -8,6 +8,7 @@ import Holidays from "date-holidays";
 import { areaMatches } from "@/lib/area-matching";
 import { verifyLineIdToken } from "@/lib/line-auth";
 import { getAdminActiveRoleContextForIdentity } from "@/lib/admin-role-context";
+import { enforceUserRestriction } from "@/lib/user-restrictions";
 import {
   PROXY_SESSION_COOKIE,
   getProxyOperationContext,
@@ -1063,6 +1064,9 @@ export async function POST(request: NextRequest) {
         { status: 404 }
       );
     }
+
+    const restriction = await enforceUserRestriction(user.id, "partial");
+    if (restriction) return restriction;
 
     // ライブ（フェスを含む）で謝礼を設定する場合、募集登録時点で
     // 完了時に発生する報酬手数料1件分の残高を確認します。仮押さえ・引き落としはしません。

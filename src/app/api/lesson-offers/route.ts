@@ -4,6 +4,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { logSafeServerError } from "@/lib/safe-server-log";
 import { createLazySupabaseClient } from "@/lib/supabase-server";
 import { verifyLineIdToken } from "@/lib/line-auth";
+import { enforceUserRestriction } from "@/lib/user-restrictions";
 
 const supabase = createLazySupabaseClient(undefined);
 
@@ -284,6 +285,9 @@ const performer = await getCurrentPerformer(verified.userId);
         { status: 404 }
       );
     }
+
+    const restriction = await enforceUserRestriction(performer.user_id, "partial");
+    if (restriction) return restriction;
 
     const body = await request.json();
 

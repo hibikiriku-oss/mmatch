@@ -5,6 +5,7 @@ import { createLazySupabaseClient } from "@/lib/supabase-server";
 import { verifyLineBearerToken } from "@/lib/line-auth";
 import { getAdminActiveRoleContextForIdentity } from "@/lib/admin-role-context";
 import { normalizeRequiredStringArray } from "@/lib/profile-input";
+import { enforceUserRestriction } from "@/lib/user-restrictions";
 import {
   getProxyOperationContextOrThrow,
   logProxyOperation,
@@ -374,6 +375,9 @@ export async function POST(request: NextRequest) {
     } else if (user.user_type !== "performer") {
       return privateJson({ error: "演奏者プロフィールの新規登録は演奏者アカウントでのみ行えます" }, { status: 403 });
     }
+
+    const restriction = await enforceUserRestriction(user.id, "partial");
+    if (restriction) return restriction;
 
     const { data: profileResult, error: profileError } = await supabase.rpc(
       "create_performer_profile_with_avatar",

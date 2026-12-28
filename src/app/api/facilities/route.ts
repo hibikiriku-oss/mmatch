@@ -6,6 +6,7 @@ import { logSafeServerError } from "@/lib/safe-server-log";
 import { createLazySupabaseClient } from "@/lib/supabase-server";
 import { verifyLineBearerToken } from "@/lib/line-auth";
 import { getAdminActiveRoleContextForIdentity } from "@/lib/admin-role-context";
+import { enforceUserRestriction } from "@/lib/user-restrictions";
 import {
   PROXY_SESSION_COOKIE,
   getProxyOperationContext,
@@ -246,6 +247,9 @@ export async function POST(request: NextRequest) {
         { status: auth.status }
       );
     }
+
+    const restriction = await enforceUserRestriction(auth.user.id, "partial");
+    if (restriction) return restriction;
 
     const body = await request.json();
 
