@@ -299,7 +299,11 @@ export default function Home() {
         <img
           src="/mmatch-splash-logo.jpg"
           alt="Mmatch"
-          className="h-auto w-full max-w-xs object-contain"
+          className="h-auto w-full max-w-xs object-contain opacity-0 transition-opacity"
+          onLoad={(event) => event.currentTarget.classList.remove("opacity-0")}
+          onError={(event) => {
+            event.currentTarget.style.display = "none";
+          }}
         />
         <p className="mt-6 text-sm text-gray-500">
           LINEとの接続を確認しています
