@@ -3,6 +3,7 @@
 import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import liff from "@line/liff";
+import OperationResultModal from "@/components/OperationResultModal";
 
 type ScopeType = "live_event" | "lesson_offer";
 type Message = {
@@ -47,6 +48,7 @@ export default function GroupChat({ scopeType, scopeId, title, backPath }: Props
   const [editingText, setEditingText] = useState("");
   const [updatingMessage, setUpdatingMessage] = useState(false);
   const [error, setError] = useState("");
+  const [operationResult, setOperationResult] = useState<{ kind: "success" | "error"; title: string; message: string } | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
   const endRef = useRef<HTMLDivElement | null>(null);
 
@@ -146,8 +148,11 @@ export default function GroupChat({ scopeType, scopeId, title, backPath }: Props
       setMessages((previous) => previous.map((item) => item.id === messageId ? { ...item, ...updated } : item));
       setEditingMessageId(null);
       setEditingText("");
+      setOperationResult({ kind: "success", title: action === "edit" ? "編集しました" : "削除しました", message: action === "edit" ? "メッセージを更新しました。" : "メッセージを削除しました。" });
     } catch (e) {
-      setError(e instanceof Error ? e.message : "メッセージを変更できませんでした。");
+      const message = e instanceof Error ? e.message : "メッセージを変更できませんでした。";
+      setError(message);
+      setOperationResult({ kind: "error", title: "変更できませんでした", message });
     } finally {
       setUpdatingMessage(false);
     }
@@ -169,8 +174,11 @@ export default function GroupChat({ scopeType, scopeId, title, backPath }: Props
       if (!response.ok) throw new Error(data.error || "メッセージを送信できませんでした。");
       setMessageText("");
       await load(false);
+      setOperationResult({ kind: "success", title: "送信しました", message: "メッセージを送信しました。" });
     } catch (e) {
-      setError(e instanceof Error ? e.message : "メッセージを送信できませんでした。");
+      const message = e instanceof Error ? e.message : "メッセージを送信できませんでした。";
+      setError(message);
+      setOperationResult({ kind: "error", title: "送信できませんでした", message });
     } finally {
       setSending(false);
     }
@@ -245,6 +253,7 @@ export default function GroupChat({ scopeType, scopeId, title, backPath }: Props
       ) : !loading ? (
         <div className="border-t border-gray-200 bg-white px-4 py-4 text-center text-sm text-gray-500">このチャットは閲覧のみ利用できます。</div>
       ) : null}
+      <OperationResultModal open={operationResult !== null} kind={operationResult?.kind ?? "success"} title={operationResult?.title ?? ""} message={operationResult?.message ?? ""} onClose={() => setOperationResult(null)} />
     </main>
   );
 }
