@@ -1,6 +1,7 @@
 "use client";
 
 import FloatingFormError from "@/components/FloatingFormError";
+import OperationResultModal from "@/components/OperationResultModal";
 import MediaAssetManager from "@/components/MediaAssetManager";
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
@@ -33,6 +34,8 @@ export default function LiveEventsPage() {
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [operationResult, setOperationResult] = useState<{ kind: "success" | "error"; title: string; message: string } | null>(null);
+  const [navigateAfterResult, setNavigateAfterResult] = useState(false);
   const [showForm, setShowForm] = useState(false);
   const [editingEventId, setEditingEventId] = useState("");
   const [mode, setMode] = useState<"" | "discover" | "host">("");
@@ -178,6 +181,8 @@ export default function LiveEventsPage() {
       return;
     }
     setBusy("create"); setError(""); setFormError(""); setImageUploadError(""); setNotice("");
+    let savedEvent = false;
+    let savedEventId = "";
     try {
       const response = await fetch(wasEditing ? `/api/live-events/${editingEventId}` : "/api/live-events", {
         method: wasEditing ? "PUT" : "POST",
@@ -188,6 +193,7 @@ export default function LiveEventsPage() {
       if (!response.ok) throw new Error(data.error || "登録できませんでした");
       const savedEventId = wasEditing ? editingEventId : data.id;
       if (typeof savedEventId !== "string" || !savedEventId) throw new Error("募集IDを取得できませんでした");
+      savedEvent = true;
       if (!wasEditing) setEditingEventId(savedEventId);
       for (let index = 0; index < selectedPreviousIds.length; index++) {
         const imageForm = new FormData();
@@ -213,17 +219,24 @@ export default function LiveEventsPage() {
       }
       setShowForm(false); setEditingEventId(""); setSelectedImages([]); setSelectedPreviousIds([]); setPreviousMedia([]);
       setForm({ title: "", description: "", area: "", venue: "", event_date: "", start_time: "19:00", end_time: "", spectator_fee_yen_per_person: "", capacity: "5", min_participants: "1", application_deadline: "" });
-      setNotice(wasEditing ? "ライブ募集を更新しました。" : "ライブ募集を登録しました。");
-      if (wasEditing) router.replace("/performer/live-events?mode=host");
-      await load();
+      const successMessage = wasEditing ? "ライブ募集を更新しました。" : "ライブ募集を登録しました。";
+      let finalMessage = successMessage;
+      try { await load(); } catch { finalMessage += "\\n募集一覧の更新に失敗しました。画面を再読み込みして確認してください。"; }
+      setNotice(finalMessage);
+      setNavigateAfterResult(wasEditing);
+      setOperationResult({ kind: "success", title: wasEditing ? "ライブ募集を更新しました" : "ライブ募集を登録しました", message: finalMessage });
     } catch (e) {
-      const message = e instanceof Error ? e.message : "登録できませんでした";
-      setImageUploadError(""); setFormError(message);
+      const detail = e instanceof Error ? e.message : "登録できませんでした";
+      const message = savedEvent ? `募集情報は保存されましたが、画像などの追加処理に失敗しました。募集ID：${savedEventId}。詳細：${detail}` : detail;
+      setImageUploadError(""); setFormError(savedEvent ? "" : message);
+      setOperationResult({ kind: savedEvent ? "success" : "error", title: savedEvent ? "募集情報は保存されました" : "ライブ募集を保存できませんでした", message });
     } finally { setBusy(""); }
   }
 
   async function act(id: string, action: "join" | "cancel_participation" | "cancel_event") {
+    if (busy) return;
     setBusy(id); setError(""); setNotice("");
+    let operationCompleted = false;
     try {
       const response = await fetch(`/api/live-events/${id}`, { method: "POST", headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" }, body: JSON.stringify({ action }) });
       const data = await response.json();
