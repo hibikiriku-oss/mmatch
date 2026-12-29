@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import liff from "@line/liff";
 
-const MINI_APP_URL = "https://miniapp.line.me/2011785379-l5XCTbIf";
+const MINI_APP_URL = "https://miniapp.line.me/2011785381-9aiN7yAT";
 
 export default function ShortcutPageClient() {
   const [inLine, setInLine] = useState(false);
