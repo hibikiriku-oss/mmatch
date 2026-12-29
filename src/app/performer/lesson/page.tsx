@@ -1,6 +1,7 @@
 "use client";
 
 import { instrumentOptions, genreOptions } from "@/lib/music-options";
+import OperationResultModal from "@/components/OperationResultModal";
 import { requireLineIdToken } from "@/lib/require-line-id-token";
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -85,6 +86,7 @@ export default function LessonListPage() {
   const [genre, setGenre] = useState("");
   const [searchKey, setSearchKey] = useState(0);
   const [applyingId, setApplyingId] = useState("");
+  const [operationResult, setOperationResult] = useState<{ kind: "success" | "error"; title: string; message: string } | null>(null);
   const [messageByOffer, setMessageByOffer] = useState<
     Record<string, string>
   >({});
@@ -277,7 +279,7 @@ export default function LessonListPage() {
       const data = await response.json();
 
       if (!response.ok || data.success === false) {
-        alert(data.error || data.message || "申し込みに失敗しました");
+        setOperationResult({ kind: "error", title: "レッスンに申し込めませんでした", message: data.error || data.message || "申し込みに失敗しました" });
         return;
       }
 
@@ -286,17 +288,11 @@ export default function LessonListPage() {
           ? data.coins_charged
           : null;
 
-      alert(
-        "レッスンへの申し込みが成立しました！" +
-          (charged !== null
-            ? `\n募集者の成立手数料：${charged}コイン`
-            : "")
-      );
-
+      setOperationResult({ kind: "success", title: "レッスンへの申し込みが成立しました", message: charged !== null ? `募集者の成立手数料：${charged}コイン` : "申し込みを受け付けました。" });
       await fetchOffers();
     } catch (error) {
       console.error("レッスン申し込みエラー:", error);
-      alert("通信エラーが発生しました。もう一度お試しください。");
+      setOperationResult({ kind: "error", title: "申し込み処理に失敗しました", message: error instanceof Error ? error.message : "通信エラーが発生しました。もう一度お試しください。" });
     } finally {
       setApplyingId("");
     }
@@ -685,6 +681,7 @@ export default function LessonListPage() {
           </div>
         )}
       </div>
+      <OperationResultModal open={operationResult !== null} kind={operationResult?.kind ?? "success"} title={operationResult?.title ?? ""} message={operationResult?.message ?? ""} onClose={() => setOperationResult(null)} />
     </main>
   );
 }
