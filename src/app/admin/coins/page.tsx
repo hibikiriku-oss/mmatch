@@ -11,6 +11,7 @@ import AdminDisputesPanel from "@/components/AdminDisputesPanel";
 import AdminLessonDisputesPanel from "@/components/AdminLessonDisputesPanel";
 import AdminNotificationOutboxPanel from "@/components/AdminNotificationOutboxPanel";
 import AdminPaymentSettingsPanel from "@/components/AdminPaymentSettingsPanel";
+import OperationResultModal from "@/components/OperationResultModal";
 
 type AdminUser = {
   id: string;
@@ -93,6 +94,8 @@ export default function AdminCoinsPage() {
   const [granting, setGranting] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [operationResult, setOperationResult] = useState<{ kind: "success" | "error" | "info"; title: string; message: string } | null>(null);
+  const [redirectAfterResult, setRedirectAfterResult] = useState("");
   const [switchingRole, setSwitchingRole] = useState(false);
   const [pendingApprovalCount, setPendingApprovalCount] = useState<number | null>(null);
   const [restrictedUserCount, setRestrictedUserCount] = useState<number | null>(null);
@@ -401,6 +404,7 @@ export default function AdminCoinsPage() {
     setNotice("");
 
     const idempotencyKey = `admin-grant-${crypto.randomUUID()}`;
+    let grantCompleted = false;
 
     try {
       const headers = await getAuthorizationHeaders();
@@ -432,11 +436,9 @@ export default function AdminCoinsPage() {
         );
       }
 
-      setNotice(
-        `${data.user.displayName || "ユーザー"} さんに` +
-          ` ${data.amount.toLocaleString()} コインを付与しました。` +
-          ` 現在の残高：${data.balanceAfter.toLocaleString()} コイン`
-      );
+      grantCompleted = true;
+      setNotice("");
+      setOperationResult({ kind: "success", title: "コインを付与しました", message: `${data.user.displayName || "ユーザー"} さんに ${data.amount.toLocaleString()} コインを付与しました。現在の残高：${data.balanceAfter.toLocaleString()} コイン` });
 
       setDescription("");
 
@@ -490,11 +492,11 @@ export default function AdminCoinsPage() {
         });
       }
     } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : "コイン付与に失敗しました。"
-      );
+      const message = err instanceof Error ? err.message : "コイン付与に失敗しました。";
+      setError(message);
+      setOperationResult(grantCompleted
+        ? { kind: "info", title: "コイン付与は完了しました", message: `付与処理は完了しましたが、ユーザー一覧の更新に失敗しました。画面を再読み込みして残高をご確認ください。\n詳細：${message}` }
+        : { kind: "error", title: "コインを付与できませんでした", message });
     } finally {
       setGranting(false);
     }
@@ -515,9 +517,12 @@ export default function AdminCoinsPage() {
       });
       const data = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(data.error || "ロールを切り替えられませんでした。");
-      window.location.assign(data.redirectTo || (role === "performer" ? "/performer/home" : "/facility/home"));
+      setRedirectAfterResult(data.redirectTo || (role === "performer" ? "/performer/home" : "/facility/home"));
+      setOperationResult({ kind: "success", title: "利用ロールを切り替えました", message: `${role === "performer" ? "演奏者" : "施設"}として利用します。「OK」を押すと画面を切り替えます。` });
     } catch (err) {
-      setError(err instanceof Error ? err.message : "ロールを切り替えられませんでした。");
+      const message = err instanceof Error ? err.message : "ロールを切り替えられませんでした。";
+      setError(message);
+      setOperationResult({ kind: "error", title: "ロールを切り替えられませんでした", message });
       setSwitchingRole(false);
     }
   }
@@ -599,15 +604,13 @@ export default function AdminCoinsPage() {
         [inquiry.id]: updated.admin_reply ?? "",
       }));
 
-      setNotice(`「${inquiry.subject}」を保存しました。`);
+      setNotice("");
+      setOperationResult({ kind: "success", title: "問い合わせ対応を保存しました", message: `「${inquiry.subject}」の対応状況と返信内容を保存しました。` });
     } catch (err) {
       console.error("問い合わせ更新エラー:", err);
-
-      setError(
-        err instanceof Error
-          ? err.message
-          : "通信エラーが発生しました。もう一度お試しください。"
-      );
+      const message = err instanceof Error ? err.message : "通信エラーが発生しました。もう一度お試しください。";
+      setError(message);
+      setOperationResult({ kind: "error", title: "問い合わせ対応を保存できませんでした", message });
     } finally {
       setSavingId("");
     }
@@ -861,6 +864,7 @@ export default function AdminCoinsPage() {
             {notice}
           </div>
         )}
+        <OperationResultModal open={operationResult !== null} kind={operationResult?.kind ?? "success"} title={operationResult?.title ?? ""} message={operationResult?.message ?? ""} onClose={() => { const destination = redirectAfterResult; setOperationResult(null); setRedirectAfterResult(""); if (destination) window.location.assign(destination); }} />
 
         {activeTab === "notification_outbox" ? (
           <AdminNotificationOutboxPanel token={idToken} />
@@ -1603,15 +1607,12 @@ function CoinRateSettingsPanel({ token: _token }: { token: string }) {
 
       setUpdatedAt(saved.updated_at || "");
 
-      setNotice(
-        "設定を保存しました。コイン購入レートは今後の購入に適用され、購入済み分には影響しません。"
-      );
+      setNotice("");
+      setOperationResult({ kind: "success", title: "消費コイン設定を保存しました", message: "設定を保存しました。コイン購入レートは今後の購入に適用され、購入済み分には影響しません。" });
     } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : "消費コイン設定を保存できませんでした。"
-      );
+      const message = err instanceof Error ? err.message : "消費コイン設定を保存できませんでした。";
+      setError(message);
+      setOperationResult({ kind: "error", title: "消費コイン設定を保存できませんでした", message });
     } finally {
       setSavingRates(false);
     }
