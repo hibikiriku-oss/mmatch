@@ -504,11 +504,9 @@ getOne(member.users)?.display_name ||
     } catch (err) {
       console.error(err);
 
-      setError(
-        err instanceof Error
-          ? err.message
-          : "応募の採用に失敗しました"
-      );
+      const message = err instanceof Error ? err.message : "応募の採用に失敗しました";
+      setError(message);
+      setOperationResult({ kind: "error", title: "応募を採用できませんでした", message });
     } finally {
       setAcceptingApplicationId(null);
     }
