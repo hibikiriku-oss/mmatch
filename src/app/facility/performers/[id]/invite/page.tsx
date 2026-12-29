@@ -66,6 +66,7 @@ export default function FacilityPerformerInvitePage() {
   const [sending, setSending] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
+  const [operationResult, setOperationResult] = useState<{ kind: "success" | "error"; title: string; message: string } | null>(null);
 
   useEffect(() => {
     async function initialize() {
@@ -228,18 +229,13 @@ export default function FacilityPerformerInvitePage() {
       }
 
       setSuccess("オファーを送信しました");
-
-      setTimeout(() => {
-        router.push("/facility/performers");
-      }, 1200);
+      setOperationResult({ kind: "success", title: "オファーを送信しました", message: "演奏者への直接依頼を送信しました。OKを押すと演奏者一覧へ戻ります。" });
     } catch (error) {
       console.error("演奏依頼送信エラー:", error);
 
-      setError(
-        error instanceof Error
-          ? error.message
-          : "依頼の送信に失敗しました"
-      );
+      const message = error instanceof Error ? error.message : "依頼の送信に失敗しました";
+      setError(message);
+      setOperationResult({ kind: "error", title: "オファーを送信できませんでした", message });
     } finally {
       setSending(false);
     }
@@ -809,7 +805,9 @@ export default function FacilityPerformerInvitePage() {
           )}
         </section>
 
-        {/* フッター */}
+        <OperationResultModal open={operationResult !== null} kind={operationResult?.kind ?? "success"} title={operationResult?.title ?? ""} message={operationResult?.message ?? ""} onClose={() => { const succeeded = operationResult?.kind === "success"; setOperationResult(null); if (succeeded) router.push("/facility/performers"); }} />
+
+      {/* フッター */}
         <p className="text-center text-xs text-gray-400 mt-6 pb-4">
           演奏者と施設をつなぐ、演奏マッチング
         </p>
