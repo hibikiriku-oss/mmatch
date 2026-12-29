@@ -4,6 +4,7 @@ import { requireLineIdToken } from "@/lib/require-line-id-token";
 import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import liff from "@line/liff";
+import OperationResultModal from "@/components/OperationResultModal";
 
 type Match = {
   id: string;
@@ -150,6 +151,12 @@ export default function FacilityMatchDetailPage() {
   const [reportingCompletion, setReportingCompletion] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [operationResult, setOperationResult] = useState<{ kind: "success" | "error"; title: string; message: string } | null>(null);
+
+  function showOperationNotice(message: string) {
+    setNotice(message);
+    if (message) setOperationResult({ kind: "success", title: "処理が完了しました", message });
+  }
   const [agreeingDispute, setAgreeingDispute] = useState(false);
 
   useEffect(() => {
@@ -230,7 +237,7 @@ export default function FacilityMatchDetailPage() {
     try {
       setReportingCompletion(true);
       setError("");
-      setNotice("");
+      showOperationNotice("");
 
       const liffId = process.env.NEXT_PUBLIC_LIFF_ID;
       if (!liffId) {
@@ -269,9 +276,9 @@ export default function FacilityMatchDetailPage() {
       }
 
       if (data.completed) {
-        setNotice("双方の報告がそろい、演奏完了が確定しました。");
+        showOperationNotice("双方の報告がそろい、演奏完了が確定しました。");
       } else {
-        setNotice(
+        showOperationNotice(
           data.message ||
             "演奏完了を報告しました。演奏者側の確認を待っています。"
         );
@@ -312,7 +319,7 @@ export default function FacilityMatchDetailPage() {
     if (!match || agreeingDispute) return;
 
     if (match.completion_dispute_facility_agreed_at) {
-      setNotice("施設側はすでに同意済みです。演奏者側の同意を待っています。");
+      showOperationNotice("施設側はすでに同意済みです。演奏者側の同意を待っています。");
       return;
     }
 
@@ -325,7 +332,7 @@ export default function FacilityMatchDetailPage() {
     try {
       setAgreeingDispute(true);
       setError("");
-      setNotice("");
+      showOperationNotice("");
 
       const liffId = process.env.NEXT_PUBLIC_LIFF_ID;
       if (!liffId) {
@@ -361,7 +368,7 @@ export default function FacilityMatchDetailPage() {
         );
       }
 
-      setNotice(
+      showOperationNotice(
         data.message ||
           "同意を記録しました。相手側の同意を待っています。"
       );
@@ -409,7 +416,7 @@ export default function FacilityMatchDetailPage() {
     try {
       setCancelling(true);
       setError("");
-      setNotice("");
+      showOperationNotice("");
 
       const liffId = process.env.NEXT_PUBLIC_LIFF_ID;
       if (!liffId) {
@@ -955,6 +962,7 @@ export default function FacilityMatchDetailPage() {
           </section>
         </div>
       </div>
+      <OperationResultModal open={operationResult !== null} kind={operationResult?.kind ?? "success"} title={operationResult?.title ?? ""} message={operationResult?.message ?? ""} onClose={() => setOperationResult(null)} />
     </main>
   );
 }
