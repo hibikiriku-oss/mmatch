@@ -1413,6 +1413,7 @@ function CoinRateSettingsPanel({ token: _token }: { token: string }) {
   const [ratesLoaded, setRatesLoaded] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [operationResult, setOperationResult] = useState<{ kind: "success" | "error"; title: string; message: string } | null>(null);
 
   const loadRates = useCallback(async () => {
     setLoadingRates(true);
@@ -1620,6 +1621,7 @@ function CoinRateSettingsPanel({ token: _token }: { token: string }) {
 
   return (
     <section className="rounded-2xl bg-white p-5 shadow-sm">
+      <OperationResultModal open={operationResult !== null} kind={operationResult?.kind ?? "success"} title={operationResult?.title ?? ""} message={operationResult?.message ?? ""} onClose={() => setOperationResult(null)} />
       <h2 className="text-lg font-bold">
         ⚙️ 消費コイン設定
       </h2>
