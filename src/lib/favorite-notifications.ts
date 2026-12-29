@@ -3,7 +3,7 @@ import { drainLineNotificationOutbox } from "@/lib/line-notification-outbox";
 
 function getFavoriteNotificationUrl() {
   const liffId = process.env.NEXT_PUBLIC_LIFF_ID?.trim() ?? "";
-  if (!/^\\d+-[A-Za-z0-9_-]+$/.test(liffId)) return "https://miniapp.line.me/2011785381-9aiN7yAT";
+  if (!/^\d+-[A-Za-z0-9_-]+$/.test(liffId)) return "https://miniapp.line.me/2011785381-9aiN7yAT";
   return `https://miniapp.line.me/${liffId}`;
 }
 

@@ -5,7 +5,7 @@ function getLiveEventUrl(eventId: string): string | null {
   // NEXT_PUBLIC_LIFF_ID is configured separately for Preview and Production,
   // so notifications always open the Mini App belonging to their environment.
   const liffId = process.env.NEXT_PUBLIC_LIFF_ID?.trim() ?? "";
-  if (!/^\\d+-[A-Za-z0-9_-]+$/.test(liffId)) return null;
+  if (!/^\d+-[A-Za-z0-9_-]+$/.test(liffId)) return null;
   return `https://miniapp.line.me/${liffId}/performer/live-events/${eventId}`;
 }
 
