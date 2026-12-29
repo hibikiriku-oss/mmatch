@@ -305,11 +305,9 @@ export default function FacilityMatchDetailPage() {
       setMatch(refreshData.match);
     } catch (err) {
       console.error("演奏完了報告エラー:", err);
-      setError(
-        err instanceof Error
-          ? err.message
-          : "演奏完了の報告に失敗しました"
-      );
+      const message = err instanceof Error ? err.message : "演奏完了の報告に失敗しました";
+      setError(message);
+      setOperationResult({ kind: "error", title: "演奏完了を報告できませんでした", message });
     } finally {
       setReportingCompletion(false);
     }
@@ -394,11 +392,9 @@ export default function FacilityMatchDetailPage() {
       setMatch(refreshData.match);
     } catch (err) {
       console.error("異議申し立て取り下げ同意エラー:", err);
-      setError(
-        err instanceof Error
-          ? err.message
-          : "取り下げへの同意に失敗しました"
-      );
+      const message = err instanceof Error ? err.message : "取り下げへの同意に失敗しました";
+      setError(message);
+      setOperationResult({ kind: "error", title: "異議申し立ての取り下げに同意できませんでした", message });
     } finally {
       setAgreeingDispute(false);
     }
@@ -462,11 +458,9 @@ export default function FacilityMatchDetailPage() {
       });
     } catch (err) {
       console.error("マッチングキャンセル処理エラー:", err);
-      setError(
-        err instanceof Error
-          ? err.message
-          : "マッチングのキャンセルに失敗しました"
-      );
+      const message = err instanceof Error ? err.message : "マッチングのキャンセルに失敗しました";
+      setError(message);
+      setOperationResult({ kind: "error", title: "マッチングをキャンセルできませんでした", message });
     } finally {
       setCancelling(false);
     }
