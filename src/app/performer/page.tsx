@@ -2,6 +2,7 @@
 "use client";
 
 import FloatingFormError from "@/components/FloatingFormError";
+import OperationResultModal from "@/components/OperationResultModal";
 
 
 import { instrumentOptions, genreOptions } from "@/lib/music-options";
@@ -86,6 +87,7 @@ export default function PerformerPage() {
   const [accountCheckError, setAccountCheckError] = useState("");
 
   const [formError, setFormError] = useState("");
+  const [operationResult, setOperationResult] = useState<{ kind: "success" | "error"; title: string; message: string } | null>(null);
 
 
   useEffect(() => {
@@ -295,15 +297,14 @@ export default function PerformerPage() {
       const data = await response.json();
 
       if (!response.ok) {
-        alert(data.error || "登録に失敗しました");
+        setOperationResult({ kind: "error", title: "プロフィールを登録できませんでした", message: data.error || "登録に失敗しました" });
         return;
       }
 
-      alert("プロフィールを登録しました！");
-      window.location.href = "/performer/home";
+      setOperationResult({ kind: "success", title: "プロフィールを登録しました", message: "演奏者プロフィールを登録しました。ホーム画面へ進みます。" });
     } catch (error) {
       console.error("登録エラー:", error);
-      alert("通信エラーが発生しました");
+      setOperationResult({ kind: "error", title: "プロフィールを登録できませんでした", message: error instanceof Error ? error.message : "通信エラーが発生しました" });
     } finally {
       setLoading(false);
     }
@@ -668,6 +669,7 @@ export default function PerformerPage() {
         </form>
       </div>
     <FloatingFormError message={formError} onDismiss={() => setFormError("")} />
+    <OperationResultModal open={operationResult !== null} kind={operationResult?.kind ?? "success"} title={operationResult?.title ?? ""} message={operationResult?.message ?? ""} onClose={() => { const succeeded = operationResult?.kind === "success"; setOperationResult(null); if (succeeded) window.location.href = "/performer/home"; }} />
     </main>
   );
 }
