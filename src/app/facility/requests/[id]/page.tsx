@@ -250,12 +250,7 @@ async function handleCancelEvent() {
       `キャンセルしました。返金額：${refund.toLocaleString()}コイン`
     );
 
-    window.alert(
-      `イベント全体をキャンセルしました。\n返金額：${refund.toLocaleString()}コイン`
-    );
-
-    router.push("/facility/requests");
-    router.refresh();
+    setOperationResult({ kind: "success", title: "イベントをキャンセルしました", message: `イベント全体をキャンセルしました。\n返金額：${refund.toLocaleString()}コイン` });
   } catch (err) {
     const message = err instanceof Error ? err.message : "キャンセルに失敗しました";
     setCancelMessage(message);
