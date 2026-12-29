@@ -31,8 +31,8 @@ export default function ProfileVideoManager({ profileType, profileId }: { profil
       const response = await fetch("/api/media-options", { method: "POST", headers: { Authorization: `Bearer ${token()}`, "Content-Type": "application/json" }, body: JSON.stringify({ action: "subscribe", optionKey: "profile_video" }) });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "オプションを開始できませんでした");
-      await load();
       setOperationResult({ kind: "success", title: "動画オプションを開始しました", message: "プロフィール動画オプションを利用できます。" });
+      await load().catch(() => setOperationResult((current) => current ? { ...current, message: current.message + " ただし、画面の最新情報を再取得できませんでした。画面を更新して確認してください。" } : current));
     } catch (e) { const message = e instanceof Error ? e.message : "オプションを開始できませんでした"; setError(message); setOperationResult({ kind: "error", title: "動画オプションを開始できませんでした", message }); }
     finally { setBusy(false); }
   };
@@ -43,8 +43,8 @@ export default function ProfileVideoManager({ profileType, profileId }: { profil
       const response = await fetch("/api/media-options", { method: "POST", headers: { Authorization: `Bearer ${token()}`, "Content-Type": "application/json" }, body: JSON.stringify({ action: "cancel", optionKey: "profile_video" }) });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "解約を受け付けられませんでした");
-      await load();
       setOperationResult({ kind: "success", title: "解約を受け付けました", message: "次回更新日にプロフィール動画オプションが終了します。" });
+      await load().catch(() => setOperationResult((current) => current ? { ...current, message: current.message + " ただし、画面の最新情報を再取得できませんでした。画面を更新して確認してください。" } : current));
     } catch (e) { const message = e instanceof Error ? e.message : "解約を受け付けられませんでした"; setError(message); setOperationResult({ kind: "error", title: "解約を受け付けられませんでした", message }); }
     finally { setBusy(false); }
   };
@@ -54,8 +54,8 @@ export default function ProfileVideoManager({ profileType, profileId }: { profil
       const response = await fetch("/api/profile-video", { method: "POST", headers: { Authorization: `Bearer ${token()}`, "Content-Type": "application/json" }, body: JSON.stringify({ profileType, profileId, videoUrl: url }) });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "動画URLを保存できませんでした");
-      await load();
       setOperationResult({ kind: "success", title: "動画URLを保存しました", message: "プロフィール動画のURLを更新しました。" });
+      await load().catch(() => setOperationResult((current) => current ? { ...current, message: current.message + " ただし、画面の最新情報を再取得できませんでした。画面を更新して確認してください。" } : current));
     } catch (e) { const message = e instanceof Error ? e.message : "動画URLを保存できませんでした"; setError(message); setOperationResult({ kind: "error", title: "動画URLを保存できませんでした", message }); }
     finally { setBusy(false); }
   };
