@@ -4,6 +4,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import liff from "@line/liff";
+import OperationResultModal from "@/components/OperationResultModal";
 
 type RequestType =
   | "performance"
@@ -206,6 +207,7 @@ export default function FacilityRequestsPage() {
   const [error, setError] = useState("");
   const [deleteError, setDeleteError] = useState("");
   const [deleteSuccess, setDeleteSuccess] = useState("");
+  const [operationResult, setOperationResult] = useState<{ kind: "success" | "error"; title: string; message: string } | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
 
   const [searchText, setSearchText] = useState("");
@@ -444,16 +446,15 @@ export default function FacilityRequestsPage() {
       );
 
       setDeleteError("");
-      setDeleteSuccess("削除しました");
+      setDeleteSuccess("");
+      setOperationResult({ kind: "success", title: "案件を削除しました", message: `「${request.title}」を削除しました。応募・応募試行の履歴は保持されています。` });
     } catch (error) {
       console.error("案件削除エラー:", error);
 
       setDeleteSuccess("");
-      setDeleteError(
-        error instanceof Error
-          ? error.message
-          : "案件の削除に失敗しました。"
-      );
+      const message = error instanceof Error ? error.message : "案件の削除に失敗しました。";
+      setDeleteError(message);
+      setOperationResult({ kind: "error", title: "案件を削除できませんでした", message });
     } finally {
       setDeletingId(null);
     }
@@ -552,38 +553,6 @@ export default function FacilityRequestsPage() {
             <span className="text-lg">→</span>
           </div>
         </button>
-
-        {deleteSuccess && (
-          <div
-            role="status"
-            aria-live="polite"
-            className="mt-4 rounded-xl border border-green-200 bg-green-50 p-4 text-sm text-green-700"
-          >
-            <p className="font-bold">{deleteSuccess}</p>
-            <button
-              onClick={() => setDeleteSuccess("")}
-              className="mt-2 text-xs underline"
-            >
-              メッセージを閉じる
-            </button>
-          </div>
-        )}
-
-        {deleteError && (
-          <div
-            role="alert"
-            className="mt-4 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700"
-          >
-            <p className="font-bold">削除できませんでした</p>
-            <p className="mt-1">{deleteError}</p>
-            <button
-              onClick={() => setDeleteError("")}
-              className="mt-2 text-xs underline"
-            >
-              メッセージを閉じる
-            </button>
-          </div>
-        )}
 
         {requests.length > 0 && (
           <section className="mt-5 bg-white border border-gray-200 rounded-2xl p-4">
@@ -944,6 +913,7 @@ export default function FacilityRequestsPage() {
           演奏者と施設をつなぐ、演奏マッチング
         </p>
       </div>
+      <OperationResultModal open={operationResult !== null} kind={operationResult?.kind ?? "success"} title={operationResult?.title ?? ""} message={operationResult?.message ?? ""} onClose={() => setOperationResult(null)} />
     </main>
   );
 }
