@@ -374,11 +374,9 @@ export default function LessonDetailPage() {
       setOperationResult({ kind: "success", title: "レッスンに応募しました", message: "応募を受け付けました。募集者からの回答をお待ちください。" });
       setMessage("");
     } catch (e) {
-      setError(
-        e instanceof Error
-          ? e.message
-          : "応募に失敗しました"
-      );
+      const message = e instanceof Error ? e.message : "応募に失敗しました";
+      setError(message);
+      setOperationResult({ kind: "error", title: "レッスンに応募できませんでした", message });
     } finally {
       setApplying(false);
     }
@@ -445,7 +443,7 @@ export default function LessonDetailPage() {
 
       const cancelledCount = Number(data.cancelledCount ?? 0);
       const refundTotal = Number(data.refundTotal ?? 0);
-      setNotice(
+      const withdrawMessage =
         (data.alreadyWithdrawn
           ? "この募集は既に取り下げ済みです。"
           : "レッスン募集を取り下げました。") +
@@ -454,15 +452,14 @@ export default function LessonDetailPage() {
           : data.alreadyWithdrawn
             ? " 自動キャンセルの対象となるレッスンはありませんでした。"
             : "") +
-        (refundTotal > 0 ? " 返金合計：" + refundTotal + "コイン。" : "")
-      );
+        (refundTotal > 0 ? " 返金合計：" + refundTotal + "コイン。" : "");
+      setNotice(withdrawMessage);
+      setOperationResult({ kind: "success", title: "レッスン募集の取り下げが完了しました", message: withdrawMessage });
       await loadOffer();
     } catch (e) {
-      setError(
-        e instanceof Error
-          ? e.message
-          : "レッスン募集の取り下げに失敗しました"
-      );
+      const message = e instanceof Error ? e.message : "レッスン募集の取り下げに失敗しました";
+      setError(message);
+      setOperationResult({ kind: "error", title: "レッスン募集を取り下げできませんでした", message });
     } finally {
       setWithdrawing(false);
     }
@@ -497,18 +494,20 @@ export default function LessonDetailPage() {
       }
       const refundAmount = Number(data.refundAmount ?? 0);
       const refundPendingAmount = Number(data.refundPendingAmount ?? 0);
-      setNotice(
-        data.alreadyCancelled
-          ? "このレッスンは既にキャンセルされています。"
-          : data.refundPending && refundPendingAmount > 0
-            ? `レッスンをキャンセルしました。返金対象の${refundPendingAmount}コインは返金処理待ちです。`
-            : refundAmount > 0
-              ? `レッスンをキャンセルしました。支払者に${refundAmount}コインを返金しました。`
-              : "レッスンをキャンセルしました。"
-      );
+      const cancellationMessage = data.alreadyCancelled
+        ? "このレッスンは既にキャンセルされています。"
+        : data.refundPending && refundPendingAmount > 0
+          ? `レッスンをキャンセルしました。返金対象の${refundPendingAmount}コインは返金処理待ちです。`
+          : refundAmount > 0
+            ? `レッスンをキャンセルしました。支払者に${refundAmount}コインを返金しました。`
+            : "レッスンをキャンセルしました。";
+      setNotice(cancellationMessage);
+      setOperationResult({ kind: "success", title: "レッスンをキャンセルしました", message: cancellationMessage });
       await loadOffer();
     } catch (e) {
-      setError(e instanceof Error ? e.message : "レッスンのキャンセルに失敗しました。");
+      const message = e instanceof Error ? e.message : "レッスンのキャンセルに失敗しました。";
+      setError(message);
+      setOperationResult({ kind: "error", title: "レッスンをキャンセルできませんでした", message });
     } finally {
       setCancellationActionId("");
     }
