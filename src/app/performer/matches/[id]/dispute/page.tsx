@@ -1,6 +1,7 @@
 "use client";
 
 import FloatingFormError from "@/components/FloatingFormError";
+import OperationResultModal from "@/components/OperationResultModal";
 
 import { requireLineIdToken } from "@/lib/require-line-id-token";
 import { useEffect, useState, type FormEvent } from "react";
@@ -28,6 +29,7 @@ export default function PerformerMatchDisputePage() {
   const [error, setError] = useState("");
 
   const [formError, setFormError] = useState("");
+  const [operationResult, setOperationResult] = useState<{ kind: "success" | "error"; title: string; message: string } | null>(null);
 
 
   useEffect(() => {
@@ -160,15 +162,12 @@ export default function PerformerMatchDisputePage() {
         );
       }
 
-      window.alert("異議申し立てを登録しました。");
-      router.replace(`/performer/matches/${matchId}`);
+      setOperationResult({ kind: "success", title: "異議申し立てを登録しました", message: "申し立て内容を受け付けました。" });
     } catch (err) {
       console.error("異議申し立て送信エラー:", err);
-      setError(
-        err instanceof Error
-          ? err.message
-          : "異議申し立ての送信に失敗しました"
-      );
+      const message = err instanceof Error ? err.message : "異議申し立ての送信に失敗しました";
+      setError(message);
+      setOperationResult({ kind: "error", title: "送信できませんでした", message });
     } finally {
       setSubmitting(false);
     }
@@ -319,6 +318,7 @@ export default function PerformerMatchDisputePage() {
         </div>
       </div>
     <FloatingFormError message={formError} onDismiss={() => setFormError("")} />
+      <OperationResultModal open={operationResult !== null} kind={operationResult?.kind ?? "success"} title={operationResult?.title ?? ""} message={operationResult?.message ?? ""} onClose={() => { const succeeded = operationResult?.kind === "success"; setOperationResult(null); if (succeeded) router.replace(`/performer/matches/${matchId}`); }} />
     </main>
   );
 }
