@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import liff from "@line/liff";
 import { initializeLiff } from "@/lib/liff-client";
+import OperationResultModal from "@/components/OperationResultModal";
 
 type ProxyTarget = {
   display_name: string | null;
@@ -25,6 +26,7 @@ export default function PerformerLayout({
   const [proxyTarget, setProxyTarget] = useState<ProxyTarget | null>(null);
   const [proxyError, setProxyError] = useState<string | null>(null);
   const [stoppingProxy, setStoppingProxy] = useState(false);
+  const [operationResult, setOperationResult] = useState<{ kind: "success" | "error"; title: string; message: string } | null>(null);
 
   // ホームには既存の残高表示があるため、通常利用時の共通表示は重複させない
   const isHome = pathname === "/performer/home";
@@ -164,16 +166,13 @@ export default function PerformerLayout({
         );
       }
 
-      router.replace("/admin/coins");
-      router.refresh();
+      setOperationResult({ kind: "success", title: "代理操作を終了しました", message: "管理者メニューに戻ります。" });
     } catch (error) {
       console.error("代理操作終了エラー:", error);
 
-      setProxyError(
-        error instanceof Error
-          ? error.message
-          : "代理操作を終了できませんでした"
-      );
+      const message = error instanceof Error ? error.message : "代理操作を終了できませんでした";
+      setProxyError(message);
+      setOperationResult({ kind: "error", title: "代理操作を終了できませんでした", message });
     } finally {
       setStoppingProxy(false);
     }
@@ -243,6 +242,7 @@ export default function PerformerLayout({
       )}
 
       {children}
+      <OperationResultModal open={Boolean(operationResult)} kind={operationResult?.kind ?? "success"} title={operationResult?.title ?? ""} message={operationResult?.message ?? ""} onClose={() => { const succeeded = operationResult?.kind === "success"; setOperationResult(null); if (succeeded) { router.replace("/admin/coins"); router.refresh(); } }} />
     </>
   );
 }
