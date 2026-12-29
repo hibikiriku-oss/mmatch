@@ -6,6 +6,7 @@ import {
   recoverAdminLiffAfterUnauthorized,
   clearAdminLiffUnauthorizedRecovery,
 } from "@/lib/admin-liff-auth";
+import OperationResultModal from "@/components/OperationResultModal";
 
 type Action = { id: string; action_type: "started" | "note" | "hold" | "incomplete" | "completed"; note: string; created_at: string };
 type Dispute = {
@@ -51,6 +52,7 @@ export default function AdminLessonDisputesPanel({ token: _token }: Props) {
   const [saving, setSaving] = useState("");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [operationResult, setOperationResult] = useState<{ kind: "success" | "error"; title: string; message: string } | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true); setError("");
@@ -86,15 +88,17 @@ export default function AdminLessonDisputesPanel({ token: _token }: Props) {
       const data = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(data.error || "案件を更新できませんでした。");
       setDrafts(prev => ({ ...prev, [item.id]: "" }));
-      setNotice(actionType === "completed" ? "完了として確定しました。" : actionType === "incomplete" ? "未完了に戻しました。" : actionType === "hold" ? "保留を記録しました。" : "対応を記録しました。");
+      setNotice("");
+      setOperationResult({ kind: "success", title: actionType === "completed" ? "完了として確定しました" : actionType === "incomplete" ? "未完了に戻しました" : actionType === "hold" ? "保留を記録しました" : "対応を記録しました", message: actionType === "completed" ? "レッスンを完了として確定しました。コイン手数料の徴収は行っていません。" : "対応内容を履歴に保存しました。" });
       await load();
-    } catch (e) { setError(e instanceof Error ? e.message : "更新に失敗しました。"); }
+    } catch (e) { const message = e instanceof Error ? e.message : "更新に失敗しました。"; setError(message); setOperationResult({ kind: "error", title: "レッスン異議申し立てを更新できませんでした", message }); }
     finally { setSaving(""); }
   };
 
   const date = (value: string | null) => value ? new Date(value).toLocaleString("ja-JP") : "—";
 
   return <div className="space-y-4">
+    <OperationResultModal open={operationResult !== null} kind={operationResult?.kind ?? "success"} title={operationResult?.title ?? ""} message={operationResult?.message ?? ""} onClose={() => setOperationResult(null)} />
     <section className="rounded-2xl bg-white p-4 shadow-sm">
       <h2 className="mb-3 text-lg font-bold">レッスン異議申し立て管理</h2>
       <div className="flex flex-wrap gap-2">
