@@ -118,19 +118,6 @@ export default function PerformerBandsPage() {
   const router = useRouter();
 
   const [view, setView] = useState<BandView>("menu");
-  useEffect(() => {
-    const requestedView = new URLSearchParams(
-      window.location.search
-    ).get("view");
-
-    if (
-      requestedView === "participating" ||
-      requestedView === "requests" ||
-      requestedView === "history"
-    ) {
-      setView(requestedView);
-    }
-  }, []);
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [bands, setBands] = useState<Band[]>([]);
@@ -156,6 +143,25 @@ export default function PerformerBandsPage() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [operationResult, setOperationResult] = useState<{ kind: "success" | "error"; title: string; message: string } | null>(null);
+
+  useEffect(() => {
+    const searchParams = new URLSearchParams(window.location.search);
+    const requestedView = searchParams.get("view");
+
+    if (
+      requestedView === "participating" ||
+      requestedView === "recruit" ||
+      requestedView === "requests" ||
+      requestedView === "history"
+    ) {
+      setView(requestedView);
+    }
+
+    const requestedBandId = searchParams.get("bandId");
+    if (requestedBandId) {
+      setSelectedBandId(requestedBandId);
+    }
+  }, []);
 
   const getToken = useCallback(async () => {
     const liffId = process.env.NEXT_PUBLIC_LIFF_ID;
