@@ -3,6 +3,7 @@
 
 import { requireLineIdToken } from "@/lib/require-line-id-token";
 import PublicMediaGallery from "@/components/PublicMediaGallery";
+import OperationResultModal from "@/components/OperationResultModal";
 import PublicProfileVideo from "@/components/PublicProfileVideo";
 import { useEffect, useRef, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
@@ -104,6 +105,8 @@ export default function PerformerRequestDetailPage() {
   const [applying, setApplying] = useState(false);
   const [applicationFeeCoins, setApplicationFeeCoins] = useState(10);
   const [error, setError] = useState("");
+  const [operationResult, setOperationResult] = useState<{ kind: "success" | "error"; title: string; message: string } | null>(null);
+  const [navigateAfterResult, setNavigateAfterResult] = useState(false);
 
   const [personalApplicationStatus, setPersonalApplicationStatus] =
     useState<string | null>(null);
@@ -765,25 +768,18 @@ export default function PerformerRequestDetailPage() {
           personalApplyOperationIdRef.current = null;
         }
 
-        alert(data.error || "応募に失敗しました");
+        setOperationResult({ kind: "error", title: "応募できませんでした", message: data.error || "応募に失敗しました" });
         return;
       }
 
       personalApplyOperationIdRef.current = null;
       setPersonalApplicationStatus("pending");
 
-      alert("個人名義で応募しました！");
-
-      router.push(
-        proxyMode ? "/performer/home" : "/performer/requests"
-      );
+      setNavigateAfterResult(true);
+      setOperationResult({ kind: "success", title: "個人名義で応募しました", message: "応募を受け付けました。" });
     } catch (error) {
       console.error("個人応募エラー:", error);
-      alert(
-        error instanceof Error
-          ? error.message
-          : "通信エラーが発生しました"
-      );
+      setOperationResult({ kind: "error", title: "応募処理に失敗しました", message: error instanceof Error ? error.message : "通信エラーが発生しました" });
     } finally {
       setApplying(false);
     }
@@ -884,9 +880,7 @@ export default function PerformerRequestDetailPage() {
         const idToken = liff.getIDToken();
 
         if (!idToken) {
-          alert(
-            "LINEの認証情報を取得できません。LINEアプリを開き直して、再度お試しください。"
-          );
+          setOperationResult({ kind: "error", title: "応募できませんでした", message: "LINEの認証情報を取得できません。LINEアプリを開き直して、再度お試しください。" });
           return;
         }
 
@@ -913,7 +907,7 @@ export default function PerformerRequestDetailPage() {
           bandApplyOperationIdRef.current = null;
         }
 
-        alert(data.error || "バンド応募に失敗しました");
+        setOperationResult({ kind: "error", title: "バンド応募に失敗しました", message: data.error || "バンド応募に失敗しました" });
         return;
       }
 
@@ -935,20 +929,11 @@ export default function PerformerRequestDetailPage() {
           ? "\n施設へのLINE通知を送信しました。"
           : "\n応募は登録されましたが、施設へのLINE通知は送信できなかった可能性があります。";
 
-      alert(
-        `バンド「${selectedBand.name || "バンド名未設定"}」で応募しました！\n\n消費コイン：${spentCoins}コイン${balanceMessage}${notificationMessage}`
-      );
-
-      router.push(
-        proxyMode ? "/performer/home" : "/performer/requests"
-      );
+      setNavigateAfterResult(true);
+      setOperationResult({ kind: "success", title: "バンド名義で応募しました", message: `バンド「${selectedBand.name || "バンド名未設定"}」で応募しました。\n\n消費コイン：${spentCoins}コイン${balanceMessage}${notificationMessage}` });
     } catch (error) {
       console.error("バンド応募エラー:", error);
-      alert(
-        error instanceof Error
-          ? error.message
-          : "通信エラーが発生しました。応募履歴を確認してから再度お試しください。"
-      );
+      setOperationResult({ kind: "error", title: "バンド応募処理に失敗しました", message: error instanceof Error ? error.message : "通信エラーが発生しました。応募履歴を確認してから再度お試しください。" });
     } finally {
       setApplying(false);
     }
@@ -1758,5 +1743,6 @@ export default function PerformerRequestDetailPage() {
         </div>
       )}
     </main>
+      <OperationResultModal open={operationResult !== null} kind={operationResult?.kind ?? "success"} title={operationResult?.title ?? ""} message={operationResult?.message ?? ""} onClose={() => { const shouldNavigate = navigateAfterResult; setOperationResult(null); setNavigateAfterResult(false); if (shouldNavigate) router.push(proxyMode ? "/performer/home" : "/performer/requests"); }} />
   );
 }
