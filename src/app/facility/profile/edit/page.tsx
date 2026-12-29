@@ -3,6 +3,7 @@
 
 import FloatingFormError from "@/components/FloatingFormError";
 import WithdrawalPreflight from "@/components/WithdrawalPreflight";
+import OperationResultModal from "@/components/OperationResultModal";
 
 import { useEffect, useState } from "react";
 import ProfileVideoManager from "@/components/ProfileVideoManager";
@@ -87,6 +88,8 @@ export default function FacilityProfileEditPage() {
   const [saving, setSaving] = useState(false);
   const [withdrawing, setWithdrawing] = useState(false);
   const [withdrawError, setWithdrawError] = useState("");
+  const [operationResult, setOperationResult] = useState<{ kind: "success" | "error"; title: string; message: string } | null>(null);
+  const [redirectAfterResult, setRedirectAfterResult] = useState<"mypage" | "home" | null>(null);
 
   const [formError, setFormError] = useState("");
 
@@ -231,16 +234,14 @@ export default function FacilityProfileEditPage() {
 
       const data = await response.json();
 
-      if (!response.ok) {
-        alert(data.error || "プロフィールの更新に失敗しました");
-        return;
-      }
+      if (!response.ok) throw new Error(data.error || "プロフィールの更新に失敗しました");
 
-      alert("施設プロフィールを更新しました！");
-      router.push("/facility/mypage");
+      setRedirectAfterResult("mypage");
+      setOperationResult({ kind: "success", title: "施設プロフィールを更新しました", message: "変更内容を保存しました。" });
     } catch (error) {
       console.error("施設プロフィール更新エラー:", error);
-      alert("通信エラーが発生しました");
+      const message = error instanceof Error ? error.message : "通信エラーが発生しました";
+      setOperationResult({ kind: "error", title: "施設プロフィールを更新できませんでした", message });
     } finally {
       setSaving(false);
     }
@@ -291,11 +292,8 @@ export default function FacilityProfileEditPage() {
         );
       }
 
-      alert(
-        "退会手続きが完了しました。\nご利用ありがとうございました。"
-      );
-
-      window.location.replace("/");
+      setRedirectAfterResult("home");
+      setOperationResult({ kind: "success", title: "退会手続きが完了しました", message: "ご利用ありがとうございました。" });
     } catch (error) {
       const message =
         error instanceof Error
@@ -303,7 +301,7 @@ export default function FacilityProfileEditPage() {
           : "退会処理に失敗しました";
 
       setWithdrawError(message);
-      alert(message);
+      setOperationResult({ kind: "error", title: "退会処理に失敗しました", message });
       setWithdrawing(false);
     }
   };
@@ -647,6 +645,7 @@ export default function FacilityProfileEditPage() {
         </section>
       </div>
     <FloatingFormError message={formError} onDismiss={() => setFormError("")} />
+    <OperationResultModal open={operationResult !== null} kind={operationResult?.kind ?? "success"} title={operationResult?.title ?? ""} message={operationResult?.message ?? ""} onClose={() => { const redirect = redirectAfterResult; setOperationResult(null); setRedirectAfterResult(null); if (redirect === "mypage") router.push("/facility/mypage"); if (redirect === "home") window.location.replace("/"); }} />
     </main>
   );
 }
