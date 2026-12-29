@@ -188,16 +188,22 @@ export default function InquiryPage() {
       const data = await response.json();
 
       if (!response.ok) {
-        setError(data.error || "問い合わせを送信できませんでした。");
+        const message = data.error || "問い合わせを送信できませんでした。";
+        setError(message);
+        setOperationResult({ kind: "error", title: "お問い合わせを送信できませんでした", message });
         return;
       }
 
       setSuccess(true);
       setSubject("");
       setMessage("");
-      setOperationResult({ kind: "success", title: "お問い合わせを送信しました", message: "お問い合わせを受け付けました。ご連絡ありがとうございます。" });
-
-      await loadHistory();
+      let successMessage = "お問い合わせを受け付けました。ご連絡ありがとうございます。";
+      try {
+        await loadHistory();
+      } catch {
+        successMessage += "\\nお問い合わせ履歴の更新に失敗しました。画面を再読み込みして確認してください。";
+      }
+      setOperationResult({ kind: "success", title: "お問い合わせを送信しました", message: successMessage });
     } catch (err) {
       console.error("問い合わせ送信エラー:", err);
       const message = "通信エラーが発生しました。時間をおいて再度お試しください。";
