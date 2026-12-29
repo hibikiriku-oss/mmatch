@@ -151,7 +151,7 @@ export default function FacilityMatchDetailPage() {
   const [reportingCompletion, setReportingCompletion] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
-  const [operationResult, setOperationResult] = useState<{ kind: "success" | "error"; title: string; message: string } | null>(null);
+  const [operationResult, setOperationResult] = useState<{ kind: "success" | "error" | "info"; title: string; message: string } | null>(null);
 
   function showOperationNotice(message: string) {
     setNotice(message);
@@ -322,7 +322,7 @@ export default function FacilityMatchDetailPage() {
     if (!match || agreeingDispute) return;
 
     if (match.completion_dispute_facility_agreed_at) {
-      showOperationNotice("施設側はすでに同意済みです。演奏者側の同意を待っています。");
+      setOperationResult({ kind: "info", title: "すでに同意済みです", message: "施設側はすでに同意済みです。演奏者側の同意を待っています。" });
       return;
     }
 
