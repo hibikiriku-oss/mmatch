@@ -1,6 +1,7 @@
 "use client";
 
 import FloatingFormError from "@/components/FloatingFormError";
+import OperationResultModal from "@/components/OperationResultModal";
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -104,6 +105,8 @@ export default function FacilityRequestPage() {
     : undefined;
 
   const [formError, setFormError] = useState("");
+  const [operationResult, setOperationResult] = useState<{ kind: "success" | "error"; title: string; message: string } | null>(null);
+  const [redirectAfterResult, setRedirectAfterResult] = useState(false);
 
 
   useEffect(() => {
@@ -334,18 +337,19 @@ export default function FacilityRequestPage() {
       const data = await response.json();
 
       if (!response.ok) {
-        setFormError(data.error || "登録に失敗しました");
+        const message = data.error || "登録に失敗しました";
+        setFormError(message);
+        setOperationResult({ kind: "error", title: "募集を登録できませんでした", message });
         return;
       }
 
       if (data.request?.id) { setCreatedRequestId(data.request.id); return; }
 
-      alert("オファーを登録しました！");
-      const returnTo = new URLSearchParams(window.location.search).get("returnTo");
-      router.push(returnTo === "/facility/requests" ? "/facility/requests" : "/facility/home");
+      setRedirectAfterResult(true);
+      setOperationResult({ kind: "success", title: "募集を登録しました", message: "募集内容を保存しました。" });
     } catch (error) {
       console.error("登録エラー:", error);
-      alert("通信エラーが発生しました");
+      setOperationResult({ kind: "error", title: "募集の登録に失敗しました", message: error instanceof Error ? error.message : "通信エラーが発生しました" });
     } finally {
       setLoading(false);
     }
@@ -825,6 +829,7 @@ export default function FacilityRequestPage() {
         </form>
       </div>
     <FloatingFormError message={formError} onDismiss={() => setFormError("")} />
+      <OperationResultModal open={operationResult !== null} kind={operationResult?.kind ?? "success"} title={operationResult?.title ?? ""} message={operationResult?.message ?? ""} onClose={() => { const shouldRedirect = redirectAfterResult; setOperationResult(null); setRedirectAfterResult(false); if (shouldRedirect) { const returnTo = new URLSearchParams(window.location.search).get("returnTo"); router.push(returnTo === "/facility/requests" ? "/facility/requests" : "/facility/home"); } }} />
     </main>
   );
 }
