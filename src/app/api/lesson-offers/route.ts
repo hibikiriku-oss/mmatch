@@ -137,6 +137,21 @@ if (idToken) {
     const ownScope = searchParams.get("scope") === "mine";
     if (ownScope && !currentPerformerId) return NextResponse.json({ error: "演奏者プロフィールが見つかりません" }, { status: 403 });
 
+    const myApplicationMap = new Map<string, { id: string; status: string }>();
+    let appliedOfferIds: string[] = [];
+    if (currentPerformerId) {
+      const { data: myApplications, error: myApplicationsError } = await supabase
+        .from("lesson_applications")
+        .select("id, lesson_offer_id, status")
+        .eq("applicant_performer_id", currentPerformerId);
+      if (myApplicationsError) throw myApplicationsError;
+      for (const application of myApplications ?? []) {
+        myApplicationMap.set(application.lesson_offer_id, { id: application.id, status: application.status });
+        appliedOfferIds.push(application.lesson_offer_id);
+      }
+      appliedOfferIds = [...new Set(appliedOfferIds)];
+    }
+
     let query = supabase
       .from("lesson_offers")
       .select(`
@@ -174,8 +189,13 @@ if (idToken) {
       `)
       .eq("performers.users.account_status", "active")
       .order("created_at", { ascending: false });
-    if (ownScope) query = query.eq("performer_id", currentPerformerId!);
-    else query = query.eq("status", "open");
+    if (ownScope) {
+      query = query.eq("performer_id", currentPerformerId!);
+    } else if (appliedOfferIds.length > 0) {
+      query = query.or(`status.eq.open,id.in.(${appliedOfferIds.join(",")})`);
+    } else {
+      query = query.eq("status", "open");
+    }
 
     if (instrument) {
       query = query.contains("instruments", [instrument]);
@@ -226,6 +246,8 @@ if (idToken) {
         currentPerformerId &&
           offer.performer_id === currentPerformerId
       ),
+      my_application_id: myApplicationMap.get(offer.id)?.id ?? null,
+      my_application_status: myApplicationMap.get(offer.id)?.status ?? null,
     }));
 
     return NextResponse.json(

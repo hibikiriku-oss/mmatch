@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import PublicMediaGallery from "@/components/PublicMediaGallery";
+import OperationResultModal from "@/components/OperationResultModal";
 import { useParams, useRouter } from "next/navigation";
 import liff from "@line/liff";
 
@@ -77,6 +78,7 @@ export default function FacilityRequestDetailPage() {
   const [cancelling, setCancelling] = useState(false);
 
   const [cancelMessage, setCancelMessage] = useState("");
+  const [operationResult, setOperationResult] = useState<{ kind: "success" | "error"; title: string; message: string } | null>(null);
 
   useEffect(() => {
     async function initialize() {
@@ -248,18 +250,11 @@ async function handleCancelEvent() {
       `キャンセルしました。返金額：${refund.toLocaleString()}コイン`
     );
 
-    window.alert(
-      `イベント全体をキャンセルしました。\n返金額：${refund.toLocaleString()}コイン`
-    );
-
-    router.push("/facility/requests");
-    router.refresh();
+    setOperationResult({ kind: "success", title: "イベントをキャンセルしました", message: `イベント全体をキャンセルしました。\n返金額：${refund.toLocaleString()}コイン` });
   } catch (err) {
-    setCancelMessage(
-      err instanceof Error
-        ? err.message
-        : "キャンセルに失敗しました"
-    );
+    const message = err instanceof Error ? err.message : "キャンセルに失敗しました";
+    setCancelMessage(message);
+    setOperationResult({ kind: "error", title: "キャンセルできませんでした", message });
   } finally {
     setCancelling(false);
   }
@@ -805,6 +800,7 @@ async function handleCancelEvent() {
         </p>
 
       </div>
+      <OperationResultModal open={operationResult !== null} kind={operationResult?.kind ?? "success"} title={operationResult?.title ?? ""} message={operationResult?.message ?? ""} onClose={() => { const succeeded = operationResult?.kind === "success"; setOperationResult(null); if (succeeded) { router.push("/facility/requests"); router.refresh(); } }} />
     </main>
   );
 }

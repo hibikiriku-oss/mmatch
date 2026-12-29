@@ -4,6 +4,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import liff from "@line/liff";
+import OperationResultModal from "@/components/OperationResultModal";
 
 type RequestType =
   | "performance"
@@ -204,8 +205,7 @@ export default function FacilityRequestsPage() {
   const [requests, setRequests] = useState<PerformanceRequest[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [deleteError, setDeleteError] = useState("");
-  const [deleteSuccess, setDeleteSuccess] = useState("");
+  const [operationResult, setOperationResult] = useState<{ kind: "success" | "error"; title: string; message: string } | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
 
   const [searchText, setSearchText] = useState("");
@@ -392,8 +392,7 @@ export default function FacilityRequestsPage() {
     const status = getEffectiveStatus(request);
 
     if (status !== "open" && status !== "expired") {
-      setDeleteError("募集中または募集期限切れの案件のみ削除できます。");
-      setDeleteSuccess("");
+      setOperationResult({ kind: "error", title: "案件を削除できません", message: "募集中または募集期限切れの案件のみ削除できます。" });
       return;
     }
 
@@ -404,8 +403,6 @@ export default function FacilityRequestsPage() {
     if (!confirmed) return;
 
     setDeletingId(request.id);
-    setDeleteError("");
-    setDeleteSuccess("");
 
     try {
       if (!liff.isLoggedIn()) {
@@ -443,17 +440,12 @@ export default function FacilityRequestsPage() {
         previous.filter((item) => item.id !== request.id)
       );
 
-      setDeleteError("");
-      setDeleteSuccess("削除しました");
+      setOperationResult({ kind: "success", title: "案件を削除しました", message: `「${request.title}」を削除しました。応募・応募試行の履歴は保持されています。` });
     } catch (error) {
       console.error("案件削除エラー:", error);
 
-      setDeleteSuccess("");
-      setDeleteError(
-        error instanceof Error
-          ? error.message
-          : "案件の削除に失敗しました。"
-      );
+      const message = error instanceof Error ? error.message : "案件の削除に失敗しました。";
+      setOperationResult({ kind: "error", title: "案件を削除できませんでした", message });
     } finally {
       setDeletingId(null);
     }
@@ -552,38 +544,6 @@ export default function FacilityRequestsPage() {
             <span className="text-lg">→</span>
           </div>
         </button>
-
-        {deleteSuccess && (
-          <div
-            role="status"
-            aria-live="polite"
-            className="mt-4 rounded-xl border border-green-200 bg-green-50 p-4 text-sm text-green-700"
-          >
-            <p className="font-bold">{deleteSuccess}</p>
-            <button
-              onClick={() => setDeleteSuccess("")}
-              className="mt-2 text-xs underline"
-            >
-              メッセージを閉じる
-            </button>
-          </div>
-        )}
-
-        {deleteError && (
-          <div
-            role="alert"
-            className="mt-4 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700"
-          >
-            <p className="font-bold">削除できませんでした</p>
-            <p className="mt-1">{deleteError}</p>
-            <button
-              onClick={() => setDeleteError("")}
-              className="mt-2 text-xs underline"
-            >
-              メッセージを閉じる
-            </button>
-          </div>
-        )}
 
         {requests.length > 0 && (
           <section className="mt-5 bg-white border border-gray-200 rounded-2xl p-4">
@@ -944,6 +904,7 @@ export default function FacilityRequestsPage() {
           演奏者と施設をつなぐ、演奏マッチング
         </p>
       </div>
+      <OperationResultModal open={operationResult !== null} kind={operationResult?.kind ?? "success"} title={operationResult?.title ?? ""} message={operationResult?.message ?? ""} onClose={() => setOperationResult(null)} />
     </main>
   );
 }

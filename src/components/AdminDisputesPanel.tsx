@@ -7,6 +7,7 @@ import {
   recoverAdminLiffAfterUnauthorized,
   clearAdminLiffUnauthorizedRecovery,
 } from "@/lib/admin-liff-auth";
+import OperationResultModal from "@/components/OperationResultModal";
 
 type DisputeAction = {
   id: string;
@@ -100,6 +101,7 @@ export default function AdminDisputesPanel({ token: _token }: Props) {
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [operationResult, setOperationResult] = useState<{ kind: "success" | "error"; title: string; message: string } | null>(null);
 
   const loadDisputes = useCallback(async () => {
     setLoading(true);
@@ -187,21 +189,14 @@ export default function AdminDisputesPanel({ token: _token }: Props) {
         [dispute.id]: "",
       }));
 
-      setNotice(
-        actionType === "resolved"
-          ? "管理者判断で解決しました。"
-          : actionType === "started"
-            ? "対応開始を記録しました。"
-            : "対応記録を追加しました。"
-      );
+      setNotice("");
+      setOperationResult({ kind: "success", title: actionType === "resolved" ? "異議申し立てを解決しました" : actionType === "started" ? "対応開始を記録しました" : "対応記録を保存しました", message: actionType === "resolved" ? "管理者判断で解決しました。演奏完了扱いやコイン手数料の徴収は行っていません。" : "管理者の対応履歴に記録しました。" });
 
       await loadDisputes();
     } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : "処理に失敗しました。"
-      );
+      const message = err instanceof Error ? err.message : "処理に失敗しました。";
+      setError(message);
+      setOperationResult({ kind: "error", title: "異議申し立てを更新できませんでした", message });
     } finally {
       setSavingId("");
     }
@@ -219,6 +214,7 @@ export default function AdminDisputesPanel({ token: _token }: Props) {
 
   return (
     <div className="space-y-4">
+      <OperationResultModal open={operationResult !== null} kind={operationResult?.kind ?? "success"} title={operationResult?.title ?? ""} message={operationResult?.message ?? ""} onClose={() => setOperationResult(null)} />
       <section className="rounded-2xl bg-white p-4 shadow-sm">
         <h2 className="mb-3 text-lg font-bold">
           異議申し立て管理

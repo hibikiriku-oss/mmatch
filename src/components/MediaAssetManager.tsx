@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import liff from "@line/liff";
 import { compressMediaImage } from "@/lib/media-image";
+import OperationResultModal from "@/components/OperationResultModal";
 
 type MediaScope = "performer_profile" | "facility_profile" | "performance_request" | "lesson_offer" | "live_event";
 type MediaItem = { id: string; slotIndex: number; url: string; width: number; height: number; isAvatar?: boolean };
@@ -17,6 +18,7 @@ export default function MediaAssetManager({
   const [busy, setBusy] = useState(false);
   const [busyLabel, setBusyLabel] = useState("");
   const [error, setError] = useState("");
+  const [operationResult, setOperationResult] = useState<{ kind: "success" | "error" | "info"; title: string; message: string } | null>(null);
   const [reusedPrevious, setReusedPrevious] = useState(false);
   const didAttemptPreviousReuse = useRef(false);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -83,8 +85,10 @@ export default function MediaAssetManager({
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "画像を保存できませんでした");
-      await load();
-    } catch (e) { setError(e instanceof Error ? e.message : "画像を保存できませんでした"); }
+      let message = "画像を保存しました。";
+      try { await load(); } catch { message += "\\n画像一覧の更新に失敗しました。画面を再読み込みして確認してください。"; }
+      setOperationResult({ kind: "success", title: "画像を保存しました", message });
+    } catch (e) { const message = e instanceof Error ? e.message : "画像を保存できませんでした"; setError(message); setOperationResult({ kind: "error", title: "画像を保存できませんでした", message }); }
     finally { setBusy(false); setBusyLabel(""); if (fileRef.current) fileRef.current.value = ""; }
   };
 
@@ -99,9 +103,11 @@ export default function MediaAssetManager({
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "画像を削除できませんでした");
-      await load();
+      let message = "画像を削除しました。";
       if (wasAvatar) window.dispatchEvent(new CustomEvent("profile-avatar-updated", { detail: { avatarType: "line" } }));
-    } catch (e) { setError(e instanceof Error ? e.message : "画像を削除できませんでした"); }
+      try { await load(); } catch { message += "\\n画像一覧の更新に失敗しました。画面を再読み込みして確認してください。"; }
+      setOperationResult({ kind: "success", title: "画像を削除しました", message });
+    } catch (e) { const message = e instanceof Error ? e.message : "画像を削除できませんでした"; setError(message); setOperationResult({ kind: "error", title: "画像を削除できませんでした", message }); }
     finally { setBusy(false); setBusyLabel(""); }
   };
 
@@ -115,9 +121,11 @@ export default function MediaAssetManager({
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "プロフィールアイコンを変更できませんでした");
-      await load();
       window.dispatchEvent(new CustomEvent("profile-avatar-updated", { detail: { avatarType: data.avatarType } }));
-    } catch (e) { setError(e instanceof Error ? e.message : "プロフィールアイコンを変更できませんでした"); }
+      let message = action === "use-line-avatar" ? "LINEプロフィール画像に戻しました。" : "プロフィールアイコンを変更しました。";
+      try { await load(); } catch { message += "\\n画像一覧の更新に失敗しました。画面を再読み込みして確認してください。"; }
+      setOperationResult({ kind: "success", title: "プロフィール画像を更新しました", message });
+    } catch (e) { const message = e instanceof Error ? e.message : "プロフィールアイコンを変更できませんでした"; setError(message); setOperationResult({ kind: "error", title: "プロフィール画像を変更できませんでした", message }); }
     finally { setBusy(false); setBusyLabel(""); }
   };
 
@@ -130,8 +138,10 @@ export default function MediaAssetManager({
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "オプションを開始できませんでした");
-      await load();
-    } catch (e) { setError(e instanceof Error ? e.message : "オプションを開始できませんでした"); }
+      let message = "追加画像オプションを開始しました。";
+      try { await load(); } catch { message += "\\n契約情報の画面更新に失敗しました。再読み込みして状態を確認してください。"; }
+      setOperationResult({ kind: "success", title: "オプションを開始しました", message });
+    } catch (e) { const message = e instanceof Error ? e.message : "オプションを開始できませんでした"; setError(message); setOperationResult({ kind: "error", title: "オプションを開始できませんでした", message }); }
     finally { setBusy(false); setBusyLabel(""); }
   };
 
@@ -145,8 +155,10 @@ export default function MediaAssetManager({
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "解約を受け付けられませんでした");
-      await load();
-    } catch (e) { setError(e instanceof Error ? e.message : "解約を受け付けられませんでした"); }
+      let message = "追加画像オプションの解約を受け付けました。次回更新日までは利用できます。";
+      try { await load(); } catch { message += "\\n契約情報の画面更新に失敗しました。再読み込みして状態を確認してください。"; }
+      setOperationResult({ kind: "success", title: "解約を受け付けました", message });
+    } catch (e) { const message = e instanceof Error ? e.message : "解約を受け付けられませんでした"; setError(message); setOperationResult({ kind: "error", title: "解約できませんでした", message }); }
     finally { setBusy(false); setBusyLabel(""); }
   };
 
@@ -195,6 +207,7 @@ export default function MediaAssetManager({
       }} />
       {error && <p role="alert" className="text-xs text-red-600">{error}</p>}
       {busy && <p role="status" aria-live="polite" className="rounded-lg bg-blue-50 px-3 py-2 text-xs font-semibold text-blue-800">{busyLabel || "処理中です…"} この画面を閉じずにお待ちください。</p>}
+      <OperationResultModal open={Boolean(operationResult)} kind={operationResult?.kind ?? "info"} title={operationResult?.title ?? ""} message={operationResult?.message ?? ""} onClose={() => setOperationResult(null)} />
     </section>
   );
 }

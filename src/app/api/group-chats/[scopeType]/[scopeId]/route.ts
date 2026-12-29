@@ -3,6 +3,7 @@ import { createLazySupabaseClient } from "@/lib/supabase-server";
 import { verifyLineIdToken } from "@/lib/line-auth";
 import { getAdminActiveRoleContextForIdentity } from "@/lib/admin-role-context";
 import { logSafeServerError } from "@/lib/safe-server-log";
+import { drainLineNotificationOutbox } from "@/lib/line-notification-outbox";
 import { enforceUserRestriction } from "@/lib/user-restrictions";
 
 export const dynamic = "force-dynamic";
@@ -153,6 +154,55 @@ async function resolveMembership(scopeType: "live_event" | "lesson_offer", scope
     const ownApplication = (applications ?? []).find(
       (application) => application.applicant_performer_id === performerId
     ) ?? null;
+
+    // A lesson room is a group room, so register every active matched party
+    // before returning it. Otherwise the first person to open the chat becomes
+    // the only member and the teacher never receives LINE notifications.
+    if ((applications ?? []).length > 0) {
+      const participantPerformerIds = [...new Set([
+        offer.performer_id,
+        ...(applications ?? []).map((application) => application.applicant_performer_id),
+      ])];
+      const { data: participants, error: participantsError } = await supabase
+        .from("performers")
+        .select("id, user_id")
+        .in("id", participantPerformerIds);
+      if (participantsError) throw participantsError;
+
+      const participantUserIds = [...new Set((participants ?? []).map((item) => item.user_id))];
+      const { data: participantUsers, error: participantUsersError } = await supabase
+        .from("users")
+        .select("id, account_status")
+        .in("id", participantUserIds);
+      if (participantUsersError) throw participantUsersError;
+
+      const activeUserIds = new Set(
+        (participantUsers ?? []).filter((item) => item.account_status === "active").map((item) => item.id)
+      );
+      const lessonRoomId = await ensureRoom(scopeType, scopeId);
+      const canTeacherPostForRoom = (applications ?? []).some(
+        (application) => !application.completed_at || Boolean(application.completion_disputed_at)
+      );
+
+      for (const participant of participants ?? []) {
+        if (!activeUserIds.has(participant.user_id)) continue;
+        const application = (applications ?? []).find(
+          (item) => item.applicant_performer_id === participant.id
+        );
+        const participantRole = participant.id === offer.performer_id ? "teacher" : "student";
+        const participantCanPost = participantRole === "teacher"
+          ? canTeacherPostForRoom
+          : Boolean(application && (!application.completed_at || application.completion_disputed_at));
+        await saveMembership(
+          lessonRoomId,
+          participant.user_id,
+          participant.id,
+          participantRole,
+          participantCanPost ? "write" : "read_only"
+        );
+      }
+    }
+
     const canTeacherPost = (applications ?? []).some(
       (application) => !application.completed_at || Boolean(application.completion_disputed_at)
     );
@@ -252,6 +302,14 @@ export async function POST(request: NextRequest, context: Params) {
       .select("id, sender_user_id, message, created_at, edited_at, deleted_at").single();
     if (error?.code === "P0001") return fail("投稿資格が変更されたため送信できません。画面を更新してください。", 403);
     if (error) throw error;
+
+    // The database trigger enqueues notifications for both live-event and
+    // lesson-offer group chats in the same transaction as the message.
+    await drainLineNotificationOutbox(supabase, 5, {
+      maxBatches: 4,
+      maxDurationMs: 20_000,
+    });
+
     return NextResponse.json({
       message: { id: data.id, message: data.message, created_at: data.created_at, edited_at: data.edited_at, deleted_at: data.deleted_at, sender_name: "自分", isMine: true },
     }, { status: 201, headers: NO_STORE });

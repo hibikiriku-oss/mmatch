@@ -7,6 +7,7 @@ import {
   recoverAdminLiffAfterUnauthorized,
   clearAdminLiffUnauthorizedRecovery,
 } from "@/lib/admin-liff-auth";
+import OperationResultModal from "@/components/OperationResultModal";
 
 type Category = "guide" | "attention" | "question";
 type Image = { path: string; url: string };
@@ -40,6 +41,7 @@ export default function AdminInformationPage() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [operationResult, setOperationResult] = useState<{ kind: "success" | "error"; title: string; message: string } | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -112,11 +114,14 @@ export default function AdminInformationPage() {
       const data = await response.json().catch(() => ({}));
       if (response.status === 401) recoverAdminLiffAfterUnauthorized();
       if (!response.ok) throw new Error(data.error || "保存できません");
-      setNotice(editing ? "情報を更新しました" : "情報を登録しました");
+      setNotice("");
+      setOperationResult({ kind: "success", title: editing ? "情報を更新しました" : "情報を登録しました", message: `「${title}」を${published ? "公開情報" : "下書き"}として保存しました。` });
       reset();
       await load();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "保存に失敗しました");
+      const message = err instanceof Error ? err.message : "保存に失敗しました";
+      setError(message);
+      setOperationResult({ kind: "error", title: "情報を保存できませんでした", message });
     } finally {
       setSaving(false);
     }
@@ -134,12 +139,15 @@ export default function AdminInformationPage() {
       });
       const data = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(data.error || "削除できません");
-      setNotice("情報を削除しました");
+      setNotice("");
+      setOperationResult({ kind: "success", title: "情報を削除しました", message: `「${post.title}」を削除しました。` });
       if (editing === post.id) reset();
       if (openItemId === post.id) setOpenItemId(null);
       await load();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "削除に失敗しました");
+      const message = err instanceof Error ? err.message : "削除に失敗しました";
+      setError(message);
+      setOperationResult({ kind: "error", title: "情報を削除できませんでした", message });
     }
   }
 
@@ -153,6 +161,7 @@ export default function AdminInformationPage() {
         </header>
         {error && <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-700">{error}</p>}
         {notice && <p role="status" className="rounded-xl bg-green-50 p-3 text-sm text-green-800">{notice}</p>}
+        <OperationResultModal open={operationResult !== null} kind={operationResult?.kind ?? "success"} title={operationResult?.title ?? ""} message={operationResult?.message ?? ""} onClose={() => setOperationResult(null)} />
 
         <form onSubmit={save} className="space-y-4 rounded-2xl bg-white p-5 shadow-sm">
           <h2 className="font-bold">{editing ? "情報を編集" : "新しい情報を登録"}</h2>

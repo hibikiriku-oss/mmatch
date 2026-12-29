@@ -4,6 +4,7 @@ import { requireLineIdToken } from "@/lib/require-line-id-token";
 import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import liff from "@line/liff";
+import OperationResultModal from "@/components/OperationResultModal";
 
 type Match = {
   id: string;
@@ -150,6 +151,12 @@ export default function FacilityMatchDetailPage() {
   const [reportingCompletion, setReportingCompletion] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [operationResult, setOperationResult] = useState<{ kind: "success" | "error" | "info"; title: string; message: string } | null>(null);
+
+  function showOperationNotice(message: string) {
+    setNotice(message);
+    if (message) setOperationResult({ kind: "success", title: "処理が完了しました", message });
+  }
   const [agreeingDispute, setAgreeingDispute] = useState(false);
 
   useEffect(() => {
@@ -227,10 +234,11 @@ export default function FacilityMatchDetailPage() {
 
     if (!confirmed) return;
 
+    let operationCompleted = false;
     try {
       setReportingCompletion(true);
       setError("");
-      setNotice("");
+      showOperationNotice("");
 
       const liffId = process.env.NEXT_PUBLIC_LIFF_ID;
       if (!liffId) {
@@ -267,11 +275,12 @@ export default function FacilityMatchDetailPage() {
           data.error || "演奏完了の報告に失敗しました"
         );
       }
+      operationCompleted = true;
 
       if (data.completed) {
-        setNotice("双方の報告がそろい、演奏完了が確定しました。");
+        showOperationNotice("双方の報告がそろい、演奏完了が確定しました。");
       } else {
-        setNotice(
+        showOperationNotice(
           data.message ||
             "演奏完了を報告しました。演奏者側の確認を待っています。"
         );
@@ -298,11 +307,12 @@ export default function FacilityMatchDetailPage() {
       setMatch(refreshData.match);
     } catch (err) {
       console.error("演奏完了報告エラー:", err);
-      setError(
-        err instanceof Error
-          ? err.message
-          : "演奏完了の報告に失敗しました"
-      );
+      const detail = err instanceof Error ? err.message : "演奏完了の報告に失敗しました";
+      const message = operationCompleted
+        ? "演奏完了の報告は受け付けられましたが、最新状態の取得に失敗しました。画面を再読み込みしてください。詳細：" + detail
+        : detail;
+      setError(operationCompleted ? "" : message);
+      setOperationResult({ kind: operationCompleted ? "success" : "error", title: operationCompleted ? "演奏完了の報告を受け付けました" : "演奏完了を報告できませんでした", message });
     } finally {
       setReportingCompletion(false);
     }
@@ -312,7 +322,7 @@ export default function FacilityMatchDetailPage() {
     if (!match || agreeingDispute) return;
 
     if (match.completion_dispute_facility_agreed_at) {
-      setNotice("施設側はすでに同意済みです。演奏者側の同意を待っています。");
+      setOperationResult({ kind: "info", title: "すでに同意済みです", message: "施設側はすでに同意済みです。演奏者側の同意を待っています。" });
       return;
     }
 
@@ -322,10 +332,11 @@ export default function FacilityMatchDetailPage() {
 
     if (!confirmed) return;
 
+    let operationCompleted = false;
     try {
       setAgreeingDispute(true);
       setError("");
-      setNotice("");
+      showOperationNotice("");
 
       const liffId = process.env.NEXT_PUBLIC_LIFF_ID;
       if (!liffId) {
@@ -360,8 +371,9 @@ export default function FacilityMatchDetailPage() {
           data.error || "取り下げへの同意に失敗しました"
         );
       }
+      operationCompleted = true;
 
-      setNotice(
+      showOperationNotice(
         data.message ||
           "同意を記録しました。相手側の同意を待っています。"
       );
@@ -387,11 +399,12 @@ export default function FacilityMatchDetailPage() {
       setMatch(refreshData.match);
     } catch (err) {
       console.error("異議申し立て取り下げ同意エラー:", err);
-      setError(
-        err instanceof Error
-          ? err.message
-          : "取り下げへの同意に失敗しました"
-      );
+      const detail = err instanceof Error ? err.message : "取り下げへの同意に失敗しました";
+      const message = operationCompleted
+        ? "同意は記録されましたが、最新状態の取得に失敗しました。画面を再読み込みしてください。詳細：" + detail
+        : detail;
+      setError(operationCompleted ? "" : message);
+      setOperationResult({ kind: operationCompleted ? "success" : "error", title: operationCompleted ? "同意を記録しました" : "異議申し立ての取り下げに同意できませんでした", message });
     } finally {
       setAgreeingDispute(false);
     }
@@ -409,7 +422,7 @@ export default function FacilityMatchDetailPage() {
     try {
       setCancelling(true);
       setError("");
-      setNotice("");
+      showOperationNotice("");
 
       const liffId = process.env.NEXT_PUBLIC_LIFF_ID;
       if (!liffId) {
@@ -453,13 +466,12 @@ export default function FacilityMatchDetailPage() {
           performance_status: "cancelled",
         };
       });
+      showOperationNotice(data.message || "マッチングをキャンセルしました。");
     } catch (err) {
       console.error("マッチングキャンセル処理エラー:", err);
-      setError(
-        err instanceof Error
-          ? err.message
-          : "マッチングのキャンセルに失敗しました"
-      );
+      const message = err instanceof Error ? err.message : "マッチングのキャンセルに失敗しました";
+      setError(message);
+      setOperationResult({ kind: "error", title: "マッチングをキャンセルできませんでした", message });
     } finally {
       setCancelling(false);
     }
@@ -955,6 +967,7 @@ export default function FacilityMatchDetailPage() {
           </section>
         </div>
       </div>
+      <OperationResultModal open={operationResult !== null} kind={operationResult?.kind ?? "success"} title={operationResult?.title ?? ""} message={operationResult?.message ?? ""} onClose={() => setOperationResult(null)} />
     </main>
   );
 }

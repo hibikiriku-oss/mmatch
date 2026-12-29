@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import liff from "@line/liff";
+import OperationResultModal from "@/components/OperationResultModal";
 
 type Invitation = {
   id: string;
@@ -49,6 +50,7 @@ export default function PerformerInvitationDetailPage() {
   const [rejecting, setRejecting] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
+  const [operationResult, setOperationResult] = useState<{ kind: "success" | "error"; title: string; message: string; nextPath?: string } | null>(null);
 
   useEffect(() => {
     initialize();
@@ -166,21 +168,15 @@ export default function PerformerInvitationDetailPage() {
         );
       }
 
-      setSuccess(
-        "依頼を承諾しました。マッチングが成立しました！"
-      );
-
-      setTimeout(() => {
-        router.push(`/performer/matches/${data.match.id}`);
-      }, 1000);
+      const message = "依頼を承諾しました。マッチングが成立しました！";
+      setSuccess(message);
+      setOperationResult({ kind: "success", title: "承諾しました", message, nextPath: `/performer/matches/${data.match.id}` });
     } catch (error) {
       console.error("依頼承諾エラー:", error);
 
-      if (error instanceof Error) {
-        setError(error.message);
-      } else {
-        setError("依頼の承諾に失敗しました");
-      }
+      const message = error instanceof Error ? error.message : "依頼の承諾に失敗しました";
+      setError(message);
+      setOperationResult({ kind: "error", title: "承諾できませんでした", message });
     } finally {
       setAccepting(false);
     }
@@ -230,19 +226,15 @@ export default function PerformerInvitationDetailPage() {
         );
       }
 
-      setSuccess("依頼を辞退しました。");
-
-      setTimeout(() => {
-        router.push("/performer/invitations");
-      }, 1000);
+      const message = "依頼を辞退しました。";
+      setSuccess(message);
+      setOperationResult({ kind: "success", title: "辞退しました", message, nextPath: "/performer/invitations" });
     } catch (error) {
       console.error("依頼辞退エラー:", error);
 
-      if (error instanceof Error) {
-        setError(error.message);
-      } else {
-        setError("依頼の辞退に失敗しました");
-      }
+      const message = error instanceof Error ? error.message : "依頼の辞退に失敗しました";
+      setError(message);
+      setOperationResult({ kind: "error", title: "辞退できませんでした", message });
     } finally {
       setRejecting(false);
     }
@@ -715,6 +707,17 @@ export default function PerformerInvitationDetailPage() {
           </div>
         </div>
       </div>
+    <OperationResultModal
+      open={operationResult !== null}
+      kind={operationResult?.kind ?? "success"}
+      title={operationResult?.title ?? ""}
+      message={operationResult?.message ?? ""}
+      onClose={() => {
+        const nextPath = operationResult?.nextPath;
+        setOperationResult(null);
+        if (nextPath) router.push(nextPath);
+      }}
+    />
     </main>
   );
 }

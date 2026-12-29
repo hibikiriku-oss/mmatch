@@ -2,6 +2,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import OperationResultModal from "@/components/OperationResultModal";
 import {
   getAdminAuthorizationHeaders,
   recoverAdminLiffAfterUnauthorized,
@@ -51,6 +52,7 @@ export default function AdminCoinRefundLiabilitiesPanel({
   const [notes, setNotes] = useState<Record<string, string>>({});
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [operationResult, setOperationResult] = useState<{ kind: "success" | "error"; title: string; message: string } | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -127,6 +129,7 @@ export default function AdminCoinRefundLiabilitiesPanel({
     setError("");
     setNotice("");
 
+    let settled = false;
     try {
       const response = await adminFetch(
         `/api/admin/coin-refund-liabilities/${item.id}/settle`,
@@ -147,22 +150,22 @@ export default function AdminCoinRefundLiabilitiesPanel({
         );
       }
 
-      setNotice(
-        `${item.amount.toLocaleString("ja-JP")}コインの返金債務を精算しました。`
-      );
+      settled = true;
+      const message = `${item.amount.toLocaleString("ja-JP")}コインの返金債務を精算しました。`;
+      setNotice(message);
+      setOperationResult({ kind: "success", title: "返金債務を精算しました", message });
 
       setNotes((current) => ({
         ...current,
         [item.id]: "",
       }));
 
-      await load();
+      try { await load(); } catch { setOperationResult((current) => current ? { ...current, message: current.message + "\n精算後の一覧更新に失敗しました。画面を再読み込みして確認してください。" } : current); }
     } catch (e) {
-      setError(
-        e instanceof Error
-          ? e.message
-          : "返金債務を精算できませんでした。"
-      );
+      const detail = e instanceof Error ? e.message : "返金債務を精算できませんでした。";
+      const message = settled ? `返金債務の精算処理は完了しましたが、後続処理で問題が発生しました。詳細：${detail}` : detail;
+      setError(settled ? "" : message);
+      setOperationResult({ kind: settled ? "success" : "error", title: settled ? "精算処理は完了しました" : "返金債務を精算できませんでした", message });
     } finally {
       setSavingId("");
     }
@@ -266,6 +269,7 @@ export default function AdminCoinRefundLiabilitiesPanel({
           ))}
         </div>
       )}
+      <OperationResultModal open={Boolean(operationResult)} kind={operationResult?.kind ?? "success"} title={operationResult?.title ?? ""} message={operationResult?.message ?? ""} onClose={() => setOperationResult(null)} />
     </section>
   );
 }

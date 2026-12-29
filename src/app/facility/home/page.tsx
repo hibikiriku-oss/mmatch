@@ -6,6 +6,7 @@ import liff from "@line/liff";
 import AnnouncementTicker from "@/components/AnnouncementTicker";
 import UserRestrictionNotice from "@/components/UserRestrictionNotice";
 import LegalFooter from "@/components/LegalFooter";
+import OperationResultModal from "@/components/OperationResultModal";
 import { getHomeSession, setHomeSession, updateHomeCoinBalance } from "@/lib/home-session-cache";
 
 type UserProfile = {
@@ -28,6 +29,7 @@ export default function FacilityHomePage() {
   const [proxyActive, setProxyActive] = useState(false);
   const [proxyStopping, setProxyStopping] = useState(false);
   const [isAdminAccount, setIsAdminAccount] = useState(false);
+  const [operationResult, setOperationResult] = useState<{ kind: "success" | "error"; title: string; message: string } | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -171,14 +173,15 @@ export default function FacilityHomePage() {
               type="button"
               disabled={proxyStopping}
               onClick={async () => {
+                if (proxyStopping) return;
                 setProxyStopping(true);
                 try {
                   const response = await fetch("/api/proxy-operation/stop", { method: "POST", credentials: "same-origin" });
                   const data = await response.json().catch(() => ({}));
                   if (!response.ok) throw new Error(data.error || "代理操作を終了できませんでした");
-                  window.location.assign("/admin/coins");
+                  setOperationResult({ kind: "success", title: "代理操作を終了しました", message: "管理者メニューに戻ります。" });
                 } catch (error) {
-                  window.alert(error instanceof Error ? error.message : "代理操作を終了できませんでした");
+                  setOperationResult({ kind: "error", title: "代理操作を終了できませんでした", message: error instanceof Error ? error.message : "代理操作を終了できませんでした" });
                   setProxyStopping(false);
                 }
               }}
@@ -211,14 +214,15 @@ export default function FacilityHomePage() {
             <div className="flex items-center justify-between gap-3">
               <p className="text-sm font-bold text-amber-900">管理者による施設アカウント代理操作中</p>
               <button type="button" disabled={proxyStopping} onClick={async () => {
+                if (proxyStopping) return;
                 setProxyStopping(true);
                 try {
                   const response = await fetch("/api/proxy-operation/stop", { method: "POST", credentials: "same-origin" });
                   const data = await response.json().catch(() => ({}));
                   if (!response.ok) throw new Error(data.error || "代理操作を終了できませんでした");
-                  window.location.assign("/admin/coins");
+                  setOperationResult({ kind: "success", title: "代理操作を終了しました", message: "管理者メニューに戻ります。" });
                 } catch (error) {
-                  window.alert(error instanceof Error ? error.message : "代理操作を終了できませんでした");
+                  setOperationResult({ kind: "error", title: "代理操作を終了できませんでした", message: error instanceof Error ? error.message : "代理操作を終了できませんでした" });
                   setProxyStopping(false);
                 }
               }} className="shrink-0 rounded-lg bg-amber-700 px-3 py-2 text-xs font-bold text-white disabled:opacity-50">
@@ -431,6 +435,7 @@ export default function FacilityHomePage() {
         </p>
         <LegalFooter />
       </div>
+      <OperationResultModal open={Boolean(operationResult)} kind={operationResult?.kind ?? "success"} title={operationResult?.title ?? ""} message={operationResult?.message ?? ""} onClose={() => { const succeeded = operationResult?.kind === "success"; setOperationResult(null); if (succeeded) window.location.assign("/admin/coins"); }} />
     </main>
   );
 }

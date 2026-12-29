@@ -1,6 +1,7 @@
 "use client";
 
 import FloatingFormError from "@/components/FloatingFormError";
+import OperationResultModal from "@/components/OperationResultModal";
 import MediaAssetManager from "@/components/MediaAssetManager";
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
@@ -33,6 +34,8 @@ export default function LiveEventsPage() {
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [operationResult, setOperationResult] = useState<{ kind: "success" | "error"; title: string; message: string } | null>(null);
+  const [navigateAfterResult, setNavigateAfterResult] = useState(false);
   const [showForm, setShowForm] = useState(false);
   const [editingEventId, setEditingEventId] = useState("");
   const [mode, setMode] = useState<"" | "discover" | "host">("");
@@ -178,6 +181,8 @@ export default function LiveEventsPage() {
       return;
     }
     setBusy("create"); setError(""); setFormError(""); setImageUploadError(""); setNotice("");
+    let savedEvent = false;
+    let savedEventId = "";
     try {
       const response = await fetch(wasEditing ? `/api/live-events/${editingEventId}` : "/api/live-events", {
         method: wasEditing ? "PUT" : "POST",
@@ -186,8 +191,9 @@ export default function LiveEventsPage() {
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "登録できませんでした");
-      const savedEventId = wasEditing ? editingEventId : data.id;
+      savedEventId = wasEditing ? editingEventId : data.id;
       if (typeof savedEventId !== "string" || !savedEventId) throw new Error("募集IDを取得できませんでした");
+      savedEvent = true;
       if (!wasEditing) setEditingEventId(savedEventId);
       for (let index = 0; index < selectedPreviousIds.length; index++) {
         const imageForm = new FormData();
@@ -213,24 +219,38 @@ export default function LiveEventsPage() {
       }
       setShowForm(false); setEditingEventId(""); setSelectedImages([]); setSelectedPreviousIds([]); setPreviousMedia([]);
       setForm({ title: "", description: "", area: "", venue: "", event_date: "", start_time: "19:00", end_time: "", spectator_fee_yen_per_person: "", capacity: "5", min_participants: "1", application_deadline: "" });
-      setNotice(wasEditing ? "ライブ募集を更新しました。" : "ライブ募集を登録しました。");
-      if (wasEditing) router.replace("/performer/live-events?mode=host");
-      await load();
+      const successMessage = wasEditing ? "ライブ募集を更新しました。" : "ライブ募集を登録しました。";
+      let finalMessage = successMessage;
+      try { await load(); } catch { finalMessage += "\n募集一覧の更新に失敗しました。画面を再読み込みして確認してください。"; }
+      setNotice(finalMessage);
+      setNavigateAfterResult(wasEditing);
+      setOperationResult({ kind: "success", title: wasEditing ? "ライブ募集を更新しました" : "ライブ募集を登録しました", message: finalMessage });
     } catch (e) {
-      const message = e instanceof Error ? e.message : "登録できませんでした";
-      setImageUploadError(""); setFormError(message);
+      const detail = e instanceof Error ? e.message : "登録できませんでした";
+      const message = savedEvent ? `募集情報は保存されましたが、画像などの追加処理に失敗しました。募集ID：${savedEventId}。詳細：${detail}` : detail;
+      setImageUploadError(""); setFormError(savedEvent ? "" : message);
+      setOperationResult({ kind: savedEvent ? "success" : "error", title: savedEvent ? "募集情報は保存されました" : "ライブ募集を保存できませんでした", message });
     } finally { setBusy(""); }
   }
 
   async function act(id: string, action: "join" | "cancel_participation" | "cancel_event") {
+    if (busy) return;
     setBusy(id); setError(""); setNotice("");
+    let operationCompleted = false;
     try {
       const response = await fetch(`/api/live-events/${id}`, { method: "POST", headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" }, body: JSON.stringify({ action }) });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "操作できませんでした");
-      setNotice(action === "join" ? "観覧申込が確定しました。" : action === "cancel_event" ? "募集を中止し、観覧申込者をキャンセルしました。" : "観覧申込をキャンセルしました。");
-      await load();
-    } catch (e) { setError(e instanceof Error ? e.message : "操作できませんでした"); }
+      operationCompleted = true;
+      let message = action === "join" ? "観覧申込が確定しました。" : action === "cancel_event" ? "募集を中止し、観覧申込者をキャンセルしました。" : "観覧申込をキャンセルしました。";
+      try { await load(); } catch { message += "\n一覧の更新に失敗しました。画面を再読み込みして状態を確認してください。"; }
+      setNotice(message);
+      setOperationResult({ kind: "success", title: action === "join" ? "観覧を申し込みました" : action === "cancel_event" ? "ライブ募集を中止しました" : "観覧申込をキャンセルしました", message });
+    } catch (e) {
+      const message = e instanceof Error ? e.message : "操作できませんでした";
+      setError(operationCompleted ? "" : message);
+      setOperationResult({ kind: operationCompleted ? "success" : "error", title: operationCompleted ? "操作は完了しました" : "操作できませんでした", message });
+    }
     finally { setBusy(""); }
   }
 
@@ -267,5 +287,6 @@ export default function LiveEventsPage() {
     {loading || !modeInitialized ? <p className="py-10 text-center text-gray-500">読み込み中…</p> : visibleEvents.length === 0 ? <p className="rounded-xl bg-gray-50 p-6 text-center text-sm text-gray-600">{mode === "host" ? "主催中のライブ募集はありません。" : mode === "discover" ? "現在、観覧できるライブはありません。" : "現在、ライブ募集はありません。"}</p> : <div className="space-y-3">{visibleEvents.map(event => <article key={event.id} className="rounded-2xl border border-gray-200 p-4 shadow-sm"><div className="mb-2 flex items-start justify-between gap-3"><div className="flex min-w-0 items-start gap-3">{(mediaByEventId[event.id] || hostMediaByPerformerId[event.host_performer_id] || event.performers?.users?.picture_url) && <img src={mediaByEventId[event.id] || hostMediaByPerformerId[event.host_performer_id] || event.performers?.users?.picture_url || ""} alt="" loading="lazy" decoding="async" className="h-12 w-12 shrink-0 rounded-xl object-cover bg-gray-100" />}<h3 className="min-w-0 text-lg font-bold">{event.title}</h3></div><span className={`shrink-0 rounded-full px-2 py-1 text-xs ${event.status === "open" ? "bg-green-100 text-green-800" : "bg-gray-100 text-gray-600"}`}>{event.status === "open" ? "募集中" : event.status === "cancelled" ? "中止" : "受付終了"}</span></div><p className="text-sm text-gray-700">{dateLabel(event.event_date)} {event.start_time}{event.end_time ? `〜${event.end_time}` : "〜"}</p><p className="mt-1 text-sm text-gray-700">📍 {event.area}{event.venue ? ` / ${event.venue}` : ""}</p><p className="mt-1 text-sm text-gray-600">主催：{event.performers?.name || event.performers?.users?.display_name || "演奏者"} ・ 観客 {event.participant_count}/{event.capacity}人（最低{event.min_participants}人）</p><p className="mt-1 text-sm font-medium text-gray-800">観客料金：{event.spectator_fee_yen_per_person.toLocaleString("ja-JP")}円／人（会場で主催者へ支払い）</p>{event.description && <p className="mt-3 whitespace-pre-wrap text-sm text-gray-700">{event.description}</p>}<p className="mt-2 text-xs text-gray-500">募集締切：{new Date(event.application_deadline).toLocaleString("ja-JP", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" })}</p>
       <div className="mt-3 flex flex-wrap gap-2"><button type="button" onClick={() => router.push(`/performer/live-events/${encodeURIComponent(event.id)}`)} className="rounded-xl border border-blue-300 px-4 py-2 text-sm font-semibold text-blue-700">詳細を見る</button>{!event.is_mine && event.has_joined && <button type="button" onClick={() => router.push(`/performer/live-events/${encodeURIComponent(event.id)}/chat`)} className="rounded-xl bg-black px-4 py-2 text-sm font-semibold text-white">グループチャット</button>}{!event.is_mine && event.status === "open" && !event.has_joined && <button disabled={busy === event.id} onClick={() => act(event.id, "join")} className="rounded-xl bg-blue-700 px-4 py-2 text-sm font-semibold text-white">観覧申込する</button>}{!event.is_mine && event.has_joined && <button disabled={busy === event.id} onClick={() => act(event.id, "cancel_participation")} className="rounded-xl border border-gray-300 px-4 py-2 text-sm">観覧申込をキャンセル</button>}{event.is_mine && ["open", "closed"].includes(event.status) && <button disabled={busy === event.id} onClick={() => { if (window.confirm("募集を中止し、観覧申込が確定した人も一括キャンセルします。よろしいですか？")) void act(event.id, "cancel_event"); }} className="rounded-xl border border-red-300 px-4 py-2 text-sm text-red-700">募集を中止</button>}{event.is_mine && ["open", "closed"].includes(event.status) && <button disabled={!!busy} onClick={() => { const deadline = new Date(event.application_deadline); const localDeadline = new Date(deadline.getTime() - deadline.getTimezoneOffset() * 60000).toISOString().slice(0, 16); setForm({ title: event.title, description: event.description || "", area: event.area, venue: event.venue || "", event_date: event.event_date, start_time: event.start_time?.slice(0, 5) || "19:00", end_time: event.end_time?.slice(0, 5) || "", spectator_fee_yen_per_person: String(event.spectator_fee_yen_per_person), capacity: String(event.capacity), min_participants: String(event.min_participants), application_deadline: localDeadline }); setEditingEventId(event.id); setSelectedImages([]); setImageUploadError(""); setShowForm(true); window.scrollTo({ top: 0, behavior: "smooth" }); }} className="rounded-xl border border-blue-300 px-4 py-2 text-sm font-semibold text-blue-700">編集</button>}{event.is_mine && <span className="self-center text-xs text-gray-500">あなたが主催</span>}</div></article>)}</div>}
   <FloatingFormError message={formError} onDismiss={() => setFormError("")} />
+  <OperationResultModal open={Boolean(operationResult)} kind={operationResult?.kind ?? "success"} title={operationResult?.title ?? ""} message={operationResult?.message ?? ""} onClose={() => { const redirect = navigateAfterResult; setOperationResult(null); setNavigateAfterResult(false); if (redirect) router.replace("/performer/live-events?mode=host"); }} />
     </main>;
 }

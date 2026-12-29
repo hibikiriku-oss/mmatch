@@ -259,6 +259,9 @@ export async function GET(
           )
         `)
         .eq("request_id", requestId)
+        // 辞退済みの応募・直接依頼は現在の応募者一覧から除外する。
+        // applications / application_attempts の履歴自体はDBに保持する。
+        .neq("status", "rejected")
         .order("created_at", {
           ascending: false,
         })

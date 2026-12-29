@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { getAdminAuthorizationHeaders } from "@/lib/admin-liff-auth";
+import OperationResultModal from "@/components/OperationResultModal";
 
 type Usage = {
   weeklyLimit: number;
@@ -19,6 +20,7 @@ export default function AdminMapUsagePage() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [operationResult, setOperationResult] = useState<{ kind: "success" | "error"; title: string; message: string } | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -62,9 +64,13 @@ export default function AdminMapUsagePage() {
       setUsage(data.usage);
       setLimit(String(data.usage.weeklyLimit));
       setEnabled(Boolean(data.usage.enabled));
-      setNotice(data.message || "設定を保存しました。");
+      const message = data.message || "設定を保存しました。";
+      setNotice(message);
+      setOperationResult({ kind: "success", title: "地図利用制限を保存しました", message });
     } catch (err) {
-      setError(err instanceof Error ? err.message : "設定を保存できませんでした。");
+      const message = err instanceof Error ? err.message : "設定を保存できませんでした。";
+      setError(message);
+      setOperationResult({ kind: "error", title: "地図利用制限を保存できませんでした", message });
     } finally {
       setSaving(false);
     }
@@ -113,6 +119,7 @@ export default function AdminMapUsagePage() {
         {error && <p role="alert" className="mt-4 rounded-xl bg-red-50 p-3 text-sm text-red-700">{error}</p>}
         {notice && <p role="status" className="mt-4 rounded-xl bg-green-50 p-3 text-sm text-green-700">{notice}</p>}
       </div>
+      <OperationResultModal open={Boolean(operationResult)} kind={operationResult?.kind ?? "success"} title={operationResult?.title ?? ""} message={operationResult?.message ?? ""} onClose={() => setOperationResult(null)} />
     </main>
   );
 }

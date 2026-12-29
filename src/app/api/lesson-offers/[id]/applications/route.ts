@@ -195,6 +195,33 @@ const lineUserId = verified.userId;
     }
 
     const rows = applications ?? [];
+    const applicationIds = rows.map((application) => application.id);
+    const withdrawalRequestMap = new Map<string, {
+      id: string;
+      reason: string;
+      status: string;
+      requestedAt: string;
+      responseNote: string | null;
+    }>();
+    if (applicationIds.length > 0) {
+      const { data: withdrawalRequests, error: withdrawalRequestsError } = await supabase
+        .from("lesson_withdrawal_requests")
+        .select("id, lesson_application_id, reason, status, requested_at, response_note")
+        .in("lesson_application_id", applicationIds)
+        .order("requested_at", { ascending: false });
+      if (withdrawalRequestsError) throw withdrawalRequestsError;
+      for (const item of withdrawalRequests ?? []) {
+        if (!withdrawalRequestMap.has(item.lesson_application_id)) {
+          withdrawalRequestMap.set(item.lesson_application_id, {
+            id: item.id,
+            reason: item.reason,
+            status: item.status,
+            requestedAt: item.requested_at,
+            responseNote: item.response_note,
+          });
+        }
+      }
+    }
 
     const applicantIds = [
       ...new Set(
@@ -320,6 +347,7 @@ const lineUserId = verified.userId;
         completedAt: application.completed_at,
         completionDisputedAt: application.completion_disputed_at,
         completionDisputeReason: application.completion_dispute_reason,
+        withdrawalRequest: withdrawalRequestMap.get(application.id) ?? null,
         createdAt: application.created_at,
         applicant: performer
           ? {
@@ -572,8 +600,7 @@ const lineUserId = verified.userId;
       );
     }
 
-    // lesson_applications INSERTトリガーが同一transaction内でOutbox登録済み。
-    // ここでは即時配信を試し、失敗分はworkerの再試行へ委ねる。
+    // Try immediate delivery; failed notices remain queued for worker retry.
     await drainLineNotificationOutbox(supabase, 20);
 
     return privateJson({

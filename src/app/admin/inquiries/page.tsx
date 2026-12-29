@@ -2,6 +2,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import OperationResultModal from "@/components/OperationResultModal";
 import {
   getAdminAuthorizationHeaders,
   recoverAdminLiffAfterUnauthorized,
@@ -76,6 +77,7 @@ export default function AdminInquiriesPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [operationResult, setOperationResult] = useState<{ kind: "success" | "error"; title: string; message: string } | null>(null);
 
   const handleUnauthorized = useCallback(() => {
     const recovered = recoverAdminLiffAfterUnauthorized();
@@ -242,14 +244,14 @@ export default function AdminInquiriesPage() {
         [inquiry.id]: updated.admin_reply ?? "",
       }));
 
-      setNotice(`「${inquiry.subject}」を保存しました。`);
+      const message = `「${inquiry.subject}」を保存しました。`;
+      setNotice(message);
+      setOperationResult({ kind: "success", title: "お問い合わせ対応を保存しました", message });
     } catch (err) {
       console.error("問い合わせ更新エラー:", err);
-      setError(
-        err instanceof Error
-          ? err.message
-          : "問い合わせを保存できませんでした。"
-      );
+      const message = err instanceof Error ? err.message : "問い合わせを保存できませんでした。";
+      setError(message);
+      setOperationResult({ kind: "error", title: "お問い合わせ対応を保存できませんでした", message });
     } finally {
       setSavingId("");
     }
@@ -473,6 +475,7 @@ export default function AdminInquiriesPage() {
           再読み込み
         </button>
       </div>
+      <OperationResultModal open={Boolean(operationResult)} kind={operationResult?.kind ?? "success"} title={operationResult?.title ?? ""} message={operationResult?.message ?? ""} onClose={() => setOperationResult(null)} />
     </main>
   );
 }

@@ -3,6 +3,7 @@ import { logSafeServerError } from "@/lib/safe-server-log";
 import { createClient } from "@supabase/supabase-js";
 import { verifyLineIdToken } from "@/lib/line-auth";
 import { enforceUserRestriction } from "@/lib/user-restrictions";
+import { drainLineNotificationOutbox } from "@/lib/line-notification-outbox";
 import {
   PROXY_SESSION_COOKIE,
   getProxyOperationContext,
@@ -416,6 +417,14 @@ export async function POST(
         { status: 500 }
       );
     }
+
+    // The database trigger queued notifications in the same transaction as
+    // the message insert. Attempt a bounded immediate drain; failures remain
+    // in the Outbox for the scheduled retry worker.
+    await drainLineNotificationOutbox(supabase, 5, {
+      maxBatches: 4,
+      maxDurationMs: 20_000,
+    });
 
     const createdMessage = sendResult.message;
 

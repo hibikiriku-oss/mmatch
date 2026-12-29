@@ -3,11 +3,13 @@
 import { useEffect, useState } from "react";
 import liff from "@line/liff";
 import WithdrawalPreflight from "@/components/WithdrawalPreflight";
+import OperationResultModal from "@/components/OperationResultModal";
 
 export default function WithdrawalPage() {
   const [ready, setReady] = useState(false);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [operationResult, setOperationResult] = useState<{ kind: "success" | "error"; title: string; message: string } | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -47,10 +49,11 @@ export default function WithdrawalPage() {
       });
       const data = await response.json();
       if (!response.ok || !data.success) throw new Error(data.error || data.message || "退会処理に失敗しました。");
-      alert("退会手続きが完了しました。ご利用ありがとうございました。");
-      window.location.replace("/");
+      setOperationResult({ kind: "success", title: "退会手続きが完了しました", message: "ご利用ありがとうございました。" });
     } catch (e) {
-      setError(e instanceof Error ? e.message : "退会処理に失敗しました。");
+      const message = e instanceof Error ? e.message : "退会処理に失敗しました。";
+      setError(message);
+      setOperationResult({ kind: "error", title: "退会処理に失敗しました", message });
       setBusy(false);
     }
   }
@@ -65,6 +68,7 @@ export default function WithdrawalPage() {
         {ready && !error ? <WithdrawalPreflight onProceed={withdraw} disabled={busy} skipProxySession maintenanceMode /> : null}
         {!ready && !error ? <p className="mt-5 text-sm text-gray-500">LINE認証を確認しています…</p> : null}
         <p className="mt-5 text-xs leading-5 text-gray-500">管理者アカウントは退会できません。退会条件の最終確認はサーバー側でも行われます。</p>
+        <OperationResultModal open={operationResult !== null} kind={operationResult?.kind ?? "success"} title={operationResult?.title ?? ""} message={operationResult?.message ?? ""} onClose={() => { const succeeded = operationResult?.kind === "success"; setOperationResult(null); if (succeeded) window.location.replace("/"); }} />
       </section>
     </main>
   );

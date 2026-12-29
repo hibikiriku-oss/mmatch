@@ -8,6 +8,7 @@ import {
 } from "react";
 import { useRouter } from "next/navigation";
 import liff from "@line/liff";
+import OperationResultModal from "@/components/OperationResultModal";
 
 type Band = {
   id: string;
@@ -117,19 +118,6 @@ export default function PerformerBandsPage() {
   const router = useRouter();
 
   const [view, setView] = useState<BandView>("menu");
-  useEffect(() => {
-    const requestedView = new URLSearchParams(
-      window.location.search
-    ).get("view");
-
-    if (
-      requestedView === "participating" ||
-      requestedView === "requests" ||
-      requestedView === "history"
-    ) {
-      setView(requestedView);
-    }
-  }, []);
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [bands, setBands] = useState<Band[]>([]);
@@ -154,6 +142,26 @@ export default function PerformerBandsPage() {
   const [idToken, setIdToken] = useState("");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [operationResult, setOperationResult] = useState<{ kind: "success" | "error"; title: string; message: string } | null>(null);
+
+  useEffect(() => {
+    const searchParams = new URLSearchParams(window.location.search);
+    const requestedView = searchParams.get("view");
+
+    if (
+      requestedView === "participating" ||
+      requestedView === "recruit" ||
+      requestedView === "requests" ||
+      requestedView === "history"
+    ) {
+      setView(requestedView);
+    }
+
+    const requestedBandId = searchParams.get("bandId");
+    if (requestedBandId) {
+      setSelectedBandId(requestedBandId);
+    }
+  }, []);
 
   const getToken = useCallback(async () => {
     const liffId = process.env.NEXT_PUBLIC_LIFF_ID;
@@ -428,15 +436,15 @@ const performerResponse = await fetch("/api/performers", {
 
       await loadBands(token);
 
-      setNotice(`「${data.band.name}」を作成しました！`);
+      const successMessage = `「${data.band.name}」を作成しました！`;
+      setNotice(successMessage);
+      setOperationResult({ kind: "success", title: "バンドを作成しました", message: successMessage });
     } catch (err) {
       console.error("バンド作成エラー:", err);
 
-      setError(
-        err instanceof Error
-          ? err.message
-          : "バンドの作成に失敗しました"
-      );
+      const message = err instanceof Error ? err.message : "バンドの作成に失敗しました";
+      setError(message);
+      setOperationResult({ kind: "error", title: "バンドを作成できませんでした", message });
     } finally {
       setCreating(false);
     }
@@ -507,24 +515,23 @@ const performerResponse = await fetch("/api/performers", {
       try {
         await loadPerformers(token);
         setNotice(successMessage);
+        setOperationResult({ kind: "success", title: "招待を送信しました", message: successMessage });
       } catch (refreshError) {
         console.error(
           "送信後の招待履歴更新エラー:",
           refreshError
         );
 
-        setNotice(
-          `${successMessage} 履歴の表示が更新されない場合は「更新」を押してください。`
-        );
+        const partialMessage = `${successMessage} ただし、招待履歴の更新に失敗しました。「更新」から再読み込みしてください。`;
+        setNotice(partialMessage);
+        setOperationResult({ kind: "success", title: "招待を送信しました", message: partialMessage });
       }
     } catch (err) {
       console.error("バンド招待エラー:", err);
 
-      setError(
-        err instanceof Error
-          ? err.message
-          : "招待を送信できませんでした"
-      );
+      const message = err instanceof Error ? err.message : "招待を送信できませんでした";
+      setError(message);
+      setOperationResult({ kind: "error", title: "招待を送信できませんでした", message });
     } finally {
       setSendingInvitation(false);
     }
@@ -579,19 +586,17 @@ const performerResponse = await fetch("/api/performers", {
         loadPerformers(token),
       ]);
 
-      setNotice(
-        decision === "accepted"
-          ? `「${invitation.bandName}」への参加を承認しました。参加バンドに追加されています。`
-          : `「${invitation.bandName}」からの招待を拒否しました。`
-      );
+      const successMessage = decision === "accepted"
+        ? `「${invitation.bandName}」への参加を承認しました。参加バンドに追加されています。`
+        : `「${invitation.bandName}」からの招待を拒否しました。`;
+      setNotice(successMessage);
+      setOperationResult({ kind: "success", title: decision === "accepted" ? "招待を承認しました" : "招待を拒否しました", message: successMessage });
     } catch (err) {
       console.error("招待回答エラー:", err);
 
-      setError(
-        err instanceof Error
-          ? err.message
-          : "招待への回答に失敗しました"
-      );
+      const message = err instanceof Error ? err.message : "招待への回答に失敗しました";
+      setError(message);
+      setOperationResult({ kind: "error", title: "招待への回答に失敗しました", message });
     } finally {
       setRespondingInvitationId("");
     }
@@ -1465,6 +1470,7 @@ const performerResponse = await fetch("/api/performers", {
           あなたの演奏を、必要としている場所へ。
         </p>
       </div>
+      <OperationResultModal open={operationResult !== null} kind={operationResult?.kind ?? "success"} title={operationResult?.title ?? ""} message={operationResult?.message ?? ""} onClose={() => setOperationResult(null)} />
     </main>
   );
 }

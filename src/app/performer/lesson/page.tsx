@@ -1,6 +1,7 @@
 "use client";
 
 import { instrumentOptions, genreOptions } from "@/lib/music-options";
+import OperationResultModal from "@/components/OperationResultModal";
 import { requireLineIdToken } from "@/lib/require-line-id-token";
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -41,9 +42,11 @@ type LessonOffer = {
   is_mine: boolean;
   target_levels?: string[] | null;
   performers: Performer | null;
+  my_application_id?: string | null;
+  my_application_status?: string | null;
 };
 
-type OfferFilter = "all" | "mine" | "others";
+type OfferFilter = "all" | "mine" | "others" | "applied";
 
 const levelOptions = ["初心者", "アマ", "プロ"];
 
@@ -85,6 +88,7 @@ export default function LessonListPage() {
   const [genre, setGenre] = useState("");
   const [searchKey, setSearchKey] = useState(0);
   const [applyingId, setApplyingId] = useState("");
+  const [operationResult, setOperationResult] = useState<{ kind: "success" | "error"; title: string; message: string } | null>(null);
   const [messageByOffer, setMessageByOffer] = useState<
     Record<string, string>
   >({});
@@ -227,6 +231,8 @@ export default function LessonListPage() {
   const filteredOffers = offers.filter((offer) => {
     if (offerFilter === "mine" && !offer.is_mine) return false;
     if (offerFilter === "others" && offer.is_mine) return false;
+    if (offerFilter === "applied" && (offer.is_mine || !offer.my_application_status)) return false;
+    if (viewMode === "others" && offer.is_mine) return false;
     if (viewMode === "mine") {
       if (!offer.lesson_date) return periodTab === "upcoming";
       return periodTab === "upcoming" ? offer.lesson_date >= lessonDateKey : offer.lesson_date < lessonDateKey;
@@ -277,7 +283,7 @@ export default function LessonListPage() {
       const data = await response.json();
 
       if (!response.ok || data.success === false) {
-        alert(data.error || data.message || "申し込みに失敗しました");
+        setOperationResult({ kind: "error", title: "レッスンに申し込めませんでした", message: data.error || data.message || "申し込みに失敗しました" });
         return;
       }
 
@@ -286,17 +292,11 @@ export default function LessonListPage() {
           ? data.coins_charged
           : null;
 
-      alert(
-        "レッスンへの申し込みが成立しました！" +
-          (charged !== null
-            ? `\n募集者の成立手数料：${charged}コイン`
-            : "")
-      );
-
+      setOperationResult({ kind: "success", title: "レッスンへの申し込みが成立しました", message: charged !== null ? `募集者の成立手数料：${charged}コイン` : "申し込みを受け付けました。" });
       await fetchOffers();
     } catch (error) {
       console.error("レッスン申し込みエラー:", error);
-      alert("通信エラーが発生しました。もう一度お試しください。");
+      setOperationResult({ kind: "error", title: "申し込み処理に失敗しました", message: error instanceof Error ? error.message : "通信エラーが発生しました。もう一度お試しください。" });
     } finally {
       setApplyingId("");
     }
@@ -440,14 +440,20 @@ export default function LessonListPage() {
           </div>
         </section>
 
-        {modeInitialized && !viewMode && (
+        {modeInitialized && viewMode !== "mine" && (
           <section className="bg-white border border-gray-200 rounded-2xl p-3 mb-4">
-            <div className="grid grid-cols-3 gap-2">
-              {[
-                { value: "all", label: "すべて" },
-                { value: "mine", label: "自分の募集" },
-                { value: "others", label: "他の人の募集" },
-              ].map((item) => (
+            <div className={`grid gap-2 ${viewMode === "others" ? "grid-cols-2" : "grid-cols-4"}`}>
+              {(viewMode === "others"
+                ? [
+                    { value: "others", label: "すべて" },
+                    { value: "applied", label: "応募済み" },
+                  ]
+                : [
+                    { value: "all", label: "すべて" },
+                    { value: "mine", label: "自分の募集" },
+                    { value: "others", label: "他の人の募集" },
+                    { value: "applied", label: "応募済み" },
+                  ]).map((item) => (
                 <button
                   key={item.value}
                   type="button"
@@ -550,6 +556,7 @@ export default function LessonListPage() {
 
                     <div className="flex shrink-0 flex-col items-end gap-1">
                       {offer.is_mine && <span className="rounded-full bg-gray-100 text-gray-700 px-3 py-1 text-xs font-bold">自分の募集</span>}
+                      {offer.my_application_status && <span className="rounded-full bg-blue-50 text-blue-800 px-3 py-1 text-xs font-bold">応募済み：{offer.my_application_status === "matched" ? "成立" : offer.my_application_status === "cancelled" ? "キャンセル" : offer.my_application_status === "rejected" ? "見送り" : "受付中"}</span>}
                       {offer.status !== "open" && <span className="rounded-full bg-amber-50 text-amber-800 px-3 py-1 text-xs font-bold">{offer.status === "withdrawn" ? "取り下げ済み" : ["cancelled", "canceled"].includes(offer.status.toLowerCase()) ? "キャンセル済み" : "募集終了"}</span>}
                     </div>
                   </div>
@@ -648,7 +655,13 @@ export default function LessonListPage() {
                     募集の詳細を見る →
                   </button>
 
-                  {!offer.is_mine && LESSON_FEATURE_ENABLED && (
+                  {!offer.is_mine && offer.my_application_status === "matched" && (
+                    <button type="button" onClick={() => router.push(`/performer/lesson/${offer.id}`)} className="mt-3 w-full rounded-xl border border-blue-200 bg-blue-50 py-2 text-sm font-bold text-blue-800">
+                      成立内容・グループチャットを確認
+                    </button>
+                  )}
+
+                  {!offer.is_mine && !offer.my_application_status && LESSON_FEATURE_ENABLED && (
                     <div className="mt-5 border-t border-gray-100 pt-4">
                       <label
                         htmlFor={`lesson-message-${offer.id}`}
@@ -685,6 +698,7 @@ export default function LessonListPage() {
           </div>
         )}
       </div>
+      <OperationResultModal open={operationResult !== null} kind={operationResult?.kind ?? "success"} title={operationResult?.title ?? ""} message={operationResult?.message ?? ""} onClose={() => setOperationResult(null)} />
     </main>
   );
 }

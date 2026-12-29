@@ -8,6 +8,7 @@ import {
   recoverAdminLiffAfterUnauthorized,
   clearAdminLiffUnauthorizedRecovery,
 } from "@/lib/admin-liff-auth";
+import OperationResultModal from "@/components/OperationResultModal";
 
 type PendingUser = {
   id: string;
@@ -25,6 +26,7 @@ export default function AdminApprovalsPage() {
   const [savingId, setSavingId] = useState("");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [operationResult, setOperationResult] = useState<{ kind: "success" | "error"; title: string; message: string } | null>(null);
 
   const handleUnauthorized = useCallback(() => {
     const recovered = recoverAdminLiffAfterUnauthorized();
@@ -132,11 +134,12 @@ export default function AdminApprovalsPage() {
       setUsers((previous) =>
         previous.filter((item) => item.id !== user.id)
       );
-      setNotice(`${label} さんの登録を承認しました。`);
+      setNotice("");
+      setOperationResult({ kind: "success", title: "登録を承認しました", message: `${label} さんがMMatchを利用できる状態になりました。` });
     } catch (e) {
-      setError(
-        e instanceof Error ? e.message : "承認に失敗しました。"
-      );
+      const message = e instanceof Error ? e.message : "承認に失敗しました。";
+      setError(message);
+      setOperationResult({ kind: "error", title: "登録を承認できませんでした", message });
     } finally {
       setSavingId("");
     }
@@ -176,6 +179,7 @@ export default function AdminApprovalsPage() {
             {notice}
           </p>
         )}
+        <OperationResultModal open={operationResult !== null} kind={operationResult?.kind ?? "success"} title={operationResult?.title ?? ""} message={operationResult?.message ?? ""} onClose={() => setOperationResult(null)} />
 
         <div className="mb-4 flex items-center justify-between">
           <p className="font-bold">

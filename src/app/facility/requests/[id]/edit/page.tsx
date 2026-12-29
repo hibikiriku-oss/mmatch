@@ -1,6 +1,7 @@
 "use client";
 
 import FloatingFormError from "@/components/FloatingFormError";
+import OperationResultModal from "@/components/OperationResultModal";
 
 
 import { instrumentOptions, genreOptions } from "@/lib/music-options";
@@ -127,6 +128,7 @@ export default function FacilityRequestEditPage() {
   const isSession = request?.request_type === "session";
 
   const [formError, setFormError] = useState("");
+  const [operationResult, setOperationResult] = useState<{ kind: "success" | "error"; title: string; message: string } | null>(null);
 
 
   useEffect(() => {
@@ -458,15 +460,12 @@ export default function FacilityRequestEditPage() {
         );
       }
 
-      alert("オファーを更新しました");
-      router.push(`/facility/requests/${requestId}`);
+      setOperationResult({ kind: "success", title: "オファーを更新しました", message: "募集内容を保存しました。" });
     } catch (err) {
       console.error(err);
-      setError(
-        err instanceof Error
-          ? err.message
-          : "オファーの更新に失敗しました"
-      );
+      const message = err instanceof Error ? err.message : "オファーの更新に失敗しました";
+      setError(message);
+      setOperationResult({ kind: "error", title: "オファーを更新できませんでした", message });
     } finally {
       setSaving(false);
     }
@@ -1000,6 +999,7 @@ export default function FacilityRequestEditPage() {
         </p>
       </div>
     <FloatingFormError message={formError} onDismiss={() => setFormError("")} />
+      <OperationResultModal open={operationResult !== null} kind={operationResult?.kind ?? "success"} title={operationResult?.title ?? ""} message={operationResult?.message ?? ""} onClose={() => { const succeeded = operationResult?.kind === "success"; setOperationResult(null); if (succeeded) router.push(`/facility/requests/${requestId}`); }} />
     </main>
   );
 }

@@ -1,17 +1,22 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { enqueueLineMessagesNotification } from "@/lib/line-notification-outbox";
 
-function getLiveEventUrl(eventId: string) {
-  const host = process.env.VERCEL_ENV === "production"
-    ? process.env.VERCEL_PROJECT_PRODUCTION_URL ?? process.env.VERCEL_URL
-    : process.env.VERCEL_BRANCH_URL ?? process.env.VERCEL_URL;
-  return host
-    ? `https://${host}/performer/live-events/${eventId}`
-    : "https://liff.line.me/2011785381-9aiN7yAT";
+function getLiveEventUrl(eventId: string): string | null {
+  // NEXT_PUBLIC_LIFF_ID is configured separately for Preview and Production,
+  // so notifications always open the Mini App belonging to their environment.
+  const liffId = process.env.NEXT_PUBLIC_LIFF_ID?.trim() ?? "";
+  if (!/^\d+-[A-Za-z0-9_-]+$/.test(liffId)) return null;
+  return `https://miniapp.line.me/${liffId}/performer/live-events/${eventId}`;
 }
 
-function buildThresholdMessage(heading: string, title: string, eventId: string) {
-  const url = getLiveEventUrl(eventId);
+function buildThresholdMessage(heading: string, title: string, url: string | null) {
+  if (!url) {
+    return [{
+      type: "text",
+      text: `${heading}\nライブ「${title}」について、MMatchのライブ募集画面から詳細をご確認ください。`,
+    }];
+  }
+
   return [{
     type: "flex",
     altText: `${heading} ${title}`,
@@ -49,7 +54,6 @@ function buildThresholdMessage(heading: string, title: string, eventId: string) 
     },
   }];
 }
-
 /**
  * Queue one-time host notifications after a confirmed audience application.
  * The Outbox event keys make retries and concurrent joins idempotent.
@@ -110,13 +114,14 @@ export async function notifyLiveEventParticipantThresholds(
       .maybeSingle();
     if (hostError || !host?.line_user_id) return { queued: 0 };
 
+    const url = getLiveEventUrl(eventId);
     let queued = 0;
     for (const threshold of thresholds) {
       const result = await enqueueLineMessagesNotification(
         supabase,
         `live_event_participant_threshold:${eventId}:${threshold.key}`,
         host.line_user_id,
-        buildThresholdMessage(threshold.heading, event.title || "ライブ募集", eventId),
+        buildThresholdMessage(threshold.heading, event.title || "ライブ募集", url),
       );
       if (result.queued) queued += 1;
     }

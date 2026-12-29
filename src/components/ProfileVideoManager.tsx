@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import liff from "@line/liff";
+import OperationResultModal from "@/components/OperationResultModal";
 
 export default function ProfileVideoManager({ profileType, profileId }: { profileType: "performer" | "facility"; profileId: string }) {
   const [url, setUrl] = useState("");
@@ -9,6 +10,7 @@ export default function ProfileVideoManager({ profileType, profileId }: { profil
   const [nextChargeAt, setNextChargeAt] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [operationResult, setOperationResult] = useState<{ kind: "success" | "error"; title: string; message: string } | null>(null);
   const token = useCallback(() => {
     const value = liff.getIDToken();
     if (!value) throw new Error("LINEの本人確認情報を取得できません。再ログインしてください。");
@@ -29,8 +31,9 @@ export default function ProfileVideoManager({ profileType, profileId }: { profil
       const response = await fetch("/api/media-options", { method: "POST", headers: { Authorization: `Bearer ${token()}`, "Content-Type": "application/json" }, body: JSON.stringify({ action: "subscribe", optionKey: "profile_video" }) });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "オプションを開始できませんでした");
-      await load();
-    } catch (e) { setError(e instanceof Error ? e.message : "オプションを開始できませんでした"); }
+      setOperationResult({ kind: "success", title: "動画オプションを開始しました", message: "プロフィール動画オプションを利用できます。" });
+      await load().catch(() => setOperationResult((current) => current ? { ...current, message: current.message + " ただし、画面の最新情報を再取得できませんでした。画面を更新して確認してください。" } : current));
+    } catch (e) { const message = e instanceof Error ? e.message : "オプションを開始できませんでした"; setError(message); setOperationResult({ kind: "error", title: "動画オプションを開始できませんでした", message }); }
     finally { setBusy(false); }
   };
   const cancel = async () => {
@@ -40,8 +43,9 @@ export default function ProfileVideoManager({ profileType, profileId }: { profil
       const response = await fetch("/api/media-options", { method: "POST", headers: { Authorization: `Bearer ${token()}`, "Content-Type": "application/json" }, body: JSON.stringify({ action: "cancel", optionKey: "profile_video" }) });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "解約を受け付けられませんでした");
-      await load();
-    } catch (e) { setError(e instanceof Error ? e.message : "解約を受け付けられませんでした"); }
+      setOperationResult({ kind: "success", title: "解約を受け付けました", message: "次回更新日にプロフィール動画オプションが終了します。" });
+      await load().catch(() => setOperationResult((current) => current ? { ...current, message: current.message + " ただし、画面の最新情報を再取得できませんでした。画面を更新して確認してください。" } : current));
+    } catch (e) { const message = e instanceof Error ? e.message : "解約を受け付けられませんでした"; setError(message); setOperationResult({ kind: "error", title: "解約を受け付けられませんでした", message }); }
     finally { setBusy(false); }
   };
   const save = async () => {
@@ -50,8 +54,9 @@ export default function ProfileVideoManager({ profileType, profileId }: { profil
       const response = await fetch("/api/profile-video", { method: "POST", headers: { Authorization: `Bearer ${token()}`, "Content-Type": "application/json" }, body: JSON.stringify({ profileType, profileId, videoUrl: url }) });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "動画URLを保存できませんでした");
-      await load();
-    } catch (e) { setError(e instanceof Error ? e.message : "動画URLを保存できませんでした"); }
+      setOperationResult({ kind: "success", title: "動画URLを保存しました", message: "プロフィール動画のURLを更新しました。" });
+      await load().catch(() => setOperationResult((current) => current ? { ...current, message: current.message + " ただし、画面の最新情報を再取得できませんでした。画面を更新して確認してください。" } : current));
+    } catch (e) { const message = e instanceof Error ? e.message : "動画URLを保存できませんでした"; setError(message); setOperationResult({ kind: "error", title: "動画URLを保存できませんでした", message }); }
     finally { setBusy(false); }
   };
   const remove = async () => {
@@ -62,7 +67,8 @@ export default function ProfileVideoManager({ profileType, profileId }: { profil
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "動画URLを削除できませんでした");
       setUrl("");
-    } catch (e) { setError(e instanceof Error ? e.message : "動画URLを削除できませんでした"); }
+      setOperationResult({ kind: "success", title: "動画URLを削除しました", message: "プロフィール動画の登録を解除しました。" });
+    } catch (e) { const message = e instanceof Error ? e.message : "動画URLを削除できませんでした"; setError(message); setOperationResult({ kind: "error", title: "動画URLを削除できませんでした", message }); }
     finally { setBusy(false); }
   };
   const active = (status === "active" || status === "cancel_at_period_end") && Boolean(nextChargeAt && Date.parse(nextChargeAt) > Date.now());
@@ -73,5 +79,6 @@ export default function ProfileVideoManager({ profileType, profileId }: { profil
     <><p className="text-xs text-gray-600">{status === "cancel_at_period_end" ? "次回更新日に終了します。終了日までは動画が表示されます。" : `次回更新：${nextChargeAt ? new Date(nextChargeAt).toLocaleDateString("ja-JP") : "確認中"}`}</p><input type="url" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://www.youtube.com/watch?v=..." className="w-full rounded-xl border border-gray-300 px-3 py-3 text-sm" disabled={busy}/><div className="grid grid-cols-2 gap-2"><button type="button" disabled={busy || !url.trim()} onClick={save} className="rounded-xl bg-black py-3 text-sm font-bold text-white disabled:opacity-50">URLを保存</button><button type="button" disabled={busy || !url} onClick={remove} className="rounded-xl border border-gray-300 py-3 text-sm font-bold disabled:opacity-50">URLを削除</button></div>{status === "active" && <button type="button" disabled={busy} onClick={cancel} className="w-full rounded-xl border border-gray-300 py-2 text-sm">次回更新日で解約</button>}</>}
     {error && <p role="alert" className="text-xs text-red-600">{error}</p>}
     {busy && <p className="text-xs text-gray-500">処理中...</p>}
+    <OperationResultModal open={operationResult !== null} kind={operationResult?.kind ?? "success"} title={operationResult?.title ?? ""} message={operationResult?.message ?? ""} onClose={() => setOperationResult(null)} />
   </section>;
 }
