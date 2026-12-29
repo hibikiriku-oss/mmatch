@@ -2,6 +2,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import OperationResultModal from "@/components/OperationResultModal";
 import { useParams, useRouter } from "next/navigation";
 import liff from "@line/liff";
 
@@ -37,6 +38,7 @@ export default function BandDetailPage() {
   const [editName, setEditName] = useState("");
   const [editDescription, setEditDescription] = useState("");
   const [savingEdit, setSavingEdit] = useState(false);
+  const [operationResult, setOperationResult] = useState<{ kind: "success" | "error"; title: string; message: string } | null>(null);
   const loadBand = useCallback(async () => {
     const liffId = process.env.NEXT_PUBLIC_LIFF_ID;
 
@@ -146,19 +148,13 @@ export default function BandDetailPage() {
         );
       }
 
-      window.alert(
-        data.message || "バンドを解散しました。"
-      );
-
-      router.replace("/performer/bands");
+      setOperationResult({ kind: "success", title: "バンドを解散しました", message: data.message || "バンドを解散しました。" });
     } catch (err) {
       console.error("バンド解散エラー:", err);
 
-      setActionError(
-        err instanceof Error
-          ? err.message
-          : "バンドの解散に失敗しました"
-      );
+      const message = err instanceof Error ? err.message : "バンドの解散に失敗しました";
+      setActionError(message);
+      setOperationResult({ kind: "error", title: "バンドを解散できませんでした", message });
     } finally {
       setDisbanding(false);
     }
@@ -488,6 +484,7 @@ export default function BandDetailPage() {
           ← バンド一覧へ戻る
         </button>
       </div>
+      <OperationResultModal open={operationResult !== null} kind={operationResult?.kind ?? "success"} title={operationResult?.title ?? ""} message={operationResult?.message ?? ""} onClose={() => { const succeeded = operationResult?.kind === "success"; setOperationResult(null); if (succeeded) router.replace("/performer/bands"); }} />
     </main>
   );
 }
