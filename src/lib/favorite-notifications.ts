@@ -1,18 +1,10 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { drainLineNotificationOutbox } from "@/lib/line-notification-outbox";
 
-const FALLBACK_LIFF_URL = "https://liff.line.me/2011785381-9aiN7yAT";
-
-/**
- * Keep notification links inside the environment that generated the message.
- * Vercel provides a branch URL for Preview and the project's production URL
- * for Production. VERCEL_URL is a deployment-specific fallback.
- */
 function getFavoriteNotificationUrl() {
-  const host = process.env.VERCEL_ENV === "production"
-    ? process.env.VERCEL_PROJECT_PRODUCTION_URL ?? process.env.VERCEL_URL
-    : process.env.VERCEL_BRANCH_URL ?? process.env.VERCEL_URL;
-  return host ? `https://${host}` : FALLBACK_LIFF_URL;
+  const liffId = process.env.NEXT_PUBLIC_LIFF_ID?.trim() ?? "";
+  if (!/^\\d+-[A-Za-z0-9_-]+$/.test(liffId)) return null;
+  return `https://miniapp.line.me/${liffId}`;
 }
 
 function buildFavoriteFlexMessage(heading: string, title: string, area?: string | null) {
@@ -47,7 +39,7 @@ function buildFavoriteFlexMessage(heading: string, title: string, area?: string 
           style: "primary",
           color: "#51416F",
           height: "md",
-          action: { type: "uri", label: "詳細を確認する", uri: getFavoriteNotificationUrl() },
+          action: { type: "uri", label: "詳細を確認する", uri: getFavoriteNotificationUrl() ?? "https://miniapp.line.me/" + (process.env.NEXT_PUBLIC_LIFF_ID ?? "") },
         }],
       },
     },

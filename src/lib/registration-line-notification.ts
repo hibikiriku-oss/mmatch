@@ -1,7 +1,7 @@
 import type { LineMessage } from "@/lib/line";
 
 const LIFF_URL = process.env.NEXT_PUBLIC_LIFF_ID
-  ? `https://liff.line.me/${process.env.NEXT_PUBLIC_LIFF_ID}`
+  ? `https://miniapp.line.me/${process.env.NEXT_PUBLIC_LIFF_ID}`
   : "https://mmatch-app.vercel.app/";
 
 export function buildRegistrationNotice(input: {

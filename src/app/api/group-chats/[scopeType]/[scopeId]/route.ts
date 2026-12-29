@@ -254,15 +254,12 @@ export async function POST(request: NextRequest, context: Params) {
     if (error?.code === "P0001") return fail("投稿資格が変更されたため送信できません。画面を更新してください。", 403);
     if (error) throw error;
 
-    // The database trigger enqueues live-event group chat notifications in the
-    // same transaction as the message. Drain a bounded batch immediately;
-    // failed deliveries remain available to the scheduled Outbox retry worker.
-    if (scopeType === "live_event") {
-      await drainLineNotificationOutbox(supabase, 5, {
-        maxBatches: 4,
-        maxDurationMs: 20_000,
-      });
-    }
+    // The database trigger enqueues notifications for both live-event and
+    // lesson-offer group chats in the same transaction as the message.
+    await drainLineNotificationOutbox(supabase, 5, {
+      maxBatches: 4,
+      maxDurationMs: 20_000,
+    });
 
     return NextResponse.json({
       message: { id: data.id, message: data.message, created_at: data.created_at, edited_at: data.edited_at, deleted_at: data.deleted_at, sender_name: "自分", isMine: true },
