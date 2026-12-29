@@ -7,6 +7,7 @@ import {
   recoverAdminLiffAfterUnauthorized,
   clearAdminLiffUnauthorizedRecovery,
 } from "@/lib/admin-liff-auth";
+import OperationResultModal from "@/components/OperationResultModal";
 
 type Announcement = {
   message: string;
@@ -57,6 +58,7 @@ export default function AdminAnnouncementPanel({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [operationResult, setOperationResult] = useState<{ kind: "success" | "error"; title: string; message: string } | null>(null);
 
   const loadAnnouncement = useCallback(async () => {
     setLoading(true);
@@ -145,15 +147,12 @@ export default function AdminAnnouncementPanel({
       setIsActive(data.announcement.is_active ?? false);
       setUpdatedAt(data.announcement.updated_at ?? "");
 
-      setNotice(
-        data.message || "お知らせを保存しました。"
-      );
+      setNotice("");
+      setOperationResult({ kind: "success", title: isActive ? "お知らせを公開しました" : "お知らせを非公開にしました", message: data.message || "お知らせの内容を保存しました。" });
     } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : "お知らせの保存に失敗しました。"
-      );
+      const message = err instanceof Error ? err.message : "お知らせの保存に失敗しました。";
+      setError(message);
+      setOperationResult({ kind: "error", title: "お知らせを保存できませんでした", message });
     } finally {
       setSaving(false);
     }
@@ -161,6 +160,7 @@ export default function AdminAnnouncementPanel({
 
   return (
     <section className="rounded-2xl bg-white p-5 shadow-sm">
+      <OperationResultModal open={operationResult !== null} kind={operationResult?.kind ?? "success"} title={operationResult?.title ?? ""} message={operationResult?.message ?? ""} onClose={() => setOperationResult(null)} />
       <h2 className="text-lg font-bold">
         管理者からのお知らせ
       </h2>
