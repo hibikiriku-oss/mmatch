@@ -1,19 +1,10 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { enqueueLineMessagesNotification } from "@/lib/line-notification-outbox";
 
-async function getLiveEventUrl(supabase: SupabaseClient, eventId: string): Promise<string | null> {
-  const { data, error } = await supabase
-    .from("line_mini_app_settings")
-    .select("liff_id")
-    .eq("id", 1)
-    .maybeSingle();
-
-  if (error) {
-    console.error("ライブ通知のLIFF設定取得エラー:", error.code ?? "UNKNOWN");
-    return null;
-  }
-
-  const liffId = typeof data?.liff_id === "string" ? data.liff_id.trim() : "";
+function getLiveEventUrl(eventId: string): string | null {
+  // NEXT_PUBLIC_LIFF_ID is configured separately for Preview and Production,
+  // so notifications always open the Mini App belonging to their environment.
+  const liffId = process.env.NEXT_PUBLIC_LIFF_ID?.trim() ?? "";
   if (!/^\\d+-[A-Za-z0-9_-]+$/.test(liffId)) return null;
   return `https://miniapp.line.me/${liffId}/performer/live-events/${eventId}`;
 }
@@ -123,7 +114,7 @@ export async function notifyLiveEventParticipantThresholds(
       .maybeSingle();
     if (hostError || !host?.line_user_id) return { queued: 0 };
 
-    const url = await getLiveEventUrl(supabase, eventId);
+    const url = getLiveEventUrl(eventId);
     let queued = 0;
     for (const threshold of thresholds) {
       const result = await enqueueLineMessagesNotification(
