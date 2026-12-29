@@ -5,6 +5,7 @@ import { instrumentOptions, genreOptions } from "@/lib/music-options";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import liff from "@line/liff";
+import OperationResultModal from "@/components/OperationResultModal";
 
 type User = {
   id: string;
@@ -51,6 +52,7 @@ export default function FacilityPerformersPage() {
   const [selectedPerformer, setSelectedPerformer] =
     useState<Performer | null>(null);
   const [favoriteLoading, setFavoriteLoading] = useState(false);
+  const [operationResult, setOperationResult] = useState<{ kind: "success" | "error"; title: string; message: string } | null>(null);
 
   useEffect(() => {
     async function fetchData() {
@@ -399,13 +401,11 @@ export default function FacilityPerformersPage() {
           },
         ]);
       }
+      setOperationResult({ kind: "success", title: currentlyFavorite ? "お気に入りを解除しました" : "お気に入りに登録しました", message: `${performer.name || "演奏者"}をお気に入り${currentlyFavorite ? "一覧から解除" : "に登録"}しました。` });
     } catch (err) {
       console.error("お気に入り変更エラー:", err);
-      alert(
-        err instanceof Error
-          ? err.message
-          : "お気に入りの変更中にエラーが発生しました"
-      );
+      const message = err instanceof Error ? err.message : "お気に入りの変更中にエラーが発生しました";
+      setOperationResult({ kind: "error", title: "お気に入りを変更できませんでした", message });
     } finally {
       setFavoriteLoading(false);
     }
@@ -1017,6 +1017,7 @@ export default function FacilityPerformersPage() {
           </div>
         )}
       </div>
+      <OperationResultModal open={operationResult !== null} kind={operationResult?.kind ?? "success"} title={operationResult?.title ?? ""} message={operationResult?.message ?? ""} onClose={() => setOperationResult(null)} />
     </main>
   );
 }
