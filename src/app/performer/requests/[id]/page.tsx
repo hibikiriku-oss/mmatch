@@ -107,6 +107,7 @@ export default function PerformerRequestDetailPage() {
   const [error, setError] = useState("");
   const [operationResult, setOperationResult] = useState<{ kind: "success" | "error"; title: string; message: string } | null>(null);
   const [navigateAfterResult, setNavigateAfterResult] = useState(false);
+  const [resultRedirectPath, setResultRedirectPath] = useState<string | null>(null);
 
   const [personalApplicationStatus, setPersonalApplicationStatus] =
     useState<string | null>(null);
@@ -187,14 +188,12 @@ export default function PerformerRequestDetailPage() {
         );
       }
 
-      router.replace("/admin");
+      setResultRedirectPath("/admin");
+      setOperationResult({ kind: "success", title: "代理操作を終了しました", message: "管理者メニューに戻ります。" });
     } catch (error) {
       console.error("代理操作終了エラー:", error);
-      alert(
-        error instanceof Error
-          ? error.message
-          : "代理操作を終了できませんでした"
-      );
+      const message = error instanceof Error ? error.message : "代理操作を終了できませんでした";
+      setOperationResult({ kind: "error", title: "代理操作を終了できませんでした", message });
       setProxyStopping(false);
     }
   };
@@ -1744,7 +1743,7 @@ export default function PerformerRequestDetailPage() {
           </div>
         </div>
       )}
-      <OperationResultModal open={operationResult !== null} kind={operationResult?.kind ?? "success"} title={operationResult?.title ?? ""} message={operationResult?.message ?? ""} onClose={() => { const shouldNavigate = navigateAfterResult; setOperationResult(null); setNavigateAfterResult(false); if (shouldNavigate) router.push(proxyMode ? "/performer/home" : "/performer/requests"); }} />
+      <OperationResultModal open={operationResult !== null} kind={operationResult?.kind ?? "success"} title={operationResult?.title ?? ""} message={operationResult?.message ?? ""} onClose={() => { const redirectPath = resultRedirectPath; const shouldNavigate = navigateAfterResult; setOperationResult(null); setNavigateAfterResult(false); setResultRedirectPath(null); if (redirectPath) router.replace(redirectPath); else if (shouldNavigate) router.push(proxyMode ? "/performer/home" : "/performer/requests"); }} />
     </main>
   );
 }
