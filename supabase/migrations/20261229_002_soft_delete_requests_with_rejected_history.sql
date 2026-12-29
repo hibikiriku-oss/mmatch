@@ -277,6 +277,8 @@ BEGIN
       'errorCode', 'has_fee_snapshots',
       'count', v_count
     );
+  END IF;
+
   -- Keep application and attempt history. A request with only rejected
   -- applications and terminal rejected/expired/cancelled attempts may be
   -- hidden even before its application deadline.
