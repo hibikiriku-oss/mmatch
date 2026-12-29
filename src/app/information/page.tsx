@@ -122,7 +122,7 @@ export default function InformationPage() {
                     </span>
                     <span aria-hidden="true" className="text-xl text-blue-700">›</span>
                   </a>
-                  <p className="mt-3 text-xs leading-5 text-gray-500">※ホーム画面への追加操作は、端末のブラウザから行ってください。LINE内ブラウザで追加できない場合はSafariまたはChromeで開いてください。</p>
+                  <p className="mt-3 text-xs leading-5 text-gray-500">※この案内ページではLINEミニアプリを起動しません。LINE内ブラウザからSafari／Chromeへ移動してから、ホーム画面への追加操作を行ってください。</p>
                 </div>
               )}
             </article>
@@ -175,7 +175,7 @@ export default function InformationPage() {
               </button>
               {openQuestionSection === "home" && (
                 <div className="mt-2 border-t border-gray-100 pt-2">
-                  <p className="text-sm leading-6 text-gray-700">iPhone・Androidそれぞれの手順を、案内ページで確認できます。</p>
+                  <p className="text-sm leading-6 text-gray-700">ホーム画面への追加はSafari／Chromeで行います。LINEミニアプリを開く操作とは別です。iPhone・Androidそれぞれの手順を案内ページで確認できます。</p>
                   <a href="/shortcut" className="mt-3 flex items-center gap-3 rounded-xl border border-blue-200 bg-blue-50 p-3">
                     <img src="/mmatch-icon.svg" alt="MMatchアイコン" width="48" height="48" className="h-12 w-12 rounded-lg" />
                     <span className="flex-1 text-sm font-bold text-blue-800">ホーム画面への追加方法を見る</span>
