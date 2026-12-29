@@ -647,11 +647,12 @@ export default function PerformerRequestDetailPage() {
         const data = await response.json();
 
         if (!response.ok) {
-          alert(data.error || "お気に入り解除に失敗しました");
+          setOperationResult({ kind: "error", title: "お気に入りを解除できませんでした", message: data.error || "お気に入り解除に失敗しました" });
           return;
         }
 
         setIsFavorite(false);
+        setOperationResult({ kind: "success", title: "お気に入りを解除しました", message: "施設をお気に入り一覧から解除しました。" });
       } else {
         const response = await fetch("/api/favorites", {
           method: "POST",
@@ -664,15 +665,16 @@ export default function PerformerRequestDetailPage() {
         const data = await response.json();
 
         if (!response.ok) {
-          alert(data.error || "お気に入り登録に失敗しました");
+          setOperationResult({ kind: "error", title: "お気に入りに登録できませんでした", message: data.error || "お気に入り登録に失敗しました" });
           return;
         }
 
         setIsFavorite(true);
+        setOperationResult({ kind: "success", title: "お気に入りに登録しました", message: "施設をお気に入り一覧に登録しました。" });
       }
     } catch (error) {
       console.error("お気に入り処理エラー:", error);
-      alert("通信エラーが発生しました");
+      setOperationResult({ kind: "error", title: "お気に入りを変更できませんでした", message: error instanceof Error ? error.message : "通信エラーが発生しました" });
     } finally {
       setFavoriteLoading(false);
     }
