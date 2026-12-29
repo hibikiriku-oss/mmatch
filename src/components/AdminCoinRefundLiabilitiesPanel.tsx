@@ -160,7 +160,7 @@ export default function AdminCoinRefundLiabilitiesPanel({
         [item.id]: "",
       }));
 
-      try { await load(); } catch { setOperationResult((current) => current ? { ...current, message: current.message + "\\n精算後の一覧更新に失敗しました。画面を再読み込みして確認してください。" } : current); }
+      try { await load(); } catch { setOperationResult((current) => current ? { ...current, message: current.message + "\n精算後の一覧更新に失敗しました。画面を再読み込みして確認してください。" } : current); }
     } catch (e) {
       const detail = e instanceof Error ? e.message : "返金債務を精算できませんでした。";
       const message = settled ? `返金債務の精算処理は完了しましたが、後続処理で問題が発生しました。詳細：${detail}` : detail;
