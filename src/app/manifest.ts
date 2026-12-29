@@ -15,15 +15,15 @@ export default function manifest(): MetadataRoute.Manifest {
     icons: [
       {
         src: "/mmatch-icon.svg",
-        sizes: "any",
+        sizes: "192x192",
         type: "image/svg+xml",
         purpose: "any",
       },
       {
         src: "/mmatch-icon.svg",
-        sizes: "any",
+        sizes: "512x512",
         type: "image/svg+xml",
-        purpose: "maskable",
+        purpose: "any maskable",
       },
     ],
     categories: ["music", "social"],
