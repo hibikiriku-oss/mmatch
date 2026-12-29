@@ -4,6 +4,7 @@
 import { FormEvent, useCallback, useEffect, useState } from "react";
 import liff from "@line/liff";
 import { useRouter } from "next/navigation";
+import OperationResultModal from "@/components/OperationResultModal";
 
 const CATEGORIES = [
   { value: "bug", label: "不具合・エラー" },
@@ -59,6 +60,7 @@ export default function InquiryPage() {
   const [historyError, setHistoryError] = useState("");
   const [success, setSuccess] = useState(false);
   const [inquiries, setInquiries] = useState<Inquiry[]>([]);
+  const [operationResult, setOperationResult] = useState<{ kind: "success" | "error"; title: string; message: string } | null>(null);
 
   const loadHistory = useCallback(async () => {
     const idToken = liff.getIDToken();
@@ -193,11 +195,14 @@ export default function InquiryPage() {
       setSuccess(true);
       setSubject("");
       setMessage("");
+      setOperationResult({ kind: "success", title: "お問い合わせを送信しました", message: "お問い合わせを受け付けました。ご連絡ありがとうございます。" });
 
       await loadHistory();
     } catch (err) {
       console.error("問い合わせ送信エラー:", err);
-      setError("通信エラーが発生しました。時間をおいて再度お試しください。");
+      const message = "通信エラーが発生しました。時間をおいて再度お試しください。";
+      setError(message);
+      setOperationResult({ kind: "error", title: "お問い合わせを送信できませんでした", message });
     } finally {
       setSending(false);
     }
@@ -433,6 +438,7 @@ export default function InquiryPage() {
           </div>
         </section>
       </div>
+      <OperationResultModal open={Boolean(operationResult)} kind={operationResult?.kind ?? "success"} title={operationResult?.title ?? ""} message={operationResult?.message ?? ""} onClose={() => setOperationResult(null)} />
     </main>
   );
 }
