@@ -373,7 +373,7 @@ export default function BandDetailPage() {
 
             <button
               type="button"
-              onClick={() => router.push("/performer/bands?view=participating")}
+              onClick={() => router.push(`/performer/bands?view=recruit&bandId=${encodeURIComponent(band.id)}`)}
               className="w-full rounded-2xl border border-blue-200 bg-blue-50 p-4 text-left shadow-sm active:bg-blue-100"
             >
               <div className="flex items-center gap-3">
