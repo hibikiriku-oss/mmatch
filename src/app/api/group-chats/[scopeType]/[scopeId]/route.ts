@@ -3,6 +3,7 @@ import { createLazySupabaseClient } from "@/lib/supabase-server";
 import { verifyLineIdToken } from "@/lib/line-auth";
 import { getAdminActiveRoleContextForIdentity } from "@/lib/admin-role-context";
 import { logSafeServerError } from "@/lib/safe-server-log";
+import { drainLineNotificationOutbox } from "@/lib/line-notification-outbox";
 import { enforceUserRestriction } from "@/lib/user-restrictions";
 
 export const dynamic = "force-dynamic";
@@ -252,6 +253,17 @@ export async function POST(request: NextRequest, context: Params) {
       .select("id, sender_user_id, message, created_at, edited_at, deleted_at").single();
     if (error?.code === "P0001") return fail("投稿資格が変更されたため送信できません。画面を更新してください。", 403);
     if (error) throw error;
+
+    // The database trigger enqueues live-event group chat notifications in the
+    // same transaction as the message. Drain a bounded batch immediately;
+    // failed deliveries remain available to the scheduled Outbox retry worker.
+    if (scopeType === "live_event") {
+      await drainLineNotificationOutbox(supabase, 5, {
+        maxBatches: 4,
+        maxDurationMs: 20_000,
+      });
+    }
+
     return NextResponse.json({
       message: { id: data.id, message: data.message, created_at: data.created_at, edited_at: data.edited_at, deleted_at: data.deleted_at, sender_name: "自分", isMine: true },
     }, { status: 201, headers: NO_STORE });
