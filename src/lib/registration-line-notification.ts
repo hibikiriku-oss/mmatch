@@ -12,7 +12,7 @@ export function buildRegistrationNotice(input: {
 }): LineMessage {
   const isAdmin = input.audience === "admin";
   const bandColor = isAdmin ? "#6D4CC3" : "#2563A6";
-  const appUrl = isAdmin ? `${LIFF_URL}/admin/approvals` : LIFF_URL;
+  const appUrl = LIFF_URL ? (isAdmin ? `${LIFF_URL}/admin/approvals` : LIFF_URL) : null;\n\n  if (!appUrl) {\n    return {\n      type: "text",\n      text: [input.title, input.description].filter(Boolean).join("\\n"),\n    };\n  }
 
   return {
     type: "flex",
