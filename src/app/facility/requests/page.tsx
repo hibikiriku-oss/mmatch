@@ -205,8 +205,6 @@ export default function FacilityRequestsPage() {
   const [requests, setRequests] = useState<PerformanceRequest[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [deleteError, setDeleteError] = useState("");
-  const [deleteSuccess, setDeleteSuccess] = useState("");
   const [operationResult, setOperationResult] = useState<{ kind: "success" | "error"; title: string; message: string } | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
 
@@ -394,8 +392,7 @@ export default function FacilityRequestsPage() {
     const status = getEffectiveStatus(request);
 
     if (status !== "open" && status !== "expired") {
-      setDeleteError("募集中または募集期限切れの案件のみ削除できます。");
-      setDeleteSuccess("");
+      setOperationResult({ kind: "error", title: "案件を削除できません", message: "募集中または募集期限切れの案件のみ削除できます。" });
       return;
     }
 
@@ -406,8 +403,6 @@ export default function FacilityRequestsPage() {
     if (!confirmed) return;
 
     setDeletingId(request.id);
-    setDeleteError("");
-    setDeleteSuccess("");
 
     try {
       if (!liff.isLoggedIn()) {
@@ -445,15 +440,11 @@ export default function FacilityRequestsPage() {
         previous.filter((item) => item.id !== request.id)
       );
 
-      setDeleteError("");
-      setDeleteSuccess("");
       setOperationResult({ kind: "success", title: "案件を削除しました", message: `「${request.title}」を削除しました。応募・応募試行の履歴は保持されています。` });
     } catch (error) {
       console.error("案件削除エラー:", error);
 
-      setDeleteSuccess("");
       const message = error instanceof Error ? error.message : "案件の削除に失敗しました。";
-      setDeleteError(message);
       setOperationResult({ kind: "error", title: "案件を削除できませんでした", message });
     } finally {
       setDeletingId(null);
