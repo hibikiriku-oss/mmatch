@@ -1,7 +1,7 @@
 import type { LineMessage } from "@/lib/line";
 
 const LIFF_ID = process.env.NEXT_PUBLIC_LIFF_ID?.trim() ?? "";
-const LIFF_URL = /^\\d+-[A-Za-z0-9_-]+$/.test(LIFF_ID)
+const LIFF_URL = /^\d+-[A-Za-z0-9_-]+$/.test(LIFF_ID)
   ? `https://miniapp.line.me/${LIFF_ID}`
   : null;
 
