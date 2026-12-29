@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { getAdminAuthorizationHeaders } from "@/lib/admin-liff-auth";
+import OperationResultModal from "@/components/OperationResultModal";
 
 type User = { id: string; member_id: string | null; display_name: string | null; user_type: string | null; coin_balance: number; created_at: string; restriction?: { restriction_level: "none" | "warning" | "partial" | "full"; expires_at: string | null; is_active: boolean } };
 type Current = { restriction_level: "none" | "warning" | "partial" | "full"; reason: string | null; starts_at: string | null; expires_at: string | null; updated_by_line_user_id: string | null; updated_at: string | null; is_active: boolean };
@@ -34,6 +35,7 @@ export default function AdminUserRestrictionsPage() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [operationResult, setOperationResult] = useState<{ kind: "success" | "error"; title: string; message: string } | null>(null);
 
   const authHeaders = useCallback(async () => getAdminAuthorizationHeaders(), []);
 
@@ -79,9 +81,10 @@ export default function AdminUserRestrictionsPage() {
       });
       const data = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(data.error || "保存できませんでした。");
-      setNotice(level === "none" ? "制限を解除しました。" : "制限を適用しました。");
+      setNotice("");
+      setOperationResult({ kind: "success", title: level === "none" ? "制限を解除しました" : "利用制限を適用しました", message: `${selected.display_name || "対象ユーザー"} さんへの設定を保存しました。` });
       await loadSelected(selected);
-    } catch (e) { setError(e instanceof Error ? e.message : "保存できませんでした。"); }
+    } catch (e) { const message = e instanceof Error ? e.message : "保存できませんでした。"; setError(message); setOperationResult({ kind: "error", title: "利用制限を保存できませんでした", message }); }
     finally { setSaving(false); }
   };
 
@@ -91,6 +94,7 @@ export default function AdminUserRestrictionsPage() {
     <p className="mt-2 text-sm leading-6 text-slate-600">不適切な利用への警告・機能制限と、管理者による制限解除を行います。変更内容と理由は履歴に記録されます。</p>
     {error && <p role="alert" className="mt-4 rounded-xl bg-red-50 p-3 text-sm text-red-700">{error}</p>}
     {notice && <p role="status" className="mt-4 rounded-xl bg-green-50 p-3 text-sm text-green-700">{notice}</p>}
+    <OperationResultModal open={operationResult !== null} kind={operationResult?.kind ?? "success"} title={operationResult?.title ?? ""} message={operationResult?.message ?? ""} onClose={() => setOperationResult(null)} />
     <section className="mt-6 rounded-2xl border bg-white p-5">
       <h2 className="font-bold">対象ユーザーを検索</h2>
       <form className="mt-3 flex gap-2" onSubmit={e => { e.preventDefault(); void loadUsers(keyword); }}>
