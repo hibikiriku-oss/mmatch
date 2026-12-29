@@ -360,7 +360,7 @@ BEGIN
     'softDeleted', false
   );
 END;
-$function$
+$function$;
 
 ALTER FUNCTION public.delete_open_performance_request_atomic(uuid, uuid, text)
   OWNER TO postgres;
