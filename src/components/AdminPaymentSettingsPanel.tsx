@@ -8,6 +8,7 @@ import {
   recoverAdminLiffAfterUnauthorized,
   clearAdminLiffUnauthorizedRecovery,
 } from "@/lib/admin-liff-auth";
+import OperationResultModal from "@/components/OperationResultModal";
 
 type Settings = { coin_purchase_enabled: boolean };
 type IncidentAction = {
@@ -176,6 +177,7 @@ export default function AdminPaymentSettingsPanel({ token }: { token: string }) 
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [operationResult, setOperationResult] = useState<{ kind: "success" | "error" | "info"; title: string; message: string } | null>(null);
   const [incidents, setIncidents] = useState<Incident[]>([]);
   const [incidentPage, setIncidentPage] = useState(1);
   const [incidentTotal, setIncidentTotal] = useState(0);
@@ -412,13 +414,15 @@ export default function AdminPaymentSettingsPanel({ token }: { token: string }) 
         unresolved?: number;
       } | null;
 
-      setNotice(
-        cleanup
-          ? `コイン購入設定を保存しました。既存Session失効：${cleanup.expired ?? 0}件、決済完了済み：${cleanup.completed ?? 0}件、未確認：${cleanup.unresolved === -1 ? "Stripe環境未設定" : cleanup.unresolved === -2 ? "全件確認できず（要再確認）" : `${cleanup.unresolved ?? 0}件`}`
-          : "コイン購入設定を保存しました。"
-      );
+      const message = cleanup
+        ? `コイン購入設定を保存しました。既存Session失効：${cleanup.expired ?? 0}件、決済完了済み：${cleanup.completed ?? 0}件、未確認：${cleanup.unresolved === -1 ? "Stripe環境未設定" : cleanup.unresolved === -2 ? "全件確認できず（要再確認）" : `${cleanup.unresolved ?? 0}件`}`
+        : "コイン購入設定を保存しました。";
+      setNotice("");
+      setOperationResult({ kind: "success", title: "コイン購入設定を保存しました", message });
     } catch (e) {
-      setError(e instanceof Error ? e.message : "設定を保存できませんでした。");
+      const message = e instanceof Error ? e.message : "設定を保存できませんでした。";
+      setError(message);
+      setOperationResult({ kind: "error", title: "コイン購入設定を保存できませんでした", message });
     } finally {
       setSaving(false);
     }
@@ -641,13 +645,15 @@ export default function AdminPaymentSettingsPanel({ token }: { token: string }) 
       const result = await postWalletReconciliation(orderId, action, note);
       await loadWalletState(orderId);
 
-      setNotice(
-        `Stripeウォレット照合が完了しました。未精算債務：${Number(result.debtRemaining ?? 0).toLocaleString("ja-JP")}コイン。未付与決済残額：${Number(result.unfulfilledPaidAmountJpy ?? 0).toLocaleString("ja-JP")}円。金融hold：${result.holdRemains ? "継続" : "解除可能"}`
-      );
+      const message = `Stripeウォレット照合が完了しました。未精算債務：${Number(result.debtRemaining ?? 0).toLocaleString("ja-JP")}コイン。未付与決済残額：${Number(result.unfulfilledPaidAmountJpy ?? 0).toLocaleString("ja-JP")}円。金融hold：${result.holdRemains ? "継続" : "解除可能"}`;
+      setNotice("");
+      setOperationResult({ kind: "success", title: "Stripeウォレット照合が完了しました", message });
 
       await loadIncidents();
     } catch (e) {
-      setIncidentError(e instanceof Error ? e.message : "Stripeウォレット照合に失敗しました。");
+      const message = e instanceof Error ? e.message : "Stripeウォレット照合に失敗しました。";
+      setIncidentError(message);
+      setOperationResult({ kind: "error", title: "Stripeウォレット照合に失敗しました", message });
     } finally {
       setIncidentSavingId("");
     }
@@ -720,14 +726,16 @@ export default function AdminPaymentSettingsPanel({ token }: { token: string }) 
       setDebtNotes((current) => ({ ...current, [orderId]: "" }));
       setDebtReferences((current) => ({ ...current, [orderId]: "" }));
 
-      setNotice(
-        `債務精算を記録し、Stripe最新状態を再照合しました。残債務：${Number(result.debtRemaining ?? 0).toLocaleString("ja-JP")}コイン。未付与決済残額：${Number(result.unfulfilledPaidAmountJpy ?? 0).toLocaleString("ja-JP")}円。金融hold：${result.holdRemains ? "継続" : "解除"}`
-      );
+      const message = `債務精算を記録し、Stripe最新状態を再照合しました。残債務：${Number(result.debtRemaining ?? 0).toLocaleString("ja-JP")}コイン。未付与決済残額：${Number(result.unfulfilledPaidAmountJpy ?? 0).toLocaleString("ja-JP")}円。金融hold：${result.holdRemains ? "継続" : "解除"}`;
+      setNotice("");
+      setOperationResult({ kind: "success", title: "債務精算とStripe再照合が完了しました", message });
 
       await loadIncidents();
     } catch (e) {
       await loadWalletState(orderId).catch(() => undefined);
-      setIncidentError(e instanceof Error ? e.message : "債務精算に失敗しました。");
+      const message = e instanceof Error ? e.message : "債務精算に失敗しました。";
+      setIncidentError(message);
+      setOperationResult({ kind: "error", title: "債務精算に失敗しました", message });
     } finally {
       setIncidentSavingId("");
     }
@@ -769,9 +777,12 @@ export default function AdminPaymentSettingsPanel({ token }: { token: string }) 
       }
 
       setIncidentNotes((current) => ({ ...current, [incidentId]: "" }));
+      setOperationResult({ kind: "success", title: "決済要確認注文を再処理しました", message: "Stripeの再照合を行い、対象注文のコイン付与処理を実行しました。" });
       await loadIncidents();
     } catch (e) {
-      setIncidentError(e instanceof Error ? e.message : "paid_review注文を再処理できませんでした。");
+      const message = e instanceof Error ? e.message : "paid_review注文を再処理できませんでした。";
+      setIncidentError(message);
+      setOperationResult({ kind: "error", title: "決済要確認注文を再処理できませんでした", message });
     } finally {
       setIncidentSavingId("");
     }
@@ -810,9 +821,12 @@ export default function AdminPaymentSettingsPanel({ token }: { token: string }) 
       }
 
       setIncidentNotes((current) => ({ ...current, [incidentId]: "" }));
+      setOperationResult({ kind: "success", title: "決済事故の対応記録を保存しました", message: "対応状況と管理者メモを保存しました。" });
       await loadIncidents();
     } catch (e) {
-      setIncidentError(e instanceof Error ? e.message : "対応記録を保存できませんでした。");
+      const message = e instanceof Error ? e.message : "対応記録を保存できませんでした。";
+      setIncidentError(message);
+      setOperationResult({ kind: "error", title: "決済事故の対応記録を保存できませんでした", message });
     } finally {
       setIncidentSavingId("");
     }
@@ -820,6 +834,7 @@ export default function AdminPaymentSettingsPanel({ token }: { token: string }) 
 
   return (
     <div className="space-y-5">
+      <OperationResultModal open={operationResult !== null} kind={operationResult?.kind ?? "success"} title={operationResult?.title ?? ""} message={operationResult?.message ?? ""} onClose={() => setOperationResult(null)} />
       <section className="rounded-2xl bg-white p-5 shadow-sm">
         <h2 className="text-lg font-bold">Stripeコイン購入設定</h2>
         <p className="mt-2 text-sm leading-6 text-gray-600">
