@@ -1,6 +1,7 @@
 "use client";
 
 import FloatingFormError from "@/components/FloatingFormError";
+import OperationResultModal from "@/components/OperationResultModal";
 
 
 import { instrumentOptions, genreOptions } from "@/lib/music-options";
@@ -112,6 +113,8 @@ export default function NewLessonOfferPage() {
       : null;
 
   const [formError, setFormError] = useState("");
+  const [operationResult, setOperationResult] = useState<{ kind: "success" | "error"; title: string; message: string } | null>(null);
+  const [redirectAfterResult, setRedirectAfterResult] = useState(false);
 
 
   useEffect(() => {
@@ -351,17 +354,13 @@ export default function NewLessonOfferPage() {
 
       const requiredCoins = Number(data.required_coins);
 
-      alert(
-        Number.isFinite(requiredCoins)
-          ? `レッスン募集を登録しました！\n定員分の必要コイン目安は${requiredCoins.toLocaleString()}コインです。\nコインはマッチング成立時に徴収されます。`
-          : "レッスン募集を登録しました！"
-      );
-
-      router.push("/performer/lesson");
+      setRedirectAfterResult(true);
+      setOperationResult({ kind: "success", title: "レッスン募集を登録しました", message: Number.isFinite(requiredCoins) ? `定員分の必要コイン目安は${requiredCoins.toLocaleString()}コインです。\nコインはマッチング成立時に徴収されます。` : "募集内容を保存しました。" });
     } catch (error) {
-      setImageUploadError(error instanceof Error ? error.message : "画像を保存できませんでした");
+      const message = error instanceof Error ? error.message : "レッスン募集の登録に失敗しました。もう一度お試しください。";
+      setImageUploadError(message);
       console.error("レッスン募集登録エラー:", error);
-      alert("通信エラーが発生しました。もう一度お試しください。");
+      setOperationResult({ kind: "error", title: "レッスン募集の登録に失敗しました", message });
     } finally {
       setLoading(false);
     }
@@ -712,6 +711,7 @@ export default function NewLessonOfferPage() {
         </form>
       </div>
     <FloatingFormError message={formError} onDismiss={() => setFormError("")} />
+      <OperationResultModal open={operationResult !== null} kind={operationResult?.kind ?? "success"} title={operationResult?.title ?? ""} message={operationResult?.message ?? ""} onClose={() => { const shouldRedirect = redirectAfterResult; setOperationResult(null); setRedirectAfterResult(false); if (shouldRedirect) router.push("/performer/lesson"); }} />
     </main>
   );
 }
