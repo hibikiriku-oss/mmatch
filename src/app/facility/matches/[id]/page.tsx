@@ -456,6 +456,7 @@ export default function FacilityMatchDetailPage() {
           performance_status: "cancelled",
         };
       });
+      showOperationNotice(data.message || "マッチングをキャンセルしました。");
     } catch (err) {
       console.error("マッチングキャンセル処理エラー:", err);
       const message = err instanceof Error ? err.message : "マッチングのキャンセルに失敗しました";
