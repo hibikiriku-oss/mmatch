@@ -321,7 +321,6 @@ export default function NewLessonOfferPage() {
       }
 
       if (data.offer?.id) {
-        setCreatedOfferId(data.offer.id);
         try {
           for (let index = 0; index < selectedPreviousIds.length; index++) {
             const imageForm = new FormData();
@@ -346,6 +345,7 @@ export default function NewLessonOfferPage() {
             if (!imageResponse.ok) throw new Error(imageData.error || "画像を保存できませんでした");
           }
         } catch (imageError) {
+          setCreatedOfferId(data.offer.id);
           const detail = imageError instanceof Error ? imageError.message : "画像を保存できませんでした";
           setImageUploadError(detail);
           setOperationResult({
@@ -355,6 +355,7 @@ export default function NewLessonOfferPage() {
           });
           return;
         }
+        setCreatedOfferId(data.offer.id);
         setOperationResult({
           kind: "success",
           title: "レッスン募集を登録しました",
