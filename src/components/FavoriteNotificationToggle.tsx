@@ -40,9 +40,11 @@ export default function FavoriteNotificationToggle({
   }
 
   return (
+    <>
     <button type="button" onClick={toggle} disabled={saving} className="w-full rounded-xl border border-blue-100 bg-blue-50 px-3 py-2 text-sm font-semibold text-blue-800 disabled:opacity-50">
       {saving ? "通知設定を変更中…" : enabled ? "🔔 この相手の新着通知：ON" : "🔕 この相手の新着通知：OFF"}
     </button>
     <OperationResultModal open={operationResult !== null} kind={operationResult?.kind ?? "success"} title={operationResult?.title ?? ""} message={operationResult?.message ?? ""} onClose={() => setOperationResult(null)} />
+    </>
   );
 }
