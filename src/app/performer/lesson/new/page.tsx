@@ -321,6 +321,7 @@ export default function NewLessonOfferPage() {
       }
 
       if (data.offer?.id) {
+        setCreatedOfferId(data.offer.id);
         try {
           for (let index = 0; index < selectedPreviousIds.length; index++) {
             const imageForm = new FormData();
@@ -345,10 +346,20 @@ export default function NewLessonOfferPage() {
             if (!imageResponse.ok) throw new Error(imageData.error || "画像を保存できませんでした");
           }
         } catch (imageError) {
-          setCreatedOfferId(data.offer.id);
-          throw imageError;
+          const detail = imageError instanceof Error ? imageError.message : "画像を保存できませんでした";
+          setImageUploadError(detail);
+          setOperationResult({
+            kind: "success",
+            title: "募集は登録されましたが、画像を保存できませんでした",
+            message: "レッスン募集の登録は完了しています。画像の保存だけに失敗しました。募集画面の画像管理から追加・変更できます。詳細：" + detail,
+          });
+          return;
         }
-        setCreatedOfferId(data.offer.id);
+        setOperationResult({
+          kind: "success",
+          title: "レッスン募集を登録しました",
+          message: "募集内容と選択した画像を保存しました。募集一覧から確認できます。",
+        });
         return;
       }
 
@@ -371,9 +382,10 @@ export default function NewLessonOfferPage() {
   if (createdOfferId) {
     return <main className="min-h-screen bg-gray-50"><div className="mx-auto max-w-md space-y-4 px-4 py-8">
       <h1 className="text-xl font-bold">レッスン募集を登録しました</h1>
-      <p className="text-sm text-gray-600">募集内容と一緒に選択した画像を登録しました。画像の追加・変更もできます。</p>{imageUploadError && <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-700">{imageUploadError}</p>}
+      <p className="text-sm text-gray-600">募集内容は登録済みです。画像の追加・変更もできます。</p>{imageUploadError && <p role="alert" className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800">募集の登録は完了していますが、画像の保存に失敗しました。画像管理から追加してください。詳細：{imageUploadError}</p>}
       <MediaAssetManager scopeType="lesson_offer" scopeId={createdOfferId} title="レッスン募集画像" />
       <button type="button" onClick={() => { router.push("/performer/lesson"); }} className="w-full rounded-xl bg-black py-3 font-bold text-white">完了</button>
+      <OperationResultModal open={operationResult !== null} kind={operationResult?.kind ?? "success"} title={operationResult?.title ?? ""} message={operationResult?.message ?? ""} onClose={() => setOperationResult(null)} />
     </div></main>;
   }
 
