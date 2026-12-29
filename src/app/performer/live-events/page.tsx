@@ -191,7 +191,7 @@ export default function LiveEventsPage() {
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "登録できませんでした");
-      const savedEventId = wasEditing ? editingEventId : data.id;
+      savedEventId = wasEditing ? editingEventId : data.id;
       if (typeof savedEventId !== "string" || !savedEventId) throw new Error("募集IDを取得できませんでした");
       savedEvent = true;
       if (!wasEditing) setEditingEventId(savedEventId);
@@ -221,7 +221,7 @@ export default function LiveEventsPage() {
       setForm({ title: "", description: "", area: "", venue: "", event_date: "", start_time: "19:00", end_time: "", spectator_fee_yen_per_person: "", capacity: "5", min_participants: "1", application_deadline: "" });
       const successMessage = wasEditing ? "ライブ募集を更新しました。" : "ライブ募集を登録しました。";
       let finalMessage = successMessage;
-      try { await load(); } catch { finalMessage += "\\n募集一覧の更新に失敗しました。画面を再読み込みして確認してください。"; }
+      try { await load(); } catch { finalMessage += "\n募集一覧の更新に失敗しました。画面を再読み込みして確認してください。"; }
       setNotice(finalMessage);
       setNavigateAfterResult(wasEditing);
       setOperationResult({ kind: "success", title: wasEditing ? "ライブ募集を更新しました" : "ライブ募集を登録しました", message: finalMessage });
@@ -241,9 +241,16 @@ export default function LiveEventsPage() {
       const response = await fetch(`/api/live-events/${id}`, { method: "POST", headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" }, body: JSON.stringify({ action }) });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "操作できませんでした");
-      setNotice(action === "join" ? "観覧申込が確定しました。" : action === "cancel_event" ? "募集を中止し、観覧申込者をキャンセルしました。" : "観覧申込をキャンセルしました。");
-      await load();
-    } catch (e) { setError(e instanceof Error ? e.message : "操作できませんでした"); }
+      operationCompleted = true;
+      let message = action === "join" ? "観覧申込が確定しました。" : action === "cancel_event" ? "募集を中止し、観覧申込者をキャンセルしました。" : "観覧申込をキャンセルしました。";
+      try { await load(); } catch { message += "\n一覧の更新に失敗しました。画面を再読み込みして状態を確認してください。"; }
+      setNotice(message);
+      setOperationResult({ kind: "success", title: action === "join" ? "観覧を申し込みました" : action === "cancel_event" ? "ライブ募集を中止しました" : "観覧申込をキャンセルしました", message });
+    } catch (e) {
+      const message = e instanceof Error ? e.message : "操作できませんでした";
+      setError(operationCompleted ? "" : message);
+      setOperationResult({ kind: operationCompleted ? "success" : "error", title: operationCompleted ? "操作は完了しました" : "操作できませんでした", message });
+    }
     finally { setBusy(""); }
   }
 
