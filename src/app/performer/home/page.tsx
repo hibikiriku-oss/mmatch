@@ -126,6 +126,12 @@ const menuConfig: Record<
         description: "質問や不具合を報告できます",
         path: "/inquiry",
       },
+      {
+        icon: "📱",
+        title: "ホーム画面へ追加",
+        description: "iPhone・Androidのホーム画面からMMatchをすぐに開けます",
+        path: "/shortcut",
+      },
     ],
   },
 };
