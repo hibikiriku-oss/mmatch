@@ -101,8 +101,11 @@ export default function BandDetailPage() {
       if (!response.ok) throw new Error(data.error || "バンド情報を更新できませんでした");
       setBand((current) => current ? { ...current, name: data.band.name, description: data.band.description } : current);
       setEditing(false);
+      setOperationResult({ kind: "success", title: "バンド情報を更新しました", message: "バンド名・紹介文を保存しました。" });
     } catch (err) {
-      setActionError(err instanceof Error ? err.message : "バンド情報を更新できませんでした");
+      const message = err instanceof Error ? err.message : "バンド情報を更新できませんでした";
+      setActionError(message);
+      setOperationResult({ kind: "error", title: "バンド情報を更新できませんでした", message });
     } finally {
       setSavingEdit(false);
     }
