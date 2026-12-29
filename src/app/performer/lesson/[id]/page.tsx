@@ -7,6 +7,7 @@ import PublicMediaGallery from "@/components/PublicMediaGallery";
 import { useParams, useRouter } from "next/navigation";
 import { LESSON_FEATURE_ENABLED } from "@/lib/feature-flags";
 import liff from "@line/liff";
+import OperationResultModal from "@/components/OperationResultModal";
 
 type Performer = {
   id: string;
@@ -173,6 +174,7 @@ export default function LessonDetailPage() {
   const [withdrawing, setWithdrawing] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [operationResult, setOperationResult] = useState<{ kind: "success" | "error"; title: string; message: string } | null>(null);
   const [applications, setApplications] = useState<LessonApplication[]>([]);
   const [myApplication, setMyApplication] = useState<LessonApplication | null>(null);
   const [completionActionId, setCompletionActionId] = useState("");
@@ -369,6 +371,7 @@ export default function LessonDetailPage() {
       }
 
       setNotice("レッスンに応募しました！");
+      setOperationResult({ kind: "success", title: "レッスンに応募しました", message: "応募を受け付けました。募集者からの回答をお待ちください。" });
       setMessage("");
     } catch (e) {
       setError(
@@ -524,9 +527,11 @@ export default function LessonDetailPage() {
       });
       const data = await response.json();
       if (!response.ok || !data.success) throw new Error(data.error || "完了報告できませんでした。");
-      setNotice(data.completed ? "双方の完了報告が揃い、レッスンが完了しました。" : "完了報告を受け付けました。相手の報告後、または7日後に完了します。");
+      const completionMessage = data.completed ? "双方の完了報告が揃い、レッスンが完了しました。" : "完了報告を受け付けました。相手の報告後、または7日後に完了します。";
+      setNotice(completionMessage);
+      setOperationResult({ kind: "success", title: data.completed ? "レッスン完了" : "完了報告を受け付けました", message: completionMessage });
       await loadOffer();
-    } catch (e) { setError(e instanceof Error ? e.message : "完了報告に失敗しました。"); }
+    } catch (e) { const message = e instanceof Error ? e.message : "完了報告に失敗しました。"; setError(message); setOperationResult({ kind: "error", title: "完了報告に失敗しました", message }); }
     finally { setCompletionActionId(""); }
   }
 
@@ -545,9 +550,11 @@ export default function LessonDetailPage() {
       });
       const data = await response.json();
       if (!response.ok || !data.success) throw new Error(data.error || "異議申し立てできませんでした。");
-      setNotice("異議申し立てを受け付けました。管理者が確認するまで完了処理を保留します。");
+      const disputeMessage = "異議申し立てを受け付けました。管理者が確認するまで完了処理を保留します。";
+      setNotice(disputeMessage);
+      setOperationResult({ kind: "success", title: "異議申し立てを受け付けました", message: disputeMessage });
       await loadOffer();
-    } catch (e) { setError(e instanceof Error ? e.message : "異議申し立てに失敗しました。"); }
+    } catch (e) { const message = e instanceof Error ? e.message : "異議申し立てに失敗しました。"; setError(message); setOperationResult({ kind: "error", title: "異議申し立てに失敗しました", message }); }
     finally { setCompletionActionId(""); }
   }
 
@@ -1021,6 +1028,7 @@ export default function LessonDetailPage() {
               : "レッスンの応募機能は現在停止しています。"}
         </section>
       )}
+      <OperationResultModal open={operationResult !== null} kind={operationResult?.kind ?? "success"} title={operationResult?.title ?? ""} message={operationResult?.message ?? ""} onClose={() => setOperationResult(null)} />
     </main>
   );
 }
