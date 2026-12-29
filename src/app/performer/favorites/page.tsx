@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import liff from "@line/liff";
 import FavoriteNotificationSettings from "@/components/FavoriteNotificationSettings";
+import OperationResultModal from "@/components/OperationResultModal";
 import FavoriteNotificationToggle from "@/components/FavoriteNotificationToggle";
 
 type Facility = {
@@ -113,6 +114,7 @@ export default function PerformerFavoritesPage() {
 
   const [removingFavoriteId, setRemovingFavoriteId] =
     useState<string | null>(null);
+  const [operationResult, setOperationResult] = useState<{ kind: "success" | "error"; title: string; message: string } | null>(null);
 
   useEffect(() => {
     async function initialize() {
@@ -323,17 +325,14 @@ export default function PerformerFavoritesPage() {
       );
 
       setSelectedFacility(null);
+      setOperationResult({ kind: "success", title: "お気に入りを解除しました", message: `${facilityName}をお気に入り一覧から解除しました。` });
     } catch (error) {
       console.error(
         "お気に入り解除エラー:",
         error
       );
 
-      alert(
-        error instanceof Error
-          ? error.message
-          : "お気に入りの解除中にエラーが発生しました"
-      );
+      setOperationResult({ kind: "error", title: "お気に入りを解除できませんでした", message: error instanceof Error ? error.message : "お気に入りの解除中にエラーが発生しました" });
     } finally {
       setRemovingFavoriteId(null);
     }
@@ -759,6 +758,7 @@ export default function PerformerFavoritesPage() {
           </div>
         )}
       </div>
+      <OperationResultModal open={operationResult !== null} kind={operationResult?.kind ?? "success"} title={operationResult?.title ?? ""} message={operationResult?.message ?? ""} onClose={() => setOperationResult(null)} />
     </main>
   );
 }
