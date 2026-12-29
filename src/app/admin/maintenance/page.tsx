@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { getAdminAuthorizationHeaders } from "@/lib/admin-liff-auth";
+import OperationResultModal from "@/components/OperationResultModal";
 
 type Settings = { is_enabled: boolean; message: string; updated_at: string; updated_by_line_user_id: string | null };
 type Log = { admin_line_user_id: string; previous_is_enabled: boolean; new_is_enabled: boolean; previous_message: string; new_message: string; created_at: string };
@@ -15,6 +16,7 @@ export default function AdminMaintenancePage() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [operationResult, setOperationResult] = useState<{ kind: "success" | "error"; title: string; message: string } | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true); setError("");
@@ -38,9 +40,10 @@ export default function AdminMaintenancePage() {
       const response = await fetch("/api/admin/maintenance", { method: "PUT", headers: { ...headers, "Content-Type": "application/json" }, body: JSON.stringify({ isEnabled: enabled, message }) });
       const data = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(data.error || "設定を保存できませんでした。");
-      setNotice(enabled ? "メンテナンスを開始しました。" : "メンテナンスを解除しました。");
+      setNotice("");
+      setOperationResult({ kind: "success", title: enabled ? "メンテナンスを開始しました" : "メンテナンスを解除しました", message: enabled ? "一般ユーザーの利用を停止しました。" : "一般ユーザーが利用できる状態に戻しました。" });
       await load();
-    } catch (e) { setError(e instanceof Error ? e.message : "設定を保存できませんでした。"); }
+    } catch (e) { const message = e instanceof Error ? e.message : "設定を保存できませんでした。"; setError(message); setOperationResult({ kind: "error", title: "設定を保存できませんでした", message }); }
     finally { setSaving(false); }
   };
 
@@ -50,6 +53,7 @@ export default function AdminMaintenancePage() {
     <p className="mt-2 text-sm leading-6 text-slate-600">ONにすると、管理者画面・退会手続き・システム内部処理を除き、一般ユーザーの画面とAPI利用を停止します。</p>
     {error && <p role="alert" className="mt-4 rounded-xl bg-red-50 p-3 text-sm text-red-700">{error}</p>}
     {notice && <p role="status" className="mt-4 rounded-xl bg-green-50 p-3 text-sm text-green-700">{notice}</p>}
+    <OperationResultModal open={operationResult !== null} kind={operationResult?.kind ?? "success"} title={operationResult?.title ?? ""} message={operationResult?.message ?? ""} onClose={() => setOperationResult(null)} />
     {loading ? <p className="mt-8">読み込み中…</p> : <section className="mt-6 rounded-2xl border bg-white p-5 shadow-sm">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <label className="flex items-center gap-3 font-bold"><input type="checkbox" checked={enabled} onChange={(e) => setEnabled(e.target.checked)} className="h-5 w-5" />メンテナンスを有効にする</label>
