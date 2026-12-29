@@ -3,7 +3,7 @@ import { drainLineNotificationOutbox } from "@/lib/line-notification-outbox";
 
 function getFavoriteNotificationUrl() {
   const liffId = process.env.NEXT_PUBLIC_LIFF_ID?.trim() ?? "";
-  if (!/^\\d+-[A-Za-z0-9_-]+$/.test(liffId)) return null;
+  if (!/^\\d+-[A-Za-z0-9_-]+$/.test(liffId)) return "https://miniapp.line.me/2011785381-9aiN7yAT";
   return `https://miniapp.line.me/${liffId}`;
 }
 
@@ -39,7 +39,7 @@ function buildFavoriteFlexMessage(heading: string, title: string, area?: string 
           style: "primary",
           color: "#51416F",
           height: "md",
-          action: { type: "uri", label: "詳細を確認する", uri: getFavoriteNotificationUrl() ?? "https://miniapp.line.me/" + (process.env.NEXT_PUBLIC_LIFF_ID ?? "") },
+          action: { type: "uri", label: "詳細を確認する", uri: getFavoriteNotificationUrl() },
         }],
       },
     },
