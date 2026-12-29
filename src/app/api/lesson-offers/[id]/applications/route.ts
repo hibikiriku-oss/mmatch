@@ -572,8 +572,50 @@ const lineUserId = verified.userId;
       );
     }
 
-    // lesson_applications INSERTトリガーが同一transaction内でOutbox登録済み。
-    // ここでは即時配信を試し、失敗分はworkerの再試行へ委ねる。
+    // Keep an idempotent API-side enqueue as a safety net in addition to the
+    // database INSERT trigger. Both use the same event key, so only one notice
+    // can be created even when the trigger already queued it.
+    const { data: ownerProfile } = await supabase
+      .from("performers")
+      .select("user_id")
+      .eq("id", lessonOffer.performer_id)
+      .maybeSingle();
+
+    if (ownerProfile?.user_id) {
+      const { data: ownerUser } = await supabase
+        .from("users")
+        .select("line_user_id")
+        .eq("id", ownerProfile.user_id)
+        .eq("account_status", "active")
+        .maybeSingle();
+
+      const recipientLineUserId =
+        typeof ownerUser?.line_user_id === "string" ? ownerUser.line_user_id.trim() : "";
+
+      if (recipientLineUserId && !recipientLineUserId.startsWith("withdrawn:")) {
+        const { data: offerDetails } = await supabase
+          .from("lesson_offers")
+          .select("title")
+          .eq("id", lessonOfferId)
+          .maybeSingle();
+
+        const applicantName = performer.name?.trim() || "演奏者";
+        const noticeText =
+          `レッスンに新しい応募がありました。募集：${offerDetails?.title || "未設定"}／応募者：${applicantName}` +
+          "\\nLINEミニアプリのレッスン募集詳細からご確認ください。";
+
+        const { error: enqueueError } = await supabase.rpc("enqueue_line_notification", {
+          p_event_key: `lesson_application:${data.application_id}:owner`,
+          p_recipient_line_user_id: recipientLineUserId,
+          p_text: noticeText,
+        });
+        if (enqueueError) {
+          console.error("レッスン応募通知Outbox登録エラー:", enqueueError.code ?? enqueueError.name);
+        }
+      }
+    }
+
+    // Try immediate delivery; failed notices remain queued for worker retry.
     await drainLineNotificationOutbox(supabase, 20);
 
     return privateJson({
