@@ -76,7 +76,7 @@ export default function PerformerMatchDetailPage() {
   const [cancelling, setCancelling] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
-  const [operationResult, setOperationResult] = useState<{ kind: "success" | "error"; title: string; message: string } | null>(null);
+  const [operationResult, setOperationResult] = useState<{ kind: "success" | "error" | "info"; title: string; message: string } | null>(null);
 
   function showOperationNotice(message: string) {
     setNotice(message);
@@ -265,9 +265,7 @@ export default function PerformerMatchDetailPage() {
     if (!match || agreeingDispute) return;
 
     if (match.completion_dispute_performer_agreed_at) {
-      showOperationNotice(
-        "演奏者側はすでに同意済みです。施設側の同意を待っています。"
-      );
+      setOperationResult({ kind: "info", title: "すでに同意済みです", message: "演奏者側はすでに同意済みです。施設側の同意を待っています。" });
       return;
     }
 
