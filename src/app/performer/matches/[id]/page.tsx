@@ -169,6 +169,7 @@ export default function PerformerMatchDetailPage() {
 
     if (!confirmed) return;
 
+    let operationCompleted = false;
     try {
       setCompleting(true);
       setError("");
@@ -210,6 +211,7 @@ export default function PerformerMatchDetailPage() {
           data.error || "演奏完了の報告に失敗しました"
         );
       }
+      operationCompleted = true;
 
       showOperationNotice(
         data.completed
@@ -248,9 +250,12 @@ export default function PerformerMatchDetailPage() {
       setMatch(refreshData.match);
     } catch (err) {
       console.error("演奏完了報告エラー:", err);
-      const message = err instanceof Error ? err.message : "演奏完了の報告に失敗しました";
-      setError(message);
-      setOperationResult({ kind: "error", title: "演奏完了を報告できませんでした", message });
+      const detail = err instanceof Error ? err.message : "演奏完了の報告に失敗しました";
+      const message = operationCompleted
+        ? "演奏完了の報告は受け付けられましたが、最新状態の取得に失敗しました。画面を再読み込みしてください。詳細：" + detail
+        : detail;
+      setError(operationCompleted ? "" : message);
+      setOperationResult({ kind: operationCompleted ? "success" : "error", title: operationCompleted ? "演奏完了の報告を受け付けました" : "演奏完了を報告できませんでした", message });
     } finally {
       setCompleting(false);
     }
@@ -272,6 +277,7 @@ export default function PerformerMatchDetailPage() {
 
     if (!confirmed) return;
 
+    let operationCompleted = false;
     try {
       setAgreeingDispute(true);
       setError("");
@@ -313,6 +319,7 @@ export default function PerformerMatchDetailPage() {
           data.error || "取り下げへの同意に失敗しました"
         );
       }
+      operationCompleted = true;
 
       showOperationNotice(
         data.message ||
@@ -344,9 +351,12 @@ export default function PerformerMatchDetailPage() {
         "異議申し立て取り下げ同意エラー:",
         err
       );
-      const message = err instanceof Error ? err.message : "取り下げへの同意に失敗しました";
-      setError(message);
-      setOperationResult({ kind: "error", title: "異議申し立ての取り下げに同意できませんでした", message });
+      const detail = err instanceof Error ? err.message : "取り下げへの同意に失敗しました";
+      const message = operationCompleted
+        ? "同意は記録されましたが、最新状態の取得に失敗しました。画面を再読み込みしてください。詳細：" + detail
+        : detail;
+      setError(operationCompleted ? "" : message);
+      setOperationResult({ kind: operationCompleted ? "success" : "error", title: operationCompleted ? "同意を記録しました" : "異議申し立ての取り下げに同意できませんでした", message });
     } finally {
       setAgreeingDispute(false);
     }
