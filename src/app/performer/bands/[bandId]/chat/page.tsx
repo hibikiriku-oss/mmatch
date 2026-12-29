@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import OperationResultModal from "@/components/OperationResultModal";
 import { useParams, useRouter } from "next/navigation";
 import liff from "@line/liff";
 
@@ -40,6 +41,7 @@ export default function BandChatPage() {
   const [sending, setSending] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [operationResult, setOperationResult] = useState<{ kind: "success" | "error"; title: string; message: string } | null>(null);
 
   const getToken = useCallback(async () => {
     const liffId = process.env.NEXT_PUBLIC_LIFF_ID;
@@ -222,14 +224,13 @@ export default function BandChatPage() {
       }
 
       setMessageText("");
+      setOperationResult({ kind: "success", title: "メッセージを送信しました", message: "バンドチャットにメッセージを投稿しました。" });
     } catch (err) {
       console.error("チャット送信エラー:", err);
 
-      setError(
-        err instanceof Error
-          ? err.message
-          : "メッセージを送信できませんでした"
-      );
+      const message = err instanceof Error ? err.message : "メッセージを送信できませんでした";
+      setError(message);
+      setOperationResult({ kind: "error", title: "メッセージを送信できませんでした", message });
     } finally {
       setSending(false);
     }
@@ -389,6 +390,7 @@ export default function BandChatPage() {
           ほかのメンバーの新しいメッセージは「更新」を押して確認してください。
         </p>
       </div>
+      <OperationResultModal open={Boolean(operationResult)} kind={operationResult?.kind ?? "success"} title={operationResult?.title ?? ""} message={operationResult?.message ?? ""} onClose={() => setOperationResult(null)} />
     </main>
   );
 }
