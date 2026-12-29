@@ -1742,7 +1742,7 @@ export default function PerformerRequestDetailPage() {
           </div>
         </div>
       )}
-    </main>
       <OperationResultModal open={operationResult !== null} kind={operationResult?.kind ?? "success"} title={operationResult?.title ?? ""} message={operationResult?.message ?? ""} onClose={() => { const shouldNavigate = navigateAfterResult; setOperationResult(null); setNavigateAfterResult(false); if (shouldNavigate) router.push(proxyMode ? "/performer/home" : "/performer/requests"); }} />
+    </main>
   );
 }
