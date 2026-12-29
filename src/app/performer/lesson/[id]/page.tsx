@@ -72,6 +72,13 @@ type LessonApplication = {
   completedAt?: string | null;
   completionDisputedAt?: string | null;
   completionDisputeReason?: string | null;
+  withdrawalRequest?: {
+    id: string;
+    reason: string;
+    status: string;
+    requestedAt: string;
+    responseNote: string | null;
+  } | null;
 };
 
 function levelLabel(value: string) {
@@ -179,6 +186,8 @@ export default function LessonDetailPage() {
   const [myApplication, setMyApplication] = useState<LessonApplication | null>(null);
   const [completionActionId, setCompletionActionId] = useState("");
   const [cancellationActionId, setCancellationActionId] = useState("");
+  const [withdrawalReason, setWithdrawalReason] = useState("");
+  const [withdrawalActionId, setWithdrawalActionId] = useState("");
   const [applicationsLoading, setApplicationsLoading] = useState(false);
   const [applicationsError, setApplicationsError] = useState("");
 
@@ -462,6 +471,70 @@ export default function LessonDetailPage() {
       setOperationResult({ kind: "error", title: "レッスン募集を取り下げできませんでした", message });
     } finally {
       setWithdrawing(false);
+    }
+  }
+
+  async function handleRequestLessonWithdrawal() {
+    if (!myApplication || withdrawalActionId || !withdrawalReason.trim()) return;
+    if (myApplication.status !== "matched" || myApplication.completedAt || myApplication.completionDisputedAt) return;
+    setWithdrawalActionId(myApplication.id);
+    try {
+      const idToken = liff.getIDToken();
+      if (!idToken) throw new Error("LINEの本人確認情報を取得できません。再ログインしてください。");
+      const response = await fetch(`/api/lesson-applications/${myApplication.id}/withdrawal-request`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${idToken}` },
+        body: JSON.stringify({ action: "request", reason: withdrawalReason.trim() }),
+        cache: "no-store",
+      });
+      const data = await response.json();
+      if (!response.ok || !data.success) throw new Error(data.error || "取り下げ申請を送信できませんでした。");
+      const message = data.notificationPending
+        ? "取り下げ申請を先生に送信しました。LINE通知は配信待ちです。"
+        : "取り下げ申請を先生に送信しました。先生の確認・回答をお待ちください。";
+      setOperationResult({ kind: "success", title: "取り下げを申請しました", message });
+      setWithdrawalReason("");
+      await loadOffer();
+    } catch (e) {
+      const message = e instanceof Error ? e.message : "取り下げ申請を送信できませんでした。";
+      setOperationResult({ kind: "error", title: "取り下げ申請に失敗しました", message });
+    } finally {
+      setWithdrawalActionId("");
+    }
+  }
+
+  async function handleWithdrawalDecision(applicationId: string, requestId: string, approve: boolean) {
+    if (withdrawalActionId) return;
+    const confirmed = window.confirm(
+      approve
+        ? "取り下げ申請を承認しますか？\\n承認するとレッスンがキャンセルされ、既存の返金ルールに従って返金処理されます。"
+        : "取り下げ申請を却下しますか？\\n応募・成立状態は維持されます。"
+    );
+    if (!confirmed) return;
+    setWithdrawalActionId(applicationId);
+    try {
+      const idToken = liff.getIDToken();
+      if (!idToken) throw new Error("LINEの本人確認情報を取得できません。再ログインしてください。");
+      const responseNote = approve ? "" : (window.prompt("応募者に伝える回答（任意・1000文字以内）") ?? "");
+      if (responseNote.length > 1000) throw new Error("回答は1000文字以内で入力してください。");
+      const response = await fetch(`/api/lesson-applications/${applicationId}/withdrawal-request`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${idToken}` },
+        body: JSON.stringify({ action: approve ? "approve" : "reject", requestId, responseNote }),
+        cache: "no-store",
+      });
+      const data = await response.json();
+      if (!response.ok || !data.success) throw new Error(data.error || "申請への回答に失敗しました。");
+      const message = approve
+        ? `取り下げ申請を承認し、レッスンをキャンセルしました。返金額：${Number(data.refundAmount ?? 0)}コイン。`
+        : "取り下げ申請を却下しました。レッスンの成立状態は維持されています。";
+      setOperationResult({ kind: "success", title: approve ? "取り下げを承認しました" : "取り下げを却下しました", message });
+      await loadOffer();
+    } catch (e) {
+      const message = e instanceof Error ? e.message : "申請への回答に失敗しました。";
+      setOperationResult({ kind: "error", title: "申請への回答に失敗しました", message });
+    } finally {
+      setWithdrawalActionId("");
     }
   }
 
@@ -773,6 +846,31 @@ export default function LessonDetailPage() {
         </section>
       )}
 
+      {!offer.is_mine && myApplication?.status === "matched" && !myApplication.completedAt && !myApplication.completionDisputedAt && (
+        <section className="space-y-3 rounded-2xl border border-amber-200 bg-amber-50 p-4">
+          <h2 className="font-bold text-amber-900">レッスンの取り下げ申請</h2>
+          {myApplication.withdrawalRequest?.status === "pending" ? (
+            <p className="text-sm leading-6 text-amber-900">取り下げ申請を送信済みです。先生の確認・回答をお待ちください。</p>
+          ) : myApplication.withdrawalRequest?.status === "rejected" ? (
+            <div className="space-y-2 text-sm text-amber-900">
+              <p>前回の申請は先生に承認されませんでした。</p>
+              {myApplication.withdrawalRequest.responseNote && <p className="whitespace-pre-wrap">先生からの回答：{myApplication.withdrawalRequest.responseNote}</p>}
+              <p>必要に応じて理由を改めて入力し、再申請できます。</p>
+            </div>
+          ) : (
+            <p className="text-sm leading-6 text-amber-900">やむを得ずレッスンを取り下げたい場合は、理由を入力して先生に申請してください。先生が承認するまでは成立状態と予約内容は変わりません。</p>
+          )}
+          {myApplication.withdrawalRequest?.status !== "pending" && (
+            <>
+              <textarea value={withdrawalReason} onChange={(event) => setWithdrawalReason(event.target.value)} maxLength={2000} rows={3} placeholder="取り下げを希望する理由を入力してください（必須）" className="w-full rounded-lg border border-amber-200 bg-white p-3 text-sm" />
+              <button type="button" disabled={!withdrawalReason.trim() || Boolean(withdrawalActionId)} onClick={() => void handleRequestLessonWithdrawal()} className="w-full rounded-xl bg-amber-700 px-4 py-3 font-bold text-white disabled:opacity-50">
+                {withdrawalActionId === myApplication.id ? "申請中…" : "理由を添えて取り下げを申請する"}
+              </button>
+            </>
+          )}
+        </section>
+      )}
+
       {offer.is_mine ? (
         <>
           <section className="space-y-3 rounded-2xl border border-amber-200 bg-amber-50 p-4">
@@ -954,6 +1052,17 @@ export default function LessonDetailPage() {
                         <p className="mt-3 text-xs text-green-700">
                           マッチング日時：{formatDateTime(application.matchedAt)}
                         </p>
+                      )}
+                      {application.withdrawalRequest?.status === "pending" && (
+                        <div className="mt-3 space-y-3 rounded-lg border border-amber-200 bg-amber-50 p-3">
+                          <p className="font-bold text-amber-900">生徒から取り下げ申請が届いています</p>
+                          <p className="whitespace-pre-wrap text-sm leading-6 text-amber-900">{application.withdrawalRequest.reason}</p>
+                          <p className="text-xs text-amber-800">申請日時：{formatDateTime(application.withdrawalRequest.requestedAt)}</p>
+                          <div className="grid grid-cols-2 gap-2">
+                            <button type="button" disabled={Boolean(withdrawalActionId)} onClick={() => void handleWithdrawalDecision(application.id, application.withdrawalRequest!.id, true)} className="rounded-lg bg-red-700 px-3 py-2 text-xs font-bold text-white disabled:opacity-50">承認してキャンセル</button>
+                            <button type="button" disabled={Boolean(withdrawalActionId)} onClick={() => void handleWithdrawalDecision(application.id, application.withdrawalRequest!.id, false)} className="rounded-lg border border-gray-300 bg-white px-3 py-2 text-xs font-bold text-gray-800 disabled:opacity-50">却下する</button>
+                          </div>
+                        </div>
                       )}
                       {application.status === "matched" && (
                         <div className="mt-3 space-y-2 rounded-lg bg-blue-50 p-3">

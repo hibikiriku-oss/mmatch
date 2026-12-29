@@ -42,9 +42,11 @@ type LessonOffer = {
   is_mine: boolean;
   target_levels?: string[] | null;
   performers: Performer | null;
+  my_application_id?: string | null;
+  my_application_status?: string | null;
 };
 
-type OfferFilter = "all" | "mine" | "others";
+type OfferFilter = "all" | "mine" | "others" | "applied";
 
 const levelOptions = ["初心者", "アマ", "プロ"];
 
@@ -229,6 +231,8 @@ export default function LessonListPage() {
   const filteredOffers = offers.filter((offer) => {
     if (offerFilter === "mine" && !offer.is_mine) return false;
     if (offerFilter === "others" && offer.is_mine) return false;
+    if (offerFilter === "applied" && (offer.is_mine || !offer.my_application_status)) return false;
+    if (viewMode === "others" && offer.is_mine) return false;
     if (viewMode === "mine") {
       if (!offer.lesson_date) return periodTab === "upcoming";
       return periodTab === "upcoming" ? offer.lesson_date >= lessonDateKey : offer.lesson_date < lessonDateKey;
@@ -436,14 +440,20 @@ export default function LessonListPage() {
           </div>
         </section>
 
-        {modeInitialized && !viewMode && (
+        {modeInitialized && viewMode !== "mine" && (
           <section className="bg-white border border-gray-200 rounded-2xl p-3 mb-4">
-            <div className="grid grid-cols-3 gap-2">
-              {[
-                { value: "all", label: "すべて" },
-                { value: "mine", label: "自分の募集" },
-                { value: "others", label: "他の人の募集" },
-              ].map((item) => (
+            <div className={`grid gap-2 ${viewMode === "others" ? "grid-cols-2" : "grid-cols-4"}`}>
+              {(viewMode === "others"
+                ? [
+                    { value: "others", label: "すべて" },
+                    { value: "applied", label: "応募済み" },
+                  ]
+                : [
+                    { value: "all", label: "すべて" },
+                    { value: "mine", label: "自分の募集" },
+                    { value: "others", label: "他の人の募集" },
+                    { value: "applied", label: "応募済み" },
+                  ]).map((item) => (
                 <button
                   key={item.value}
                   type="button"
@@ -546,6 +556,7 @@ export default function LessonListPage() {
 
                     <div className="flex shrink-0 flex-col items-end gap-1">
                       {offer.is_mine && <span className="rounded-full bg-gray-100 text-gray-700 px-3 py-1 text-xs font-bold">自分の募集</span>}
+                      {offer.my_application_status && <span className="rounded-full bg-blue-50 text-blue-800 px-3 py-1 text-xs font-bold">応募済み：{offer.my_application_status === "matched" ? "成立" : offer.my_application_status === "cancelled" ? "キャンセル" : offer.my_application_status === "rejected" ? "見送り" : "受付中"}</span>}
                       {offer.status !== "open" && <span className="rounded-full bg-amber-50 text-amber-800 px-3 py-1 text-xs font-bold">{offer.status === "withdrawn" ? "取り下げ済み" : ["cancelled", "canceled"].includes(offer.status.toLowerCase()) ? "キャンセル済み" : "募集終了"}</span>}
                     </div>
                   </div>
@@ -644,7 +655,13 @@ export default function LessonListPage() {
                     募集の詳細を見る →
                   </button>
 
-                  {!offer.is_mine && LESSON_FEATURE_ENABLED && (
+                  {!offer.is_mine && offer.my_application_status === "matched" && (
+                    <button type="button" onClick={() => router.push(`/performer/lesson/${offer.id}`)} className="mt-3 w-full rounded-xl border border-blue-200 bg-blue-50 py-2 text-sm font-bold text-blue-800">
+                      成立内容・グループチャットを確認
+                    </button>
+                  )}
+
+                  {!offer.is_mine && !offer.my_application_status && LESSON_FEATURE_ENABLED && (
                     <div className="mt-5 border-t border-gray-100 pt-4">
                       <label
                         htmlFor={`lesson-message-${offer.id}`}

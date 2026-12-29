@@ -174,6 +174,7 @@ if (idToken) {
 
     let myApplicationStatus: string | null = null;
     let myApplication: any = null;
+    let myWithdrawalRequest: any = null;
     if (currentPerformerId && offer.performer_id !== currentPerformerId) {
       const { data, error: myApplicationError } = await (supabase as any)
         .from("lesson_applications")
@@ -184,6 +185,23 @@ if (idToken) {
       if (myApplicationError) throw myApplicationError;
       myApplication = data;
       myApplicationStatus = myApplication?.status ?? null;
+      if (myApplication) {
+        const { data: withdrawalRequest, error: withdrawalRequestError } = await supabase
+          .from("lesson_withdrawal_requests")
+          .select("id, reason, status, requested_at, response_note")
+          .eq("lesson_application_id", myApplication.id)
+          .order("requested_at", { ascending: false })
+          .limit(1)
+          .maybeSingle();
+        if (withdrawalRequestError) throw withdrawalRequestError;
+        myWithdrawalRequest = withdrawalRequest ? {
+          id: withdrawalRequest.id,
+          reason: withdrawalRequest.reason,
+          status: withdrawalRequest.status,
+          requestedAt: withdrawalRequest.requested_at,
+          responseNote: withdrawalRequest.response_note,
+        } : null;
+      }
     }
 
     return NextResponse.json(
@@ -227,6 +245,7 @@ if (idToken) {
             completedAt: myApplication.completed_at,
             completionDisputedAt: myApplication.completion_disputed_at,
             completionDisputeReason: myApplication.completion_dispute_reason,
+            withdrawalRequest: myWithdrawalRequest,
           } : null,
         },
       },
