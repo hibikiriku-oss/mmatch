@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import liff from "@line/liff";
+import OperationResultModal from "@/components/OperationResultModal";
 
 type Performer = {
   id: string;
@@ -30,6 +31,7 @@ export default function PerformerDirectoryPage() {
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState("");
+  const [operationResult, setOperationResult] = useState<{ kind: "success" | "error"; title: string; message: string } | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -90,8 +92,10 @@ export default function PerformerDirectoryPage() {
         else next.add(performer.id);
         return next;
       });
+      setOperationResult({ kind: "success", title: isFavorite ? "お気に入りを解除しました" : "お気に入りに登録しました", message: `${performer.name || "演奏者"}をお気に入り${isFavorite ? "一覧から解除" : "に登録"}しました。` });
     } catch (err) {
-      alert(err instanceof Error ? err.message : "お気に入りを変更できませんでした");
+      const message = err instanceof Error ? err.message : "お気に入りを変更できませんでした";
+      setOperationResult({ kind: "error", title: "お気に入りを変更できませんでした", message });
     } finally {
       setBusyId(null);
     }
@@ -135,6 +139,7 @@ export default function PerformerDirectoryPage() {
             })}
           </div>}
       </div>
+      <OperationResultModal open={operationResult !== null} kind={operationResult?.kind ?? "success"} title={operationResult?.title ?? ""} message={operationResult?.message ?? ""} onClose={() => setOperationResult(null)} />
     </main>
   );
 }
