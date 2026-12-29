@@ -1,8 +1,9 @@
 import type { LineMessage } from "@/lib/line";
 
-const LIFF_URL = process.env.NEXT_PUBLIC_LIFF_ID
-  ? `https://miniapp.line.me/${process.env.NEXT_PUBLIC_LIFF_ID}`
-  : "https://mmatch-app.vercel.app/";
+const LIFF_ID = process.env.NEXT_PUBLIC_LIFF_ID?.trim() ?? "";
+const LIFF_URL = /^\\d+-[A-Za-z0-9_-]+$/.test(LIFF_ID)
+  ? `https://miniapp.line.me/${LIFF_ID}`
+  : null;
 
 export function buildRegistrationNotice(input: {
   audience: "admin" | "user";
@@ -12,7 +13,14 @@ export function buildRegistrationNotice(input: {
 }): LineMessage {
   const isAdmin = input.audience === "admin";
   const bandColor = isAdmin ? "#6D4CC3" : "#2563A6";
-  const appUrl = LIFF_URL ? (isAdmin ? `${LIFF_URL}/admin/approvals` : LIFF_URL) : null;\n\n  if (!appUrl) {\n    return {\n      type: "text",\n      text: [input.title, input.description].filter(Boolean).join("\\n"),\n    };\n  }
+  const appUrl = LIFF_URL ? (isAdmin ? `${LIFF_URL}/admin/approvals` : LIFF_URL) : null;
+
+  if (!appUrl) {
+    return {
+      type: "text",
+      text: [input.title, input.description].filter(Boolean).join("\n"),
+    };
+  }
 
   return {
     type: "flex",

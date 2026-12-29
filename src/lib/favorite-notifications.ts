@@ -7,7 +7,11 @@ function getFavoriteNotificationUrl(): string | null {
   return `https://miniapp.line.me/${liffId}`;
 }
 
-function buildFavoriteFlexMessage(heading: string, title: string, area?: string | null) {\n  const url = getFavoriteNotificationUrl();\n  if (!url) {\n    return [{ type: "text", text: [heading, title, area ? `エリア：${area}` : ""].filter(Boolean).join("\\n") }];\n  }
+function buildFavoriteFlexMessage(heading: string, title: string, area?: string | null) {
+  const url = getFavoriteNotificationUrl();
+  if (!url) {
+    return [{ type: "text", text: [heading, title, area ? `エリア：${area}` : ""].filter(Boolean).join("\n") }];
+  }
   const contents: Record<string, unknown>[] = [
     { type: "text", text: heading, weight: "bold", size: "md", wrap: true, color: "#29243A" },
     { type: "separator", margin: "md", color: "#E8E5EF" },
