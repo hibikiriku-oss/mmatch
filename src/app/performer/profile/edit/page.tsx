@@ -3,6 +3,7 @@
 
 import FloatingFormError from "@/components/FloatingFormError";
 import WithdrawalPreflight from "@/components/WithdrawalPreflight";
+import OperationResultModal from "@/components/OperationResultModal";
 
 import { instrumentOptions, genreOptions } from "@/lib/music-options";
 import ProfileVideoManager from "@/components/ProfileVideoManager";
@@ -169,6 +170,8 @@ export default function PerformerProfileEditPage() {
   const [withdrawing, setWithdrawing] = useState(false);
   const [error, setError] = useState("");
   const [withdrawError, setWithdrawError] = useState("");
+  const [operationResult, setOperationResult] = useState<{ kind: "success" | "error"; title: string; message: string } | null>(null);
+  const [redirectAfterResult, setRedirectAfterResult] = useState<"return" | "home" | null>(null);
 
   const getAuthorizationHeaders = (): HeadersInit => {
     if (isProxyMode) {
@@ -512,15 +515,15 @@ if (!response.ok || !data.performer) {
         throw new Error(data.error || "プロフィールの更新に失敗しました");
       }
 
-      alert("プロフィールを更新しました");
-      router.push(getReturnPath());
+      setRedirectAfterResult("return");
+      setOperationResult({ kind: "success", title: "プロフィールを更新しました", message: "変更内容を保存しました。" });
     } catch (err) {
       const message =
         err instanceof Error
           ? err.message
           : "プロフィールの更新に失敗しました";
       setError(message);
-      alert(message);
+      setOperationResult({ kind: "error", title: "プロフィールを更新できませんでした", message });
     } finally {
       setSaving(false);
     }
@@ -566,11 +569,8 @@ if (!response.ok || !data.performer) {
         );
       }
 
-      alert(
-        "退会手続きが完了しました。\nご利用ありがとうございました。"
-      );
-
-      window.location.replace("/");
+      setRedirectAfterResult("home");
+      setOperationResult({ kind: "success", title: "退会手続きが完了しました", message: "ご利用ありがとうございました。" });
     } catch (err) {
       const message =
         err instanceof Error
@@ -578,7 +578,7 @@ if (!response.ok || !data.performer) {
           : "退会処理に失敗しました";
 
       setWithdrawError(message);
-      alert(message);
+      setOperationResult({ kind: "error", title: "退会処理に失敗しました", message });
       setWithdrawing(false);
     }
   };
@@ -974,6 +974,7 @@ if (!response.ok || !data.performer) {
         )}
       </div>
     <FloatingFormError message={formError} onDismiss={() => setFormError("")} />
+    <OperationResultModal open={operationResult !== null} kind={operationResult?.kind ?? "success"} title={operationResult?.title ?? ""} message={operationResult?.message ?? ""} onClose={() => { const redirect = redirectAfterResult; setOperationResult(null); setRedirectAfterResult(null); if (redirect === "return") router.push(getReturnPath()); if (redirect === "home") window.location.replace("/"); }} />
     </main>
   );
 }
