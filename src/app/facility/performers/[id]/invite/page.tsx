@@ -5,6 +5,7 @@ import { useParams, useRouter } from "next/navigation";
 import liff from "@line/liff";
 import PublicMediaGallery from "@/components/PublicMediaGallery";
 import PublicProfileVideo from "@/components/PublicProfileVideo";
+import OperationResultModal from "@/components/OperationResultModal";
 
 const PAGE_SIZE = 10;
 
