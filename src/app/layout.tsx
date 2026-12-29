@@ -16,6 +16,16 @@ export const metadata: Metadata = {
   metadataBase: new URL("https://mmatch-app.vercel.app"),
   title: "MMatch",
   description: "演奏者と施設をつなぐマッチングサービス MMatch",
+  manifest: "/manifest.webmanifest",
+  icons: {
+    icon: "/mmatch-icon.svg",
+    apple: "/mmatch-icon.svg",
+  },
+  appleWebApp: {
+    capable: true,
+    title: "MMatch",
+    statusBarStyle: "default",
+  },
   openGraph: {
     title: "MMatch",
     description: "音楽でつながる、新しい出会い",
