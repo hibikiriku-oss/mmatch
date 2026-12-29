@@ -201,7 +201,7 @@ export default function InquiryPage() {
       try {
         await loadHistory();
       } catch {
-        successMessage += "\\nお問い合わせ履歴の更新に失敗しました。画面を再読み込みして確認してください。";
+        successMessage += "\nお問い合わせ履歴の更新に失敗しました。画面を再読み込みして確認してください。";
       }
       setOperationResult({ kind: "success", title: "お問い合わせを送信しました", message: successMessage });
     } catch (err) {
