@@ -1,6 +1,7 @@
 "use client";
 
 import FloatingFormError from "@/components/FloatingFormError";
+import OperationResultModal from "@/components/OperationResultModal";
 
 
 import { instrumentOptions, genreOptions } from "@/lib/music-options";
@@ -118,6 +119,7 @@ export default function EditLessonOfferPage() {
   });
 
   const [formError, setFormError] = useState("");
+  const [operationResult, setOperationResult] = useState<{ kind: "success" | "error"; title: string; message: string } | null>(null);
 
 
   useEffect(() => {
@@ -398,17 +400,11 @@ const response = await fetch(`/api/lesson-offers/${offerId}`, {
         throw new Error(data.error || "募集内容を保存できませんでした");
       }
 
-      alert(
-        `募集内容を更新しました。\n定員分の必要コイン目安：${data.required_coins ?? 0}枚\nコインはマッチング成立時に徴収されます。`
-      );
-
-      router.push(`/performer/lesson/${offerId}`);
+      setOperationResult({ kind: "success", title: "募集内容を更新しました", message: `定員分の必要コイン目安：${data.required_coins ?? 0}枚\nコインはマッチング成立時に徴収されます。` });
     } catch (error) {
-      setErrorMessage(
-        error instanceof Error
-          ? error.message
-          : "保存中にエラーが発生しました"
-      );
+      const message = error instanceof Error ? error.message : "保存中にエラーが発生しました";
+      setErrorMessage(message);
+      setOperationResult({ kind: "error", title: "募集内容を保存できませんでした", message });
     } finally {
       setLoading(false);
     }
@@ -774,6 +770,7 @@ const response = await fetch(`/api/lesson-offers/${offerId}`, {
         </button>
       </form>
     <FloatingFormError message={formError} onDismiss={() => setFormError("")} />
+    <OperationResultModal open={operationResult !== null} kind={operationResult?.kind ?? "success"} title={operationResult?.title ?? ""} message={operationResult?.message ?? ""} onClose={() => { const succeeded = operationResult?.kind === "success"; setOperationResult(null); if (succeeded) router.push(`/performer/lesson/${offerId}`); }} />
     </main>
   );
 }
