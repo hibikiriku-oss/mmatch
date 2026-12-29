@@ -15,7 +15,14 @@ BEGIN
        WHERE table_schema='public' AND table_name='performance_requests'
          AND column_name='deleted_at'
      )
-     OR to_regprocedure('public.acquire_global_mutation_gate_trigger()') IS NULL THEN
+     OR to_regprocedure('public.acquire_global_mutation_gate_trigger()') IS NULL
+     OR NOT EXISTS (
+       SELECT 1 FROM information_schema.columns
+       WHERE table_schema='public' AND table_name='users'
+         AND column_name IN ('user_type', 'proxy_role', 'line_user_id')
+       GROUP BY table_name
+       HAVING count(*) = 3
+     ) THEN
     RAISE EXCEPTION 'Required request deletion dependencies are missing';
   END IF;
 END;
@@ -39,8 +46,7 @@ BEGIN
   PERFORM pg_advisory_xact_lock(2147483000, 20261116);
 
   IF p_request_id IS NULL
-     OR p_facility_id IS NULL
-     OR NULLIF(btrim(COALESCE(p_line_user_id, '')), '') IS NULL THEN
+     OR p_facility_id IS NULL THEN
     RETURN jsonb_build_object(
       'success', false,
       'errorCode', 'invalid_input'
@@ -178,7 +184,21 @@ BEGIN
     JOIN public.users u ON u.id = f.user_id
     WHERE f.id = p_facility_id
       AND u.account_status = 'active'
-      AND u.line_user_id = p_line_user_id
+      AND (
+        (
+          u.proxy_role = 'facility'
+          AND u.user_type = 'facility'
+          AND u.line_user_id IS NULL
+          AND p_line_user_id IS NULL
+        )
+        OR
+        (
+          u.proxy_role IS NULL
+          AND NULLIF(btrim(COALESCE(p_line_user_id, '')), '') IS NOT NULL
+          AND u.line_user_id = p_line_user_id
+          AND u.line_user_id NOT LIKE 'withdrawn:%'
+        )
+      )
   ) THEN
     RETURN jsonb_build_object(
       'success', false,
