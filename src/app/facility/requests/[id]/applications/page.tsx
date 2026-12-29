@@ -4,6 +4,7 @@
 import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import liff from "@line/liff";
+import OperationResultModal from "@/components/OperationResultModal";
 
 type User = {
   display_name: string | null;
@@ -226,6 +227,7 @@ export default function FacilityRequestApplicationsPage() {
     useState(false);
 
   const [error, setError] = useState("");
+  const [operationResult, setOperationResult] = useState<{ kind: "success" | "error"; title: string; message: string } | null>(null);
 
   const loadApplications = async () => {
     try {
@@ -489,19 +491,14 @@ getOne(member.users)?.display_name ||
         );
       }
 
-      if (isBandApplication) {
-        window.alert(
-          result.notificationSent === true
-            ? `バンド「${applicantName}」を採用しました。\nバンドメンバーへのLINE通知も送信しました。`
-            : `バンド「${applicantName}」を採用しました。\nLINE通知の送信状況を確認してください。`
-        );
-      } else {
-        window.alert(
-          result.notificationSent === true
-            ? "採用しました。\n演奏者にLINE通知を送信しました。"
-            : "採用しました。\nLINE通知の送信状況を確認してください。"
-        );
-      }
+      const message = isBandApplication
+        ? result.notificationSent === true
+          ? `バンド「${applicantName}」を採用しました。\nバンドメンバーへのLINE通知も送信しました。`
+          : `バンド「${applicantName}」を採用しました。\nLINE通知の送信状況を確認してください。`
+        : result.notificationSent === true
+          ? "採用しました。\n演奏者にLINE通知を送信しました。"
+          : "採用しました。\nLINE通知の送信状況を確認してください。";
+      setOperationResult({ kind: "success", title: "採用しました", message });
 
       await loadApplications();
     } catch (err) {
@@ -1204,6 +1201,7 @@ getOne(member.users)?.display_name ||
           </div>
         </div>
       )}
+      <OperationResultModal open={operationResult !== null} kind={operationResult?.kind ?? "success"} title={operationResult?.title ?? ""} message={operationResult?.message ?? ""} onClose={() => setOperationResult(null)} />
     </main>
   );
 }
