@@ -11,7 +11,7 @@ type QrDetails = {
   caseId: string;
   title: string;
   category: string;
-  details: Record<string, string | null>;
+  details: Record<string, string | number | null>;
   bandAllowed: boolean;
   eligibleBands: Array<{ id: string; name: string }>;
   applicantFee: string;
