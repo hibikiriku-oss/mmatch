@@ -475,10 +475,10 @@ BEGIN
 END;
 $function$;
 CREATE OR REPLACE FUNCTION public.prevent_same_day_qr_rejoin()
-RETURNS trigger
-LANGUAGE plpgsql
-SECURITY DEFINER
-SET search_path TO 'pg_catalog','public','pg_temp'
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public', 'pg_temp'
 AS $function$
 BEGIN
   IF TG_TABLE_NAME='applications' THEN
@@ -492,6 +492,10 @@ BEGIN
       END IF;
     ELSE
       IF EXISTS (
+        SELECT 1 FROM public.participant_management pm
+        WHERE pm.case_type='performance_request' AND pm.case_id=NEW.request_id
+          AND pm.band_id=NEW.band_id AND pm.source_type='same_day_qr'
+      ) OR EXISTS (
         SELECT 1 FROM public.band_members bm
         JOIN public.same_day_qr_identity_claims qc
           ON qc.case_type='performance_request' AND qc.case_id=NEW.request_id
@@ -520,7 +524,8 @@ BEGIN
   END IF;
   RETURN NEW;
 END;
-$function$;
+$function$
+;
 
 DROP TRIGGER IF EXISTS trg_prevent_same_day_qr_rejoin_applications ON public.applications;
 CREATE TRIGGER trg_prevent_same_day_qr_rejoin_applications
@@ -540,14 +545,11 @@ FOR EACH ROW EXECUTE FUNCTION public.prevent_same_day_qr_rejoin();
 REVOKE ALL ON FUNCTION public.prevent_same_day_qr_rejoin() FROM PUBLIC,anon,authenticated;
 
 
-CREATE OR REPLACE FUNCTION public.cancel_same_day_qr_participation(
-  p_case_type text,p_case_id uuid,p_participant_management_id uuid,
-  p_actor_user_id uuid,p_reason text DEFAULT NULL
-)
-RETURNS jsonb
-LANGUAGE plpgsql
-SECURITY DEFINER
-SET search_path TO 'pg_catalog','public','pg_temp'
+CREATE OR REPLACE FUNCTION public.cancel_same_day_qr_participation(p_case_type text, p_case_id uuid, p_participant_management_id uuid, p_actor_user_id uuid, p_reason text DEFAULT NULL::text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public', 'pg_temp'
 AS $function$
 DECLARE
   v_pm public.participant_management%ROWTYPE;
@@ -655,12 +657,13 @@ BEGIN
   SET status='cancelled',cancelled_at=COALESCE(cancelled_at,now()),
       cancelled_by=p_actor_user_id,cancellation_reason=v_reason,updated_at=now()
   WHERE id=v_pm.id;
-  RETURN jsonb_build_object(
+  RETURN COALESCE(v_result,'{}'::jsonb) || jsonb_build_object(
     'success',true,'participantManagementId',v_pm.id,
     'refundAmount',COALESCE((v_result->>'refundAmount')::integer,0)
   );
 END;
-$function$;
+$function$
+;
 
 REVOKE ALL ON FUNCTION public.cancel_same_day_qr_participation(text,uuid,uuid,uuid,text) FROM PUBLIC,anon,authenticated;
 GRANT EXECUTE ON FUNCTION public.cancel_same_day_qr_participation(text,uuid,uuid,uuid,text) TO service_role;
@@ -883,6 +886,608 @@ BEGIN
   END IF;
 END;
 $function$;
+CREATE OR REPLACE FUNCTION public.accept_application_with_coins_pre_reward_fee_v48(p_request_id uuid, p_application_id uuid, p_facility_user_id uuid)
+ RETURNS TABLE(success boolean, match_id uuid, balance_after integer, error_message text)
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+AS $function$
+DECLARE
+  v_facility_id uuid;
+  v_request_status text;
+  v_request_type text;
+  v_max_participants integer;
+  v_participation_fee integer;
+  v_rental_fee integer;
+  v_application_performer_id uuid;
+  v_application_band_id uuid;
+  v_prelock_band_id uuid;
+  v_application_status text;
+  v_application_source text;
+  v_band_status text;
+  v_match_id uuid;
+  v_participant_count integer := 1;
+  v_participant_performer_ids uuid[] := ARRAY[]::uuid[];
+  v_active_count bigint := 0;
+  v_coin_result record;
+  v_idempotency_key text;
+  v_event boolean;
+  v_first_event_match boolean := false;
+  v_facility_balance integer;
+  v_attempt public.application_attempts%ROWTYPE;
+  v_performer_user_id uuid;
+  v_required_application_fee integer := 10;
+  v_required_match_fee integer := 100;
+  v_rating_multiplier numeric := 1.00;
+  v_rating_total bigint := 0;
+  v_rating_fee bigint := 0;
+  v_invite record;
+  v_original_fee record;
+  v_refund_key text;
+  v_refund_amount integer;
+  v_refund_balance integer;
+BEGIN
+  PERFORM pg_advisory_xact_lock(2147483000, 20261116);
+  SELECT pr.facility_id, pr.status, pr.request_type, pr.max_participants,
+         pr.participation_fee, pr.rental_fee
+  INTO v_facility_id, v_request_status, v_request_type, v_max_participants,
+       v_participation_fee, v_rental_fee
+  FROM public.performance_requests pr
+  JOIN public.facilities f ON f.id = pr.facility_id
+  WHERE pr.id = p_request_id AND f.user_id = p_facility_user_id
+  FOR UPDATE OF pr;
+
+  IF NOT FOUND THEN
+    RETURN QUERY SELECT false, NULL::uuid, NULL::integer, 'この案件はこの施設のものではありません'::text;
+    RETURN;
+  END IF;
+
+  v_event := v_request_type IN ('live', 'festival', 'session', 'rental');
+  IF v_event THEN
+    IF v_request_status NOT IN ('open', 'matched') AND NOT (v_request_status = 'closed' AND current_setting('app.same_day_qr_bypass_capacity',true) = 'on') THEN
+      RETURN QUERY SELECT false, NULL::uuid, NULL::integer, 'この募集は終了しています'::text;
+      RETURN;
+    END IF;
+  ELSE
+    IF v_request_status <> 'open' THEN
+      RETURN QUERY SELECT false, NULL::uuid, NULL::integer, 'この案件はすでにマッチング済み、または募集終了しています'::text;
+      RETURN;
+    END IF;
+  END IF;
+
+  SELECT a.band_id INTO v_prelock_band_id
+  FROM public.applications a
+  WHERE a.id = p_application_id AND a.request_id = p_request_id;
+  IF NOT FOUND THEN
+    RETURN QUERY SELECT false, NULL::uuid, NULL::integer, '応募情報が見つかりません'::text;
+    RETURN;
+  END IF;
+
+  IF v_prelock_band_id IS NOT NULL THEN
+    SELECT b.status INTO v_band_status
+    FROM public.bands b WHERE b.id = v_prelock_band_id FOR UPDATE;
+    IF NOT FOUND OR v_band_status <> 'active' THEN
+      RETURN QUERY SELECT false, NULL::uuid, NULL::integer, 'このバンドは現在活動していません'::text;
+      RETURN;
+    END IF;
+  END IF;
+
+  SELECT a.performer_id, a.status, a.band_id, a.source
+  INTO v_application_performer_id, v_application_status, v_application_band_id, v_application_source
+  FROM public.applications a
+  WHERE a.id = p_application_id AND a.request_id = p_request_id
+  FOR UPDATE OF a;
+
+  IF NOT FOUND THEN
+    RETURN QUERY SELECT false, NULL::uuid, NULL::integer, '応募情報が見つかりません'::text;
+    RETURN;
+  END IF;
+  IF v_application_band_id IS DISTINCT FROM v_prelock_band_id THEN
+    RETURN QUERY SELECT false, NULL::uuid, NULL::integer, '応募情報が更新されています。もう一度確認してください'::text;
+    RETURN;
+  END IF;
+  IF v_application_status <> 'pending' THEN
+    RETURN QUERY SELECT false, NULL::uuid, NULL::integer, 'この応募はすでに処理されています'::text;
+    RETURN;
+  END IF;
+
+  SELECT * INTO v_attempt
+  FROM public.application_attempts aa
+  WHERE aa.application_id = p_application_id AND aa.status = 'pending'
+  ORDER BY aa.started_at DESC LIMIT 1 FOR UPDATE;
+  IF NOT FOUND THEN
+    RETURN QUERY SELECT false, NULL::uuid, NULL::integer, '応募試行情報が見つかりません。運営にお問い合わせください'::text;
+    RETURN;
+  END IF;
+
+  IF v_attempt.expires_at <= now() THEN
+    UPDATE public.application_attempts SET status = 'expired', updated_at = now() WHERE id = v_attempt.id;
+    UPDATE public.applications SET status = 'rejected' WHERE id = p_application_id AND status = 'pending';
+    RETURN QUERY SELECT false, NULL::uuid, NULL::integer, '応募期限の7日間が経過しています'::text;
+    RETURN;
+  END IF;
+
+  IF v_application_source NOT IN ('performer_apply', 'band_apply')
+     OR v_attempt.fee_type <> 'application_fee'
+     OR v_attempt.source IS DISTINCT FROM v_application_source THEN
+    RETURN QUERY SELECT false, NULL::uuid, NULL::integer, '応募の課金情報が一致しません'::text;
+    RETURN;
+  END IF;
+
+  SELECT p.user_id INTO v_performer_user_id FROM public.performers p WHERE p.id = v_application_performer_id;
+  IF NOT FOUND OR v_attempt.payer_user_id IS DISTINCT FROM v_performer_user_id THEN
+    RETURN QUERY SELECT false, NULL::uuid, NULL::integer, '応募者の課金ユーザーを確認できません'::text;
+    RETURN;
+  END IF;
+
+  SELECT COALESCE(s.application_fee_coins, 10), COALESCE(s.match_fee_coins, 100), COALESCE(s.rating_match_fee_multiplier, 1.00)
+  INTO v_required_application_fee, v_required_match_fee, v_rating_multiplier
+  FROM public.coin_rate_settings s WHERE s.id = 1;
+  IF v_required_application_fee < 1 OR v_required_application_fee > 1000000
+     OR v_required_match_fee < 1 OR v_required_match_fee > 1000000
+     OR v_rating_multiplier < 0 OR v_rating_multiplier > 100
+     OR v_attempt.fee_amount < 1 OR v_attempt.fee_amount > 1000000 THEN
+    RETURN QUERY SELECT false, NULL::uuid, NULL::integer, '手数料設定が不正です'::text;
+    RETURN;
+  END IF;
+
+  IF v_attempt.participant_snapshot_available IS DISTINCT FROM true
+     OR COALESCE(cardinality(v_attempt.participant_performer_ids), 0) < 1 THEN
+    RETURN QUERY SELECT false, NULL::uuid, NULL::integer, '応募時の参加者スナップショットがないため採用できません。応募を再確認してください'::text;
+    RETURN;
+  END IF;
+  IF v_attempt.band_id IS DISTINCT FROM v_application_band_id
+     OR v_attempt.performer_id IS DISTINCT FROM v_application_performer_id THEN
+    RETURN QUERY SELECT false, NULL::uuid, NULL::integer, '応募試行と応募内容が一致しません'::text;
+    RETURN;
+  END IF;
+  IF v_application_band_id IS NOT NULL AND v_attempt.band_snapshot_available IS DISTINCT FROM true THEN
+    RETURN QUERY SELECT false, NULL::uuid, NULL::integer, '応募時のバンド情報がないため採用できません'::text;
+    RETURN;
+  END IF;
+
+  v_participant_performer_ids := v_attempt.participant_performer_ids;
+  v_participant_count := cardinality(v_participant_performer_ids);
+  IF EXISTS (
+    SELECT 1 FROM unnest(v_participant_performer_ids) AS participant(performer_id)
+    JOIN public.performers p ON p.id = participant.performer_id
+    WHERE p.user_id = p_facility_user_id
+  ) THEN
+    RETURN QUERY SELECT false, NULL::uuid, NULL::integer, '施設と同じユーザーが応募者に含まれるためマッチングできません'::text;
+    RETURN;
+  END IF;
+
+  IF v_application_band_id IS NOT NULL THEN
+    IF EXISTS (SELECT 1 FROM public.matches m WHERE m.request_id = p_request_id AND m.band_id = v_application_band_id AND m.status = 'active') THEN
+      RETURN QUERY SELECT false, NULL::uuid, NULL::integer, 'このバンドはすでにマッチング済みです'::text;
+      RETURN;
+    END IF;
+  ELSE
+    IF EXISTS (SELECT 1 FROM public.matches m WHERE m.request_id = p_request_id AND m.performer_id = v_application_performer_id AND m.band_id IS NULL AND m.status = 'active') THEN
+      RETURN QUERY SELECT false, NULL::uuid, NULL::integer, 'この演奏者はすでにマッチング済みです'::text;
+      RETURN;
+    END IF;
+  END IF;
+
+  IF v_application_band_id IS NOT NULL THEN
+    SELECT COALESCE(SUM(r.rating), 0)::bigint INTO v_rating_total
+    FROM public.reviews r WHERE r.rating_target_band_id = v_application_band_id;
+  ELSE
+    SELECT COALESCE(SUM(r.rating), 0)::bigint INTO v_rating_total
+    FROM public.reviews r WHERE r.reviewee_id = v_performer_user_id AND r.rating_target_band_id IS NULL;
+  END IF;
+  v_rating_fee := CEIL(v_rating_total * v_rating_multiplier);
+  IF v_rating_fee > 2147483647 - v_required_match_fee THEN
+    RAISE EXCEPTION '評価連動手数料が上限を超えています。管理者にお問い合わせください';
+  END IF;
+  v_required_match_fee := v_required_match_fee + v_rating_fee::integer;
+  IF v_event AND current_setting('app.same_day_qr_bypass_capacity',true) IS DISTINCT FROM 'on' THEN
+    SELECT CASE WHEN v_request_type = 'rental' THEN COALESCE(SUM(m.participant_count), 0)::bigint ELSE count(*)::bigint END
+    INTO v_active_count FROM public.matches m
+    WHERE m.request_id = p_request_id AND m.status = 'active' AND m.performance_status IS DISTINCT FROM 'cancelled';
+    IF v_max_participants IS NOT NULL THEN
+      IF v_active_count >= v_max_participants THEN
+        UPDATE public.performance_requests SET status = 'matched' WHERE id = p_request_id;
+        RETURN QUERY SELECT false, NULL::uuid, NULL::integer, '募集定員に達しています'::text;
+        RETURN;
+      END IF;
+      IF v_active_count + (CASE WHEN v_request_type = 'rental' THEN v_participant_count ELSE 1 END) > v_max_participants THEN
+        RETURN QUERY SELECT false, NULL::uuid, NULL::integer, '今回の応募人数では募集定員を超えるため採用できません'::text;
+        RETURN;
+      END IF;
+    END IF;
+  END IF;
+
+  INSERT INTO public.matches (request_id, application_id, performer_id, band_id, status, completion_fee_eligible, participant_count, participant_performer_ids)
+  VALUES (p_request_id, p_application_id, v_application_performer_id, v_application_band_id, 'active', true, v_participant_count, v_participant_performer_ids)
+  RETURNING id INTO v_match_id;
+
+  IF v_attempt.fee_due THEN
+    SELECT * INTO v_coin_result FROM public.spend_coins(
+      v_attempt.payer_user_id, v_attempt.fee_amount, 'application_fee',
+      CASE WHEN v_application_band_id IS NOT NULL THEN 'バンド応募マッチング成立手数料' ELSE '演奏案件応募マッチング成立手数料' END,
+      'application_match_fee:' || v_attempt.id::text, p_request_id, p_application_id, v_match_id
+    );
+    IF NOT COALESCE(v_coin_result.success, false) THEN
+      RAISE EXCEPTION '演奏者のコイン残高が不足しています。コイン不足のためマッチングできません: %', COALESCE(v_coin_result.error_message, '残高不足');
+    END IF;
+  END IF;
+
+  UPDATE public.applications SET status = 'accepted' WHERE id = p_application_id;
+  UPDATE public.application_attempts
+  SET status = 'matched', matched_at = now(), match_id = v_match_id,
+      fee_charged_at = CASE WHEN fee_due THEN now() ELSE fee_charged_at END, updated_at = now()
+  WHERE id = v_attempt.id;
+
+
+  IF v_event THEN
+    -- QR authorization bypasses only capacity enforcement; event-level fees remain unchanged.
+    IF current_setting('app.same_day_qr_bypass_capacity',true) IS DISTINCT FROM 'on' THEN
+      SELECT CASE WHEN v_request_type = 'rental' THEN COALESCE(SUM(m.participant_count), 0)::bigint ELSE count(*)::bigint END
+      INTO v_active_count FROM public.matches m
+      WHERE m.request_id = p_request_id AND m.status = 'active' AND m.performance_status IS DISTINCT FROM 'cancelled';
+      IF v_max_participants IS NOT NULL AND v_active_count >= v_max_participants THEN
+        UPDATE public.performance_requests SET status = 'matched' WHERE id = p_request_id;
+      END IF;
+    END IF;
+
+    SELECT NOT EXISTS (SELECT 1 FROM public.coin_transactions ct WHERE ct.request_id = p_request_id AND ct.idempotency_key = 'event_match_fee:' || p_request_id::text)
+    INTO v_first_event_match;
+    IF v_first_event_match THEN
+      SELECT * INTO v_coin_result FROM public.spend_coins(
+        p_facility_user_id, v_required_match_fee, 'match_fee', 'イベント・レンタル初回マッチング成立手数料',
+        'event_match_fee:' || p_request_id::text, p_request_id, p_application_id, v_match_id
+      );
+      IF NOT COALESCE(v_coin_result.success, false) THEN
+        RAISE EXCEPTION '施設のコイン残高が不足しています。コイン不足のためマッチングできません: %', COALESCE(v_coin_result.error_message, '残高不足');
+      END IF;
+    END IF;
+  ELSE
+    FOR v_invite IN
+      SELECT a.id, a.request_id, a.performer_id FROM public.applications a
+      WHERE a.request_id = p_request_id AND a.status = 'pending' AND a.id <> p_application_id AND a.source = 'facility_invite'
+      ORDER BY a.id FOR UPDATE OF a
+    LOOP
+      SELECT ct.user_id, ct.amount INTO v_original_fee
+      FROM public.coin_transactions ct
+      WHERE ct.idempotency_key = 'direct_invite_fee:' || v_invite.request_id::text || ':' || v_invite.performer_id::text
+        AND ct.transaction_type = 'direct_invite_fee' AND ct.amount < 0
+        AND ct.request_id = v_invite.request_id AND ct.application_id = v_invite.id;
+      IF NOT FOUND THEN CONTINUE; END IF;
+
+      v_refund_key := 'direct_invite_refund:' || v_invite.id::text;
+      PERFORM pg_advisory_xact_lock(hashtextextended(v_refund_key, 0));
+      IF EXISTS (SELECT 1 FROM public.coin_transactions ct WHERE ct.idempotency_key = v_refund_key) THEN CONTINUE; END IF;
+
+      v_refund_amount := -v_original_fee.amount;
+      SELECT u.coin_balance INTO v_refund_balance FROM public.users u WHERE u.id = v_original_fee.user_id FOR UPDATE;
+      IF NOT FOUND THEN RAISE EXCEPTION '直接依頼の返金先ユーザーが見つかりません。応募ID: %', v_invite.id; END IF;
+
+      UPDATE public.users SET coin_balance = coin_balance + v_refund_amount
+      WHERE id = v_original_fee.user_id RETURNING coin_balance INTO v_refund_balance;
+      INSERT INTO public.coin_transactions (user_id, amount, transaction_type, description, balance_after, request_id, application_id, match_id, created_by_user_id, idempotency_key)
+      VALUES (v_original_fee.user_id, v_refund_amount, 'admin_adjustment', '直接依頼の自動却下による手数料返金', v_refund_balance, v_invite.request_id, v_invite.id, NULL, v_original_fee.user_id, v_refund_key);
+    END LOOP;
+
+    UPDATE public.applications SET status = 'rejected' WHERE request_id = p_request_id AND status = 'pending' AND id <> p_application_id;
+    UPDATE public.performance_requests SET status = 'matched' WHERE id = p_request_id;
+    v_idempotency_key := 'match_fee_attempt:' || v_attempt.id::text;
+    SELECT * INTO v_coin_result FROM public.spend_coins(
+      p_facility_user_id, v_required_match_fee, 'match_fee', 'マッチング成立手数料',
+      v_idempotency_key, p_request_id, p_application_id, v_match_id
+    );
+    IF NOT COALESCE(v_coin_result.success, false) THEN
+      RAISE EXCEPTION '施設のコイン残高が不足しています。コイン不足のためマッチングできません: %', COALESCE(v_coin_result.error_message, '残高不足');
+    END IF;
+  END IF;
+
+  SELECT u.coin_balance INTO v_facility_balance FROM public.users u WHERE u.id = p_facility_user_id;
+  RETURN QUERY SELECT true, v_match_id, v_facility_balance, NULL::text;
+END;
+$function$
+;
+
+CREATE OR REPLACE FUNCTION public.accept_application_with_coins_pre_reward_fee_v48(p_request_id uuid, p_application_id uuid, p_facility_user_id uuid)
+ RETURNS TABLE(success boolean, match_id uuid, balance_after integer, error_message text)
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+AS $function$
+DECLARE
+  v_facility_id uuid;
+  v_request_status text;
+  v_request_type text;
+  v_max_participants integer;
+  v_participation_fee integer;
+  v_rental_fee integer;
+  v_application_performer_id uuid;
+  v_application_band_id uuid;
+  v_prelock_band_id uuid;
+  v_application_status text;
+  v_application_source text;
+  v_band_status text;
+  v_match_id uuid;
+  v_participant_count integer := 1;
+  v_participant_performer_ids uuid[] := ARRAY[]::uuid[];
+  v_active_count bigint := 0;
+  v_coin_result record;
+  v_idempotency_key text;
+  v_event boolean;
+  v_first_event_match boolean := false;
+  v_facility_balance integer;
+  v_attempt public.application_attempts%ROWTYPE;
+  v_performer_user_id uuid;
+  v_required_application_fee integer := 10;
+  v_required_match_fee integer := 100;
+  v_rating_multiplier numeric := 1.00;
+  v_rating_total bigint := 0;
+  v_rating_fee bigint := 0;
+  v_invite record;
+  v_original_fee record;
+  v_refund_key text;
+  v_refund_amount integer;
+  v_refund_balance integer;
+BEGIN
+  PERFORM pg_advisory_xact_lock(2147483000, 20261116);
+  SELECT pr.facility_id, pr.status, pr.request_type, pr.max_participants,
+         pr.participation_fee, pr.rental_fee
+  INTO v_facility_id, v_request_status, v_request_type, v_max_participants,
+       v_participation_fee, v_rental_fee
+  FROM public.performance_requests pr
+  JOIN public.facilities f ON f.id = pr.facility_id
+  WHERE pr.id = p_request_id AND f.user_id = p_facility_user_id
+  FOR UPDATE OF pr;
+
+  IF NOT FOUND THEN
+    RETURN QUERY SELECT false, NULL::uuid, NULL::integer, 'この案件はこの施設のものではありません'::text;
+    RETURN;
+  END IF;
+
+  v_event := v_request_type IN ('live', 'festival', 'session', 'rental');
+  IF v_event THEN
+    IF v_request_status NOT IN ('open', 'matched') AND NOT (v_request_status = 'closed' AND current_setting('app.same_day_qr_bypass_capacity',true) = 'on') THEN
+      RETURN QUERY SELECT false, NULL::uuid, NULL::integer, 'この募集は終了しています'::text;
+      RETURN;
+    END IF;
+  ELSE
+    IF v_request_status <> 'open' THEN
+      RETURN QUERY SELECT false, NULL::uuid, NULL::integer, 'この案件はすでにマッチング済み、または募集終了しています'::text;
+      RETURN;
+    END IF;
+  END IF;
+
+  SELECT a.band_id INTO v_prelock_band_id
+  FROM public.applications a
+  WHERE a.id = p_application_id AND a.request_id = p_request_id;
+  IF NOT FOUND THEN
+    RETURN QUERY SELECT false, NULL::uuid, NULL::integer, '応募情報が見つかりません'::text;
+    RETURN;
+  END IF;
+
+  IF v_prelock_band_id IS NOT NULL THEN
+    SELECT b.status INTO v_band_status
+    FROM public.bands b WHERE b.id = v_prelock_band_id FOR UPDATE;
+    IF NOT FOUND OR v_band_status <> 'active' THEN
+      RETURN QUERY SELECT false, NULL::uuid, NULL::integer, 'このバンドは現在活動していません'::text;
+      RETURN;
+    END IF;
+  END IF;
+
+  SELECT a.performer_id, a.status, a.band_id, a.source
+  INTO v_application_performer_id, v_application_status, v_application_band_id, v_application_source
+  FROM public.applications a
+  WHERE a.id = p_application_id AND a.request_id = p_request_id
+  FOR UPDATE OF a;
+
+  IF NOT FOUND THEN
+    RETURN QUERY SELECT false, NULL::uuid, NULL::integer, '応募情報が見つかりません'::text;
+    RETURN;
+  END IF;
+  IF v_application_band_id IS DISTINCT FROM v_prelock_band_id THEN
+    RETURN QUERY SELECT false, NULL::uuid, NULL::integer, '応募情報が更新されています。もう一度確認してください'::text;
+    RETURN;
+  END IF;
+  IF v_application_status <> 'pending' THEN
+    RETURN QUERY SELECT false, NULL::uuid, NULL::integer, 'この応募はすでに処理されています'::text;
+    RETURN;
+  END IF;
+
+  SELECT * INTO v_attempt
+  FROM public.application_attempts aa
+  WHERE aa.application_id = p_application_id AND aa.status = 'pending'
+  ORDER BY aa.started_at DESC LIMIT 1 FOR UPDATE;
+  IF NOT FOUND THEN
+    RETURN QUERY SELECT false, NULL::uuid, NULL::integer, '応募試行情報が見つかりません。運営にお問い合わせください'::text;
+    RETURN;
+  END IF;
+
+  IF v_attempt.expires_at <= now() THEN
+    UPDATE public.application_attempts SET status = 'expired', updated_at = now() WHERE id = v_attempt.id;
+    UPDATE public.applications SET status = 'rejected' WHERE id = p_application_id AND status = 'pending';
+    RETURN QUERY SELECT false, NULL::uuid, NULL::integer, '応募期限の7日間が経過しています'::text;
+    RETURN;
+  END IF;
+
+  IF v_application_source NOT IN ('performer_apply', 'band_apply')
+     OR v_attempt.fee_type <> 'application_fee'
+     OR v_attempt.source IS DISTINCT FROM v_application_source THEN
+    RETURN QUERY SELECT false, NULL::uuid, NULL::integer, '応募の課金情報が一致しません'::text;
+    RETURN;
+  END IF;
+
+  SELECT p.user_id INTO v_performer_user_id FROM public.performers p WHERE p.id = v_application_performer_id;
+  IF NOT FOUND OR v_attempt.payer_user_id IS DISTINCT FROM v_performer_user_id THEN
+    RETURN QUERY SELECT false, NULL::uuid, NULL::integer, '応募者の課金ユーザーを確認できません'::text;
+    RETURN;
+  END IF;
+
+  SELECT COALESCE(s.application_fee_coins, 10), COALESCE(s.match_fee_coins, 100), COALESCE(s.rating_match_fee_multiplier, 1.00)
+  INTO v_required_application_fee, v_required_match_fee, v_rating_multiplier
+  FROM public.coin_rate_settings s WHERE s.id = 1;
+  IF v_required_application_fee < 1 OR v_required_application_fee > 1000000
+     OR v_required_match_fee < 1 OR v_required_match_fee > 1000000
+     OR v_rating_multiplier < 0 OR v_rating_multiplier > 100
+     OR v_attempt.fee_amount < 1 OR v_attempt.fee_amount > 1000000 THEN
+    RETURN QUERY SELECT false, NULL::uuid, NULL::integer, '手数料設定が不正です'::text;
+    RETURN;
+  END IF;
+
+  IF v_attempt.participant_snapshot_available IS DISTINCT FROM true
+     OR COALESCE(cardinality(v_attempt.participant_performer_ids), 0) < 1 THEN
+    RETURN QUERY SELECT false, NULL::uuid, NULL::integer, '応募時の参加者スナップショットがないため採用できません。応募を再確認してください'::text;
+    RETURN;
+  END IF;
+  IF v_attempt.band_id IS DISTINCT FROM v_application_band_id
+     OR v_attempt.performer_id IS DISTINCT FROM v_application_performer_id THEN
+    RETURN QUERY SELECT false, NULL::uuid, NULL::integer, '応募試行と応募内容が一致しません'::text;
+    RETURN;
+  END IF;
+  IF v_application_band_id IS NOT NULL AND v_attempt.band_snapshot_available IS DISTINCT FROM true THEN
+    RETURN QUERY SELECT false, NULL::uuid, NULL::integer, '応募時のバンド情報がないため採用できません'::text;
+    RETURN;
+  END IF;
+
+  v_participant_performer_ids := v_attempt.participant_performer_ids;
+  v_participant_count := cardinality(v_participant_performer_ids);
+  IF EXISTS (
+    SELECT 1 FROM unnest(v_participant_performer_ids) AS participant(performer_id)
+    JOIN public.performers p ON p.id = participant.performer_id
+    WHERE p.user_id = p_facility_user_id
+  ) THEN
+    RETURN QUERY SELECT false, NULL::uuid, NULL::integer, '施設と同じユーザーが応募者に含まれるためマッチングできません'::text;
+    RETURN;
+  END IF;
+
+  IF v_application_band_id IS NOT NULL THEN
+    IF EXISTS (SELECT 1 FROM public.matches m WHERE m.request_id = p_request_id AND m.band_id = v_application_band_id AND m.status = 'active') THEN
+      RETURN QUERY SELECT false, NULL::uuid, NULL::integer, 'このバンドはすでにマッチング済みです'::text;
+      RETURN;
+    END IF;
+  ELSE
+    IF EXISTS (SELECT 1 FROM public.matches m WHERE m.request_id = p_request_id AND m.performer_id = v_application_performer_id AND m.band_id IS NULL AND m.status = 'active') THEN
+      RETURN QUERY SELECT false, NULL::uuid, NULL::integer, 'この演奏者はすでにマッチング済みです'::text;
+      RETURN;
+    END IF;
+  END IF;
+
+  IF v_application_band_id IS NOT NULL THEN
+    SELECT COALESCE(SUM(r.rating), 0)::bigint INTO v_rating_total
+    FROM public.reviews r WHERE r.rating_target_band_id = v_application_band_id;
+  ELSE
+    SELECT COALESCE(SUM(r.rating), 0)::bigint INTO v_rating_total
+    FROM public.reviews r WHERE r.reviewee_id = v_performer_user_id AND r.rating_target_band_id IS NULL;
+  END IF;
+  v_rating_fee := CEIL(v_rating_total * v_rating_multiplier);
+  IF v_rating_fee > 2147483647 - v_required_match_fee THEN
+    RAISE EXCEPTION '評価連動手数料が上限を超えています。管理者にお問い合わせください';
+  END IF;
+  v_required_match_fee := v_required_match_fee + v_rating_fee::integer;
+  IF v_event AND current_setting('app.same_day_qr_bypass_capacity',true) IS DISTINCT FROM 'on' THEN
+    SELECT CASE WHEN v_request_type = 'rental' THEN COALESCE(SUM(m.participant_count), 0)::bigint ELSE count(*)::bigint END
+    INTO v_active_count FROM public.matches m
+    WHERE m.request_id = p_request_id AND m.status = 'active' AND m.performance_status IS DISTINCT FROM 'cancelled';
+    IF v_max_participants IS NOT NULL THEN
+      IF v_active_count >= v_max_participants THEN
+        UPDATE public.performance_requests SET status = 'matched' WHERE id = p_request_id;
+        RETURN QUERY SELECT false, NULL::uuid, NULL::integer, '募集定員に達しています'::text;
+        RETURN;
+      END IF;
+      IF v_active_count + (CASE WHEN v_request_type = 'rental' THEN v_participant_count ELSE 1 END) > v_max_participants THEN
+        RETURN QUERY SELECT false, NULL::uuid, NULL::integer, '今回の応募人数では募集定員を超えるため採用できません'::text;
+        RETURN;
+      END IF;
+    END IF;
+  END IF;
+
+  INSERT INTO public.matches (request_id, application_id, performer_id, band_id, status, completion_fee_eligible, participant_count, participant_performer_ids)
+  VALUES (p_request_id, p_application_id, v_application_performer_id, v_application_band_id, 'active', true, v_participant_count, v_participant_performer_ids)
+  RETURNING id INTO v_match_id;
+
+  IF v_attempt.fee_due THEN
+    SELECT * INTO v_coin_result FROM public.spend_coins(
+      v_attempt.payer_user_id, v_attempt.fee_amount, 'application_fee',
+      CASE WHEN v_application_band_id IS NOT NULL THEN 'バンド応募マッチング成立手数料' ELSE '演奏案件応募マッチング成立手数料' END,
+      'application_match_fee:' || v_attempt.id::text, p_request_id, p_application_id, v_match_id
+    );
+    IF NOT COALESCE(v_coin_result.success, false) THEN
+      RAISE EXCEPTION '演奏者のコイン残高が不足しています。コイン不足のためマッチングできません: %', COALESCE(v_coin_result.error_message, '残高不足');
+    END IF;
+  END IF;
+
+  UPDATE public.applications SET status = 'accepted' WHERE id = p_application_id;
+  UPDATE public.application_attempts
+  SET status = 'matched', matched_at = now(), match_id = v_match_id,
+      fee_charged_at = CASE WHEN fee_due THEN now() ELSE fee_charged_at END, updated_at = now()
+  WHERE id = v_attempt.id;
+
+
+  IF v_event THEN
+    -- QR authorization bypasses only capacity enforcement; event-level fees remain unchanged.
+    IF current_setting('app.same_day_qr_bypass_capacity',true) IS DISTINCT FROM 'on' THEN
+      SELECT CASE WHEN v_request_type = 'rental' THEN COALESCE(SUM(m.participant_count), 0)::bigint ELSE count(*)::bigint END
+      INTO v_active_count FROM public.matches m
+      WHERE m.request_id = p_request_id AND m.status = 'active' AND m.performance_status IS DISTINCT FROM 'cancelled';
+      IF v_max_participants IS NOT NULL AND v_active_count >= v_max_participants THEN
+        UPDATE public.performance_requests SET status = 'matched' WHERE id = p_request_id;
+      END IF;
+    END IF;
+
+    SELECT NOT EXISTS (SELECT 1 FROM public.coin_transactions ct WHERE ct.request_id = p_request_id AND ct.idempotency_key = 'event_match_fee:' || p_request_id::text)
+    INTO v_first_event_match;
+    IF v_first_event_match THEN
+      SELECT * INTO v_coin_result FROM public.spend_coins(
+        p_facility_user_id, v_required_match_fee, 'match_fee', 'イベント・レンタル初回マッチング成立手数料',
+        'event_match_fee:' || p_request_id::text, p_request_id, p_application_id, v_match_id
+      );
+      IF NOT COALESCE(v_coin_result.success, false) THEN
+        RAISE EXCEPTION '施設のコイン残高が不足しています。コイン不足のためマッチングできません: %', COALESCE(v_coin_result.error_message, '残高不足');
+      END IF;
+    END IF;
+  ELSE
+    FOR v_invite IN
+      SELECT a.id, a.request_id, a.performer_id FROM public.applications a
+      WHERE a.request_id = p_request_id AND a.status = 'pending' AND a.id <> p_application_id AND a.source = 'facility_invite'
+      ORDER BY a.id FOR UPDATE OF a
+    LOOP
+      SELECT ct.user_id, ct.amount INTO v_original_fee
+      FROM public.coin_transactions ct
+      WHERE ct.idempotency_key = 'direct_invite_fee:' || v_invite.request_id::text || ':' || v_invite.performer_id::text
+        AND ct.transaction_type = 'direct_invite_fee' AND ct.amount < 0
+        AND ct.request_id = v_invite.request_id AND ct.application_id = v_invite.id;
+      IF NOT FOUND THEN CONTINUE; END IF;
+
+      v_refund_key := 'direct_invite_refund:' || v_invite.id::text;
+      PERFORM pg_advisory_xact_lock(hashtextextended(v_refund_key, 0));
+      IF EXISTS (SELECT 1 FROM public.coin_transactions ct WHERE ct.idempotency_key = v_refund_key) THEN CONTINUE; END IF;
+
+      v_refund_amount := -v_original_fee.amount;
+      SELECT u.coin_balance INTO v_refund_balance FROM public.users u WHERE u.id = v_original_fee.user_id FOR UPDATE;
+      IF NOT FOUND THEN RAISE EXCEPTION '直接依頼の返金先ユーザーが見つかりません。応募ID: %', v_invite.id; END IF;
+
+      UPDATE public.users SET coin_balance = coin_balance + v_refund_amount
+      WHERE id = v_original_fee.user_id RETURNING coin_balance INTO v_refund_balance;
+      INSERT INTO public.coin_transactions (user_id, amount, transaction_type, description, balance_after, request_id, application_id, match_id, created_by_user_id, idempotency_key)
+      VALUES (v_original_fee.user_id, v_refund_amount, 'admin_adjustment', '直接依頼の自動却下による手数料返金', v_refund_balance, v_invite.request_id, v_invite.id, NULL, v_original_fee.user_id, v_refund_key);
+    END LOOP;
+
+    UPDATE public.applications SET status = 'rejected' WHERE request_id = p_request_id AND status = 'pending' AND id <> p_application_id;
+    UPDATE public.performance_requests SET status = 'matched' WHERE id = p_request_id;
+    v_idempotency_key := 'match_fee_attempt:' || v_attempt.id::text;
+    SELECT * INTO v_coin_result FROM public.spend_coins(
+      p_facility_user_id, v_required_match_fee, 'match_fee', 'マッチング成立手数料',
+      v_idempotency_key, p_request_id, p_application_id, v_match_id
+    );
+    IF NOT COALESCE(v_coin_result.success, false) THEN
+      RAISE EXCEPTION '施設のコイン残高が不足しています。コイン不足のためマッチングできません: %', COALESCE(v_coin_result.error_message, '残高不足');
+    END IF;
+  END IF;
+
+  SELECT u.coin_balance INTO v_facility_balance FROM public.users u WHERE u.id = p_facility_user_id;
+  RETURN QUERY SELECT true, v_match_id, v_facility_balance, NULL::text;
+END;
+$function$
+;
+
 REVOKE ALL ON FUNCTION public.cancel_match_with_notification_outbox(uuid,uuid,uuid,text) FROM PUBLIC,anon,authenticated;
 REVOKE ALL ON FUNCTION public.cancel_live_event_participation(uuid,uuid) FROM PUBLIC,anon,authenticated;
 REVOKE ALL ON FUNCTION public.cancel_lesson_application_with_refund(uuid,uuid) FROM PUBLIC,anon,authenticated;

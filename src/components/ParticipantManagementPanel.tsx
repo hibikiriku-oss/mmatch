@@ -34,6 +34,7 @@ export default function ParticipantManagementPanel({ caseType, caseId }: Props) 
   const [loading, setLoading] = useState(true);
   const [savingId, setSavingId] = useState<string | null>(null);
   const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
   const [qrUrl, setQrUrl] = useState("");
   const [qrBusy, setQrBusy] = useState(false);
   const [cancellingId, setCancellingId] = useState<string | null>(null);
@@ -131,6 +132,11 @@ export default function ParticipantManagementPanel({ caseType, caseId }: Props) 
       );
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "参加者をキャンセルできませんでした。");
+      setNotice(
+        data.refundPendingAmount > 0
+          ? `キャンセルしました。返金 ${data.refundAmount ?? 0} コイン、返金保留 ${data.refundPendingAmount} コインです。`
+          : `キャンセルしました。返金額：${data.refundAmount ?? 0} コイン。`
+      );
       setParticipants((current) => current.filter((item) => item.id !== participantId));
       setCancelReasons((current) => { const next = { ...current }; delete next[participantId]; return next; });
     } catch (e) {
@@ -303,6 +309,7 @@ export default function ParticipantManagementPanel({ caseType, caseId }: Props) 
           ))}
         </div>
       )}
+      {notice && <p role="status" className="mt-3 rounded-lg bg-green-50 p-3 text-sm text-green-800">{notice}</p>}
       {error && participants.length > 0 && <p role="alert" className="mt-3 text-sm text-red-700">{error}</p>}
       <p className="mt-4 text-xs leading-5 text-gray-500">
         入金確認は実際の受領を主催者が手動で記録します。Stripeなどの決済状況とは連動しません。

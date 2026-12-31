@@ -2,12 +2,14 @@ import { createHash, randomBytes } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { createLazySupabaseClient } from "@/lib/supabase-server";
 import { verifyLineIdToken } from "@/lib/line-auth";
+import { enforceUserRestriction } from "@/lib/user-restrictions";
 import { enforceAdminRoleForRequest, getAdminActiveRoleContextForIdentity } from "@/lib/admin-role-context";
 import {
   PROXY_SESSION_COOKIE,
   getProxyOperationContext,
   logProxyOperation,
   proxyUnauthorizedResponse,
+  isSameOriginRequest,
 } from "@/lib/proxy-operation";
 
 export const dynamic = "force-dynamic";
@@ -31,6 +33,7 @@ async function authenticateOwner(request: NextRequest, caseType: CaseType) {
     const hasProxyCookie = request.cookies.has(PROXY_SESSION_COOKIE);
     proxyContext = await getProxyOperationContext(request);
     if (hasProxyCookie && !proxyContext) return { response: proxyUnauthorizedResponse() } as const;
+    if (proxyContext && !isSameOriginRequest(request)) return { response: json({ error: "不正なリクエストです。" }, 403) } as const;
     if (proxyContext) {
       if (proxyContext.targetRole !== "facility") return { response: json({ error: "施設アカウントで操作してください。" }, 403) } as const;
       userId = proxyContext.targetUserId;
@@ -77,6 +80,8 @@ export async function POST(request: NextRequest, context: { params: Promise<{ ca
     const caseType = rawType as CaseType;
     const auth = await authenticateOwner(request, caseType);
     if ("response" in auth) return auth.response;
+    const restriction = await enforceUserRestriction(auth.userId, "full");
+    if (restriction) return restriction;
     if (!(await auditProxy(auth, request, "same_day_qr_issue", caseType, caseId))) return json({ error: "操作履歴を記録できませんでした。" }, 500);
 
     const { data: settings, error: settingsError } = await supabase.from("line_mini_app_settings")
@@ -113,6 +118,8 @@ export async function DELETE(request: NextRequest, context: { params: Promise<{ 
     const caseType = rawType as CaseType;
     const auth = await authenticateOwner(request, caseType);
     if ("response" in auth) return auth.response;
+    const restriction = await enforceUserRestriction(auth.userId, "full");
+    if (restriction) return restriction;
     if (!(await auditProxy(auth, request, "same_day_qr_revoke", caseType, caseId))) return json({ error: "操作履歴を記録できませんでした。" }, 500);
 
     const { data, error } = await supabase.rpc("revoke_same_day_qr_token", {

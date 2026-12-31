@@ -2,11 +2,13 @@ import { NextRequest, NextResponse } from "next/server";
 import { createLazySupabaseClient } from "@/lib/supabase-server";
 import { verifyLineIdToken } from "@/lib/line-auth";
 import { enforceAdminRoleForRequest } from "@/lib/admin-role-context";
+import { enforceUserRestriction } from "@/lib/user-restrictions";
 import {
   PROXY_SESSION_COOKIE,
   getProxyOperationContext,
   logProxyOperation,
   proxyUnauthorizedResponse,
+  isSameOriginRequest,
 } from "@/lib/proxy-operation";
 
 export const dynamic = "force-dynamic";
@@ -31,6 +33,7 @@ async function authenticate(request: NextRequest, caseType: CaseType) {
     const hasProxyCookie = request.cookies.has(PROXY_SESSION_COOKIE);
     proxyContext = await getProxyOperationContext(request);
     if (hasProxyCookie && !proxyContext) return { response: proxyUnauthorizedResponse() } as const;
+    if (proxyContext && !isSameOriginRequest(request)) return { response: json({ error: "不正なリクエストです。" }, 403) } as const;
     if (proxyContext) {
       if (proxyContext.targetRole !== "facility") return { response: json({ error: "施設アカウントで操作してください。" }, 403) } as const;
       userId = proxyContext.targetUserId;
@@ -107,6 +110,8 @@ export async function GET(
     const auth = await authenticate(request, caseType);
     if ("response" in auth) return auth.response;
     if (!auth.userId) return json({ error: "ログインが必要です。" }, 401);
+    const restriction = await enforceUserRestriction(auth.userId, "full");
+    if (restriction) return restriction;
     const owner = await authorizeCase(caseType, caseId, auth.userId);
     if ("response" in owner) return owner.response;
     if (!(await recordProxyAudit(auth.proxyContext, request, "participant_management_view", caseId))) {
@@ -171,6 +176,8 @@ export async function PATCH(
     const auth = await authenticate(request, caseType);
     if ("response" in auth) return auth.response;
     if (!auth.userId) return json({ error: "ログインが必要です。" }, 401);
+    const restriction = await enforceUserRestriction(auth.userId, "full");
+    if (restriction) return restriction;
     const owner = await authorizeCase(caseType, caseId, auth.userId);
     if ("response" in owner) return owner.response;
 

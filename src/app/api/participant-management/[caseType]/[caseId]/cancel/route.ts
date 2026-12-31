@@ -96,7 +96,13 @@ export async function POST(
     if (!data?.success) return json({ error: data?.errorMessage || "参加者をキャンセルできませんでした。" }, 409);
 
     await drainLineNotificationOutbox(supabase, 20);
-    return json({ success: true, refundAmount: data.refundAmount ?? 0 });
+    return json({
+      success: true,
+      refundAmount: data.refundAmount ?? 0,
+      refundPendingAmount: data.refundPendingAmount ?? 0,
+      refundPending: data.refundPending ?? false,
+      balanceAfter: data.balanceAfter ?? null,
+    });
   } catch (error) {
     console.error("同日QR例外キャンセルエラー:", error instanceof Error ? error.name : "UNKNOWN");
     return json({ error: "参加者のキャンセルを完了できませんでした。" }, 500);

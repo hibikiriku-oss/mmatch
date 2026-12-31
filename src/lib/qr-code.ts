@@ -140,11 +140,11 @@ export function encodeQrCode(value: string): boolean[][] {
   const formatBits = ((formatData << 10) | remainder) ^ 0x5412;
   const bit = (i: number) => ((formatBits >>> i) & 1) !== 0;
 
-  for (let i = 0; i <= 5; i++) modules[i][8] = bit(i);
-  modules[7][8] = bit(6);
+  for (let i = 0; i <= 5; i++) modules[8][i] = bit(i);
+  modules[8][7] = bit(6);
   modules[8][8] = bit(7);
-  modules[8][7] = bit(8);
-  for (let i = 9; i < 15; i++) modules[8][14 - i] = bit(i);
+  modules[7][8] = bit(8);
+  for (let i = 9; i < 15; i++) modules[14 - i][8] = bit(i);
   for (let i = 0; i < 8; i++) modules[8][SIZE - 1 - i] = bit(i);
   for (let i = 8; i < 15; i++) modules[SIZE - 15 + i][8] = bit(i);
   modules[SIZE - 8][8] = true;
