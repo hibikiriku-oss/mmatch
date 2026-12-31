@@ -18,8 +18,7 @@ export const metadata: Metadata = {
   description: "演奏者と施設をつなぐマッチングサービス MMatch",
   manifest: "/manifest.webmanifest",
   icons: {
-    icon: "/mmatch-line-icon.webp",
-    apple: "/apple-icon.png",
+    icon: [{ url: "/mmatch-line-icon.webp", type: "image/webp" }],
   },
   appleWebApp: {
     capable: true,
