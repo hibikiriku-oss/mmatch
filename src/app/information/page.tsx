@@ -177,7 +177,7 @@ export default function InformationPage() {
                 <div className="mt-2 border-t border-gray-100 pt-2">
                   <p className="text-sm leading-6 text-gray-700">ホーム画面への追加はSafari／Chromeで行います。LINEミニアプリを開く操作とは別です。iPhone・Androidそれぞれの手順を案内ページで確認できます。</p>
                   <a href="/shortcut" className="mt-3 flex items-center gap-3 rounded-xl border border-blue-200 bg-blue-50 p-3">
-                    <img src="/mmatch-line-icon.webp" alt="MMatchアイコン" width="48" height="48" loading="eager" decoding="async" fetchPriority="high" className="h-12 w-12 rounded-lg" />
+                    <img src="/mmatch-line-icon.webp" alt="MMatchアイコン" width="48" height="48" loading="eager" decoding="sync" fetchPriority="high" className="h-12 w-12 rounded-lg" />
                     <span className="flex-1 text-sm font-bold text-blue-800">ホーム画面への追加方法を見る</span>
                     <span aria-hidden="true" className="text-lg text-blue-700">›</span>
                   </a>
