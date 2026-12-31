@@ -100,9 +100,7 @@ BEGIN
     'refundAmount',COALESCE((v_refund->>'refundAmount')::integer,0),
     'balanceAfter',v_refund->'balanceAfter');
 END;
-$function$
-
-
+$function$;
 CREATE OR REPLACE FUNCTION public.cancel_live_event_participation(p_event_id uuid, p_performer_id uuid)
  RETURNS TABLE(success boolean, result_code text)
  LANGUAGE plpgsql
@@ -237,9 +235,7 @@ BEGIN
   END IF;
   RETURN v_result;
 END;
-$function$
-
-
+$function$;
 CREATE OR REPLACE FUNCTION public.join_live_event(p_event_id uuid, p_performer_id uuid)
  RETURNS TABLE(success boolean, result_code text)
  LANGUAGE plpgsql
@@ -477,9 +473,7 @@ BEGIN
     END;
   END IF;
 END;
-$function$
-
-
+$function$;
 CREATE OR REPLACE FUNCTION public.prevent_same_day_qr_rejoin()
 RETURNS trigger
 LANGUAGE plpgsql
@@ -888,9 +882,7 @@ BEGIN
     END;
   END IF;
 END;
-$function$
-
-
+$function$;
 REVOKE ALL ON FUNCTION public.cancel_match_with_notification_outbox(uuid,uuid,uuid,text) FROM PUBLIC,anon,authenticated;
 REVOKE ALL ON FUNCTION public.cancel_live_event_participation(uuid,uuid) FROM PUBLIC,anon,authenticated;
 REVOKE ALL ON FUNCTION public.cancel_lesson_application_with_refund(uuid,uuid) FROM PUBLIC,anon,authenticated;
