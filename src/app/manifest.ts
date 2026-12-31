@@ -19,12 +19,6 @@ export default function manifest(): MetadataRoute.Manifest {
         type: "image/svg+xml",
         purpose: "any",
       },
-      {
-        src: "/mmatch-line-icon.webp",
-        sizes: "512x512",
-        type: "image/webp",
-        purpose: "any",
-      },
     ],
     categories: ["music", "social"],
   };

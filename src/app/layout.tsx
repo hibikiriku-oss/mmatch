@@ -20,7 +20,6 @@ export const metadata: Metadata = {
   icons: {
     icon: [
       { url: "/mmatch-pwa-icon.svg", type: "image/svg+xml" },
-      { url: "/mmatch-line-icon.webp", type: "image/webp" },
     ],
   },
   appleWebApp: {
