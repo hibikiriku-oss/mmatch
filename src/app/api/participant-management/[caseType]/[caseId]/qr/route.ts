@@ -102,8 +102,7 @@ export async function POST(request: NextRequest, context: { params: Promise<{ ca
       console.error("同日QR発行RPCエラー:", error.code ?? "UNKNOWN");
       return json({ error: "この案件ではQRを発行できません。募集状態と管理権限を確認してください。" }, 400);
     }
-    const joinUrl = new URL(`https://miniapp.line.me/${liffId}`);
-    joinUrl.searchParams.set("qr", token);
+    const joinUrl = new URL(`https://miniapp.line.me/${liffId}/qr/${token}`);
     return json({ success: true, tokenId, joinUrl: joinUrl.toString() });
   } catch (error) {
     console.error("同日QR発行エラー:", error instanceof Error ? error.name : "UNKNOWN");

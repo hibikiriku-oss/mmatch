@@ -78,7 +78,7 @@ export async function GET(request: NextRequest, context: { params: Promise<{ tok
         .eq("id", qr.case_id).maybeSingle();
       if (error) throw error;
       if (!row || row.deleted_at || !["open","matched","closed"].includes(row.status) ||
-          !["live","festival","session","rental"].includes(row.request_type)) {
+          !["live","festival","session","rental"].includes(row.request_type) || row.performance_date < today) {
         return json({ error: "この募集は現在参加できません。" }, 410);
       }
       let eligibleBands: Array<{ id: string; name: string }> = [];

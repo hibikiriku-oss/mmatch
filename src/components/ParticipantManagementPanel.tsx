@@ -78,6 +78,7 @@ export default function ParticipantManagementPanel({ caseType, caseId }: Props) 
     if (qrBusy) return;
     setQrBusy(true);
     setError("");
+    setNotice("");
     try {
       const token = await getToken();
       const response = await fetch(
@@ -98,6 +99,7 @@ export default function ParticipantManagementPanel({ caseType, caseId }: Props) 
     if (qrBusy) return;
     setQrBusy(true);
     setError("");
+    setNotice("");
     try {
       const token = await getToken();
       const response = await fetch(
@@ -107,6 +109,7 @@ export default function ParticipantManagementPanel({ caseType, caseId }: Props) 
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "同日参加QRを失効できませんでした。");
       setQrUrl("");
+      setNotice(data.revoked ? "同日参加QRを無効にしました。" : "有効なQRはありません。");
     } catch (e) {
       setError(e instanceof Error ? e.message : "同日参加QRを失効できませんでした。");
     } finally {
@@ -119,6 +122,7 @@ export default function ParticipantManagementPanel({ caseType, caseId }: Props) 
     if (!window.confirm("このQR参加者を例外的にキャンセルしますか？通常の返金ルールが適用されます。")) return;
     setCancellingId(participantId);
     setError("");
+    setNotice("");
     try {
       const token = await getToken();
       const response = await fetch(
@@ -193,6 +197,12 @@ export default function ParticipantManagementPanel({ caseType, caseId }: Props) 
               {qrBusy ? "処理中…" : qrUrl ? "QRを再発行" : "QRを発行"}
             </button>
           </div>
+          {!qrUrl && (
+            <button type="button" onClick={() => void revokeQr()} disabled={qrBusy}
+              className="mt-3 rounded-lg border border-red-300 bg-white px-3 py-2 text-sm font-semibold text-red-700 disabled:opacity-50">
+              発行済みQRを無効にする
+            </button>
+          )}
           {qrUrl && (
             <div className="mt-4 flex flex-col items-center rounded-lg bg-white p-3">
               <QRCode value={qrUrl} size={240} />

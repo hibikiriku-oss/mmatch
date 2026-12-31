@@ -280,6 +280,280 @@ END IF;
                                                                                                                                                                                             END $function$;
 
 
+CREATE OR REPLACE FUNCTION public.issue_same_day_qr_token(p_case_type text, p_case_id uuid, p_token_hash text, p_actor_user_id uuid)
+ RETURNS uuid
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+AS $function$
+DECLARE v_token_id uuid; v_owner_user_id uuid; v_status text; v_request_type text; v_deleted_at timestamptz; v_performance_date date;
+BEGIN
+  PERFORM pg_advisory_xact_lock(2147483000,20261116);
+  IF p_case_type NOT IN ('performance_request','live_event','lesson_offer')
+     OR p_case_id IS NULL OR p_actor_user_id IS NULL
+     OR p_token_hash !~ '^[0-9a-f]{64}$' THEN
+    RAISE EXCEPTION 'QR発行情報が正しくありません';
+  END IF;
+
+  IF p_case_type='performance_request' THEN
+    SELECT f.user_id,pr.status,pr.request_type,pr.deleted_at,pr.performance_date
+      INTO v_owner_user_id,v_status,v_request_type,v_deleted_at,v_performance_date
+    FROM public.performance_requests pr JOIN public.facilities f ON f.id=pr.facility_id
+    WHERE pr.id=p_case_id FOR UPDATE OF pr;
+    IF NOT FOUND OR v_owner_user_id IS DISTINCT FROM p_actor_user_id
+       OR v_deleted_at IS NOT NULL OR v_status NOT IN ('open','matched','closed')
+       OR v_request_type NOT IN ('live','festival','session','rental')
+       OR v_performance_date < (now() AT TIME ZONE 'Asia/Tokyo')::date THEN
+      RAISE EXCEPTION 'この案件ではQRを発行できません';
+    END IF;
+  ELSIF p_case_type='live_event' THEN
+    SELECT p.user_id,e.status INTO v_owner_user_id,v_status
+    FROM public.live_events e JOIN public.performers p ON p.id=e.host_performer_id
+    WHERE e.id=p_case_id FOR UPDATE OF e;
+    IF NOT FOUND OR v_owner_user_id IS DISTINCT FROM p_actor_user_id OR v_status NOT IN ('open','closed') THEN
+      RAISE EXCEPTION 'このライブではQRを発行できません';
+    END IF;
+  ELSE
+    SELECT p.user_id,lo.status INTO v_owner_user_id,v_status
+    FROM public.lesson_offers lo JOIN public.performers p ON p.id=lo.performer_id
+    WHERE lo.id=p_case_id FOR UPDATE OF lo;
+    IF NOT FOUND OR v_owner_user_id IS DISTINCT FROM p_actor_user_id OR v_status NOT IN ('open','closed') THEN
+      RAISE EXCEPTION 'このレッスンではQRを発行できません';
+    END IF;
+  END IF;
+
+  UPDATE public.same_day_qr_tokens
+  SET status='revoked',revoked_at=now()
+  WHERE case_type=p_case_type AND case_id=p_case_id AND status='active';
+
+  INSERT INTO public.same_day_qr_tokens(case_type,case_id,token_hash,status,issued_by)
+  VALUES(p_case_type,p_case_id,p_token_hash,'active',p_actor_user_id)
+  RETURNING id INTO v_token_id;
+  RETURN v_token_id;
+END;
+$function$
+;
+
+CREATE OR REPLACE FUNCTION public.revoke_same_day_qr_token(p_case_type text, p_case_id uuid, p_actor_user_id uuid)
+ RETURNS boolean
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+AS $function$
+DECLARE v_owner_user_id uuid; v_updated integer;
+BEGIN
+  PERFORM pg_advisory_xact_lock(2147483000,20261116);
+  IF p_case_type='performance_request' THEN
+    SELECT f.user_id INTO v_owner_user_id FROM public.performance_requests pr
+    JOIN public.facilities f ON f.id=pr.facility_id WHERE pr.id=p_case_id;
+  ELSIF p_case_type IN ('live_event','lesson_offer') THEN
+    IF p_case_type='live_event' THEN
+      SELECT p.user_id INTO v_owner_user_id FROM public.live_events e
+      JOIN public.performers p ON p.id=e.host_performer_id WHERE e.id=p_case_id;
+    ELSE
+      SELECT p.user_id INTO v_owner_user_id FROM public.lesson_offers lo
+      JOIN public.performers p ON p.id=lo.performer_id WHERE lo.id=p_case_id;
+    END IF;
+  ELSE
+    RETURN false;
+  END IF;
+  IF v_owner_user_id IS DISTINCT FROM p_actor_user_id THEN RETURN false; END IF;
+  UPDATE public.same_day_qr_tokens SET status='revoked',revoked_at=now()
+  WHERE case_type=p_case_type AND case_id=p_case_id AND status='active';
+  GET DIAGNOSTICS v_updated = ROW_COUNT;
+  RETURN v_updated > 0;
+END;
+$function$
+;
+
+CREATE OR REPLACE FUNCTION public.join_lesson_offer_same_day_qr(p_lesson_offer_id uuid, p_applicant_performer_id uuid, p_message text DEFAULT NULL::text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+AS $function$
+DECLARE
+  v_teacher_performer_id uuid;
+  v_teacher_user_id uuid;
+  v_lesson_fee integer;
+  v_capacity integer;
+  v_offer_status text;
+  v_matched_count integer;
+  v_application_id uuid;
+  v_balance integer;
+  v_new_balance integer;
+  v_charge integer;
+  v_fee_rate numeric(5,2);
+  v_yen_per_coin numeric(12,4);
+  v_fee_yen bigint;
+  v_tx_id uuid;
+  v_teacher_status text;
+  v_applicant_status text;
+  v_applicant_user_id uuid;
+  v_applicant_level text;
+  v_target_levels text[];
+  v_lesson_date date;
+BEGIN
+  PERFORM pg_advisory_xact_lock(2147483000, 20261116);
+
+  SELECT lo.performer_id, p.user_id, lo.lesson_fee, lo.capacity, lo.status,
+         lo.target_levels, lo.lesson_date
+  INTO v_teacher_performer_id, v_teacher_user_id, v_lesson_fee, v_capacity,
+       v_offer_status, v_target_levels, v_lesson_date
+  FROM public.lesson_offers lo
+  JOIN public.performers p ON p.id = lo.performer_id
+  WHERE lo.id = p_lesson_offer_id
+  FOR UPDATE OF lo;
+
+  IF NOT FOUND THEN
+    RETURN jsonb_build_object('success', false, 'error', 'レッスン募集が見つかりません');
+  END IF;
+  IF v_offer_status NOT IN ('open','closed') THEN
+    RETURN jsonb_build_object('success', false, 'error', 'このレッスンは募集を終了しています');
+  END IF;
+  IF v_lesson_date IS NOT NULL
+     AND v_lesson_date < (now() AT TIME ZONE 'Asia/Tokyo')::date THEN
+    RETURN jsonb_build_object('success', false, 'error', '開催日を過ぎたレッスンには応募できません');
+  END IF;
+  IF p_applicant_performer_id IS NULL THEN
+    RETURN jsonb_build_object('success', false, 'error', '応募する演奏者が見つかりません');
+  END IF;
+  SELECT p.user_id, p.status_level, u.account_status
+  INTO v_applicant_user_id, v_applicant_level, v_applicant_status
+  FROM public.performers p
+  JOIN public.users u ON u.id = p.user_id
+  WHERE p.id = p_applicant_performer_id;
+  IF NOT FOUND THEN
+    RETURN jsonb_build_object('success', false, 'error', '応募する演奏者が見つかりません');
+  END IF;
+  IF p_applicant_performer_id = v_teacher_performer_id
+     OR v_applicant_user_id = v_teacher_user_id THEN
+    RETURN jsonb_build_object('success', false, 'error', '自分自身のレッスンには応募できません');
+  END IF;
+  IF v_applicant_status IS DISTINCT FROM 'active' THEN
+    RETURN jsonb_build_object('success', false, 'error', '有効なアカウントが必要です');
+  END IF;
+  IF COALESCE(cardinality(v_target_levels), 0) > 0 AND (
+    v_applicant_level IS NULL OR NOT EXISTS (
+      SELECT 1
+      FROM unnest(v_target_levels) AS target(level)
+      WHERE
+        CASE lower(btrim(target.level))
+          WHEN 'beginner' THEN 'beginner'
+          WHEN '初心者' THEN 'beginner'
+          WHEN '初級' THEN 'beginner'
+          WHEN '初級者' THEN 'beginner'
+          WHEN 'amateur' THEN 'amateur'
+          WHEN 'アマ' THEN 'amateur'
+          WHEN 'アマチュア' THEN 'amateur'
+          WHEN 'pro' THEN 'pro'
+          WHEN 'プロ' THEN 'pro'
+          WHEN 'プロフェッショナル' THEN 'pro'
+          ELSE lower(btrim(target.level))
+        END
+        =
+        CASE lower(btrim(v_applicant_level))
+          WHEN 'beginner' THEN 'beginner'
+          WHEN '初心者' THEN 'beginner'
+          WHEN '初級' THEN 'beginner'
+          WHEN '初級者' THEN 'beginner'
+          WHEN 'amateur' THEN 'amateur'
+          WHEN 'アマ' THEN 'amateur'
+          WHEN 'アマチュア' THEN 'amateur'
+          WHEN 'pro' THEN 'pro'
+          WHEN 'プロ' THEN 'pro'
+          WHEN 'プロフェッショナル' THEN 'pro'
+          ELSE lower(btrim(v_applicant_level))
+        END
+    )
+  ) THEN
+    RETURN jsonb_build_object('success', false, 'error', '登録プロフィールの演奏者レベルが募集対象外のため応募できません');
+  END IF;
+  IF EXISTS (
+    SELECT 1 FROM public.lesson_applications
+    WHERE lesson_offer_id = p_lesson_offer_id
+      AND applicant_performer_id = p_applicant_performer_id
+  ) THEN
+    RETURN jsonb_build_object('success', false, 'error', 'このレッスンにはすでに応募しています');
+  END IF;
+
+  SELECT COUNT(*)::integer INTO v_matched_count
+  FROM public.lesson_applications
+  WHERE lesson_offer_id = p_lesson_offer_id AND status = 'matched';
+  -- QR join is authorized by the organizer; ignore the ordinary capacity.
+  v_capacity := GREATEST(v_capacity, v_matched_count + 2);
+
+  IF v_matched_count >= v_capacity THEN
+    UPDATE public.lesson_offers SET status = 'closed' WHERE id = p_lesson_offer_id;
+    RETURN jsonb_build_object('success', false, 'error', 'このレッスンは定員に達しています');
+  END IF;
+
+  SELECT COALESCE(s.lesson_match_fee_percent, 10),
+         COALESCE(s.coin_purchase_yen_per_coin, 10)
+  INTO v_fee_rate, v_yen_per_coin
+  FROM public.coin_rate_settings s WHERE s.id = 1;
+  IF NOT FOUND OR v_fee_rate < 0 OR v_fee_rate > 100 OR v_yen_per_coin <= 0 THEN
+    RETURN jsonb_build_object('success', false, 'error', 'レッスン成立手数料の設定が正しくありません');
+  END IF;
+  v_fee_yen := CEIL(GREATEST(v_lesson_fee, 0)::numeric * v_fee_rate / 100.0)::bigint;
+  v_charge := CEIL(v_fee_yen / v_yen_per_coin)::integer;
+
+  SELECT u.coin_balance, u.account_status
+  INTO v_balance, v_teacher_status
+  FROM public.users u WHERE u.id = v_teacher_user_id FOR UPDATE;
+  IF NOT FOUND OR v_balance IS NULL OR v_teacher_status IS DISTINCT FROM 'active' THEN
+    RETURN jsonb_build_object('success', false, 'error', '講師アカウントを確認できません');
+  END IF;
+  IF EXISTS (SELECT 1 FROM public.stripe_account_financial_holds h WHERE h.user_id=v_teacher_user_id AND h.is_active=true) THEN
+    RETURN jsonb_build_object('success', false, 'error', '決済確認中のため、現在コイン利用を停止しています。運営へお問い合わせください');
+  END IF;
+  IF v_balance < 0 OR v_balance < v_charge THEN
+    RETURN jsonb_build_object('success', false, 'error', '講師のコイン残高が不足しているため成立できません');
+  END IF;
+
+  INSERT INTO public.lesson_applications (
+    lesson_offer_id, applicant_performer_id, message, status, matched_at
+  ) VALUES (
+    p_lesson_offer_id, p_applicant_performer_id, p_message, 'matched', now()
+  ) RETURNING id INTO v_application_id;
+
+  v_new_balance := v_balance - v_charge;
+  IF v_charge > 0 THEN
+    UPDATE public.users SET coin_balance = v_new_balance WHERE id = v_teacher_user_id;
+    INSERT INTO public.coin_transactions (
+      user_id, amount, transaction_type, description, balance_after,
+      created_by_user_id, idempotency_key
+    ) VALUES (
+      v_teacher_user_id, -v_charge, 'lesson_match_fee', 'レッスン成立手数料',
+      v_new_balance, v_teacher_user_id, 'lesson_match_fee:' || v_application_id::text
+    ) RETURNING id INTO v_tx_id;
+  ELSE
+    v_new_balance := v_balance;
+  END IF;
+
+  INSERT INTO public.lesson_fee_snapshots (
+    lesson_application_id, lesson_offer_id, payer_user_id, base_amount_yen,
+    fee_percent, fee_amount_yen, yen_per_coin, fee_amount_coins,
+    coin_transaction_id, charged_at
+  ) VALUES (
+    v_application_id, p_lesson_offer_id, v_teacher_user_id, v_lesson_fee,
+    v_fee_rate, v_fee_yen, v_yen_per_coin, v_charge, v_tx_id,
+    CASE WHEN v_charge > 0 THEN now() ELSE NULL END
+  );
+
+  UPDATE public.lesson_offers
+  SET status = CASE WHEN v_matched_count + 1 >= v_capacity THEN 'closed' ELSE status END
+  WHERE id = p_lesson_offer_id;
+
+  RETURN jsonb_build_object(
+    'success', true, 'application_id', v_application_id,
+    'coins_charged', v_charge, 'balance_after', v_new_balance,
+    'lesson_fee', v_lesson_fee, 'message', 'レッスンが成立しました'
+  );
+END;
+$function$
+;
+
 CREATE OR REPLACE FUNCTION public.join_same_day_qr(p_token_hash text, p_user_id uuid, p_performer_id uuid, p_band_id uuid DEFAULT NULL::uuid)
  RETURNS jsonb
  LANGUAGE plpgsql
@@ -334,6 +608,10 @@ BEGIN
       WHERE live_event_id=v_event.id AND performer_id=p_performer_id) THEN
       RETURN jsonb_build_object('success',false,'result_code','already_joined');
     END IF;
+    IF EXISTS(SELECT 1 FROM public.same_day_qr_identity_claims
+      WHERE case_type='live_event' AND case_id=v_event.id AND performer_id=p_performer_id) THEN
+      RETURN jsonb_build_object('success',false,'result_code','already_joined');
+    END IF;
 
     INSERT INTO public.live_event_participants(live_event_id,performer_id,status)
     VALUES(v_event.id,p_performer_id,'confirmed') RETURNING id INTO v_source_id;
@@ -371,6 +649,10 @@ BEGIN
       WHERE lesson_offer_id=v_offer.id AND applicant_performer_id=p_performer_id) THEN
       RETURN jsonb_build_object('success',false,'result_code','already_joined');
     END IF;
+    IF EXISTS(SELECT 1 FROM public.same_day_qr_identity_claims
+      WHERE case_type='lesson_offer' AND case_id=v_offer.id AND performer_id=p_performer_id) THEN
+      RETURN jsonb_build_object('success',false,'result_code','already_joined');
+    END IF;
 
     v_result := public.join_lesson_offer_same_day_qr(v_offer.id,p_performer_id,'同日QRからの直接参加');
     IF NOT COALESCE((v_result->>'success')::boolean,false) THEN
@@ -402,7 +684,8 @@ BEGIN
     WHERE id=v_token.case_id FOR UPDATE;
     IF NOT FOUND OR v_request.deleted_at IS NOT NULL
        OR v_request.status NOT IN ('open','matched','closed')
-       OR v_request.request_type NOT IN ('live','festival','session','rental') THEN
+       OR v_request.request_type NOT IN ('live','festival','session','rental')
+       OR v_request.performance_date < (now() AT TIME ZONE 'Asia/Tokyo')::date THEN
       RETURN jsonb_build_object('success',false,'result_code','case_unavailable');
     END IF;
     IF p_band_id IS NOT NULL AND v_request.request_type NOT IN ('live','festival') THEN
@@ -412,13 +695,48 @@ BEGIN
       IF EXISTS(SELECT 1 FROM public.applications WHERE request_id=v_request.id AND performer_id=p_performer_id AND band_id IS NULL) THEN
         RETURN jsonb_build_object('success',false,'result_code','already_applied');
       END IF;
+      IF EXISTS(SELECT 1 FROM public.same_day_qr_identity_claims
+        WHERE case_type='performance_request' AND case_id=v_request.id AND performer_id=p_performer_id) THEN
+        RETURN jsonb_build_object('success',false,'result_code','already_joined');
+      END IF;
+      IF EXISTS (
+        SELECT 1 FROM public.application_attempts aa
+        JOIN public.applications app ON app.id=aa.application_id
+        WHERE aa.request_id=v_request.id AND aa.status='pending'
+          AND app.status='pending'
+          AND p_performer_id=ANY(COALESCE(aa.participant_performer_ids,ARRAY[]::uuid[]))
+      ) THEN
+        RETURN jsonb_build_object('success',false,'result_code','already_applied');
+      END IF;
     ELSE
       IF NOT EXISTS(SELECT 1 FROM public.bands b JOIN public.band_members bm ON bm.band_id=b.id
         WHERE b.id=p_band_id AND b.status='active' AND bm.performer_id=p_performer_id
           AND bm.status='active' AND bm.role='leader') THEN
         RETURN jsonb_build_object('success',false,'result_code','band_leader_required');
       END IF;
-      IF EXISTS(SELECT 1 FROM public.applications WHERE request_id=v_request.id AND band_id=p_band_id) THEN
+      IF EXISTS (
+        SELECT 1 FROM public.applications WHERE request_id=v_request.id AND band_id=p_band_id
+      ) THEN
+        RETURN jsonb_build_object('success',false,'result_code','already_applied');
+      END IF;
+      IF EXISTS (
+        SELECT 1 FROM public.band_members bm
+        JOIN public.same_day_qr_identity_claims qc
+          ON qc.case_type='performance_request' AND qc.case_id=v_request.id
+         AND qc.performer_id=bm.performer_id
+        WHERE bm.band_id=p_band_id AND bm.status='active'
+      ) THEN
+        RETURN jsonb_build_object('success',false,'result_code','already_joined');
+      END IF;
+      IF EXISTS (
+        SELECT 1 FROM public.application_attempts aa
+        JOIN public.applications app ON app.id=aa.application_id
+        WHERE aa.request_id=v_request.id AND aa.status='pending'
+          AND app.status='pending'
+          AND COALESCE(aa.participant_performer_ids,ARRAY[]::uuid[])
+              && ARRAY(SELECT bm.performer_id FROM public.band_members bm
+                       WHERE bm.band_id=p_band_id AND bm.status='active')
+      ) THEN
         RETURN jsonb_build_object('success',false,'result_code','already_applied');
       END IF;
     END IF;
@@ -473,7 +791,8 @@ BEGIN
     END;
   END IF;
 END;
-$function$;
+$function$
+;
 CREATE OR REPLACE FUNCTION public.prevent_same_day_qr_rejoin()
  RETURNS trigger
  LANGUAGE plpgsql
@@ -799,7 +1118,8 @@ BEGIN
     WHERE id=v_token.case_id FOR UPDATE;
     IF NOT FOUND OR v_request.deleted_at IS NOT NULL
        OR v_request.status NOT IN ('open','matched','closed')
-       OR v_request.request_type NOT IN ('live','festival','session','rental') THEN
+       OR v_request.request_type NOT IN ('live','festival','session','rental')
+       OR v_request.performance_date < (now() AT TIME ZONE 'Asia/Tokyo')::date THEN
       RETURN jsonb_build_object('success',false,'result_code','case_unavailable');
     END IF;
     IF p_band_id IS NOT NULL AND v_request.request_type NOT IN ('live','festival') THEN
@@ -812,6 +1132,15 @@ BEGIN
       IF EXISTS(SELECT 1 FROM public.same_day_qr_identity_claims
         WHERE case_type='performance_request' AND case_id=v_request.id AND performer_id=p_performer_id) THEN
         RETURN jsonb_build_object('success',false,'result_code','already_joined');
+      END IF;
+      IF EXISTS (
+        SELECT 1 FROM public.application_attempts aa
+        JOIN public.applications app ON app.id=aa.application_id
+        WHERE aa.request_id=v_request.id AND aa.status='pending'
+          AND app.status='pending'
+          AND p_performer_id=ANY(COALESCE(aa.participant_performer_ids,ARRAY[]::uuid[]))
+      ) THEN
+        RETURN jsonb_build_object('success',false,'result_code','already_applied');
       END IF;
     ELSE
       IF NOT EXISTS(SELECT 1 FROM public.bands b JOIN public.band_members bm ON bm.band_id=b.id
@@ -832,6 +1161,17 @@ BEGIN
         WHERE bm.band_id=p_band_id AND bm.status='active'
       ) THEN
         RETURN jsonb_build_object('success',false,'result_code','already_joined');
+      END IF;
+      IF EXISTS (
+        SELECT 1 FROM public.application_attempts aa
+        JOIN public.applications app ON app.id=aa.application_id
+        WHERE aa.request_id=v_request.id AND aa.status='pending'
+          AND app.status='pending'
+          AND COALESCE(aa.participant_performer_ids,ARRAY[]::uuid[])
+              && ARRAY(SELECT bm.performer_id FROM public.band_members bm
+                       WHERE bm.band_id=p_band_id AND bm.status='active')
+      ) THEN
+        RETURN jsonb_build_object('success',false,'result_code','already_applied');
       END IF;
     END IF;
 
@@ -885,7 +1225,8 @@ BEGIN
     END;
   END IF;
 END;
-$function$;
+$function$
+;
 CREATE OR REPLACE FUNCTION public.accept_application_with_coins_pre_reward_fee_v48(p_request_id uuid, p_application_id uuid, p_facility_user_id uuid)
  RETURNS TABLE(success boolean, match_id uuid, balance_after integer, error_message text)
  LANGUAGE plpgsql
@@ -1487,6 +1828,13 @@ BEGIN
 END;
 $function$
 ;
+
+REVOKE ALL ON FUNCTION public.issue_same_day_qr_token(text,uuid,text,uuid) FROM PUBLIC,anon,authenticated;
+REVOKE ALL ON FUNCTION public.revoke_same_day_qr_token(text,uuid,uuid) FROM PUBLIC,anon,authenticated;
+REVOKE ALL ON FUNCTION public.join_lesson_offer_same_day_qr(uuid,uuid,text) FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION public.issue_same_day_qr_token(text,uuid,text,uuid) TO service_role;
+GRANT EXECUTE ON FUNCTION public.revoke_same_day_qr_token(text,uuid,uuid) TO service_role;
+GRANT EXECUTE ON FUNCTION public.join_lesson_offer_same_day_qr(uuid,uuid,text) TO service_role;
 
 REVOKE ALL ON FUNCTION public.cancel_match_with_notification_outbox(uuid,uuid,uuid,text) FROM PUBLIC,anon,authenticated;
 REVOKE ALL ON FUNCTION public.cancel_live_event_participation(uuid,uuid) FROM PUBLIC,anon,authenticated;

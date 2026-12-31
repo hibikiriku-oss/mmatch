@@ -7,8 +7,10 @@ import {
   getProxyOperationContext,
   logProxyOperation,
   proxyUnauthorizedResponse,
+  isSameOriginRequest,
 } from "@/lib/proxy-operation";
 import { drainLineNotificationOutbox } from "@/lib/line-notification-outbox";
+import { enforceUserRestriction } from "@/lib/user-restrictions";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -40,6 +42,7 @@ export async function POST(
       const hasProxyCookie = request.cookies.has(PROXY_SESSION_COOKIE);
       proxyContext = await getProxyOperationContext(request);
       if (hasProxyCookie && !proxyContext) return proxyUnauthorizedResponse();
+      if (proxyContext && !isSameOriginRequest(request)) return json({ error: "不正なリクエストです。" }, 403);
       if (proxyContext) {
         if (proxyContext.targetRole !== "facility") return json({ error: "施設アカウントで操作してください。" }, 403);
         userId = proxyContext.targetUserId;
@@ -69,6 +72,8 @@ export async function POST(
       }
     }
     if (!userId) return json({ error: "ログインが必要です。" }, 401);
+    const restriction = await enforceUserRestriction(userId, "full");
+    if (restriction) return restriction;
 
     const body = await request.json().catch(() => ({}));
     const participantManagementId = typeof body?.participantManagementId === "string" ? body.participantManagementId : "";
