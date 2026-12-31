@@ -2,11 +2,11 @@ import type { MetadataRoute } from "next";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    id: "/shortcut",
+    id: "/",
     name: "MMatch",
     short_name: "MMatch",
     description: "音楽でつながる、演奏者と施設のマッチングサービス",
-    start_url: "/shortcut?source=homescreen",
+    start_url: "/",
     scope: "/",
     display: "standalone",
     display_override: ["standalone", "minimal-ui"],
@@ -14,9 +14,9 @@ export default function manifest(): MetadataRoute.Manifest {
     theme_color: "#17324D",
     icons: [
       {
-        src: "/mmatch-line-icon.webp",
+        src: "/mmatch-icon.svg",
         sizes: "512x512",
-        type: "image/webp",
+        type: "image/svg+xml",
         purpose: "any",
       },
     ],
