@@ -16,7 +16,11 @@ export default function ShortcutPageClient() {
     const isStandalone =
       window.matchMedia("(display-mode: standalone)").matches ||
       (window.navigator as Navigator & { standalone?: boolean }).standalone === true;
-    if (isStandalone) {
+    // manifest の start_url に付与した識別子により、
+    // Chromeの「ホーム画面に追加」で作成した通常ショートカットも判定する。
+    const isHomeScreenShortcut =
+      new URLSearchParams(window.location.search).get("source") === "homescreen";
+    if (isStandalone || isHomeScreenShortcut) {
       window.location.replace("/");
       return;
     }
