@@ -56,7 +56,7 @@ export default function ShortcutPageClient() {
     <main className="flex min-h-screen items-center justify-center bg-slate-50 px-5 py-10 text-slate-900">
       <div className="w-full max-w-sm text-center">
         <div className="mx-auto flex h-28 w-28 items-center justify-center">
-          <img src="/mmatch-icon.svg" alt="MMatch" decoding="sync" fetchPriority="high" className="h-28 w-28 rounded-[1.7rem] shadow-xl" />
+          <img src="/mmatch-line-icon.webp" alt="MMatch" decoding="sync" fetchPriority="high" className="h-28 w-28 rounded-[1.7rem] object-cover scale-[1.12] shadow-xl" />
         </div>
         <p className="mt-6 text-sm font-semibold tracking-[0.24em] text-slate-500">MUSIC MATCHING</p>
         <h1 className="mt-2 text-3xl font-bold tracking-tight">MMatch</h1>

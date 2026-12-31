@@ -8,10 +8,10 @@ export default function AppleIcon() {
     (
       <div style={{ width: "100%", height: "100%", display: "flex", overflow: "hidden" }}>
         <img
-          src="https://mmatch-app.vercel.app/mmatch-icon.svg"
+          src="https://mmatch-app.vercel.app/mmatch-line-icon.webp"
           width="180"
           height="180"
-          style={{ width: "100%", height: "100%", objectFit: "contain" }}
+          style={{ width: "100%", height: "100%", objectFit: "cover", transform: "scale(1.12)" }}
         />
       </div>
     ),
