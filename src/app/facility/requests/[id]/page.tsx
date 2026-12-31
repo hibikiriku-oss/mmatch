@@ -5,6 +5,7 @@ import PublicMediaGallery from "@/components/PublicMediaGallery";
 import OperationResultModal from "@/components/OperationResultModal";
 import { useParams, useRouter } from "next/navigation";
 import liff from "@line/liff";
+import ParticipantManagementPanel from "@/components/ParticipantManagementPanel";
 
 type PerformanceRequest = {
   id: string;
@@ -724,7 +725,11 @@ async function handleCancelEvent() {
           </section>
         )}
 
-{/* イベント全体のキャンセル */}
+{["live", "festival", "session", "rental"].includes(request.request_type) && (
+          <ParticipantManagementPanel caseType="performance_request" caseId={request.id} />
+        )}
+
+        {/* イベント全体のキャンセル */}
 {["live", "festival", "session", "rental"].includes(
   request.request_type
 ) &&

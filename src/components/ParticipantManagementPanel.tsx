@@ -29,10 +29,12 @@ type Props = { caseType: CaseType; caseId: string };
 
 export default function ParticipantManagementPanel({ caseType, caseId }: Props) {
   const [participants, setParticipants] = useState<Participant[]>([]);
+  const [caseCategory, setCaseCategory] = useState("");
   const [loading, setLoading] = useState(true);
   const [savingId, setSavingId] = useState<string | null>(null);
   const [error, setError] = useState("");
-  const isSession = caseType === "performance_request";
+  const isSession = caseType === "performance_request" && caseCategory === "session";
+  const qrAllowed = caseType !== "performance_request" || ["live", "festival", "session", "rental"].includes(caseCategory);
 
   const getToken = useCallback(async () => {
     const token = liff.getIDToken();
@@ -49,6 +51,7 @@ export default function ParticipantManagementPanel({ caseType, caseId }: Props) 
     const data = await response.json();
     if (!response.ok) throw new Error(data.error || "参加者管理情報を取得できませんでした。");
     setParticipants(data.participants ?? []);
+    setCaseCategory(data.caseCategory ?? "");
   }, [caseId, caseType, getToken]);
 
   useEffect(() => {
