@@ -17,7 +17,7 @@ export default function manifest(): MetadataRoute.Manifest {
         src: "/mmatch-icon.svg",
         sizes: "512x512",
         type: "image/svg+xml",
-        purpose: "any maskable",
+        purpose: "any",
       },
     ],
     categories: ["music", "social"],
