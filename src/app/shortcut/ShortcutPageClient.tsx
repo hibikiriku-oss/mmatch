@@ -10,6 +10,16 @@ export default function ShortcutPageClient() {
   const [liffReady, setLiffReady] = useState(false);
 
   useEffect(() => {
+    // ホーム画面にインストールされたPWAから起動した場合は、
+    // 案内ページを表示せず、通常のMMatch入口へ移動する。
+    const isStandalone =
+      window.matchMedia("(display-mode: standalone)").matches ||
+      (window.navigator as Navigator & { standalone?: boolean }).standalone === true;
+    if (isStandalone) {
+      window.location.replace("/");
+      return;
+    }
+
     let active = true;
     const liffId = process.env.NEXT_PUBLIC_LIFF_ID;
     const isLineBrowser = () => navigator.userAgent.toLowerCase().includes("line/");
@@ -46,7 +56,7 @@ export default function ShortcutPageClient() {
     <main className="flex min-h-screen items-center justify-center bg-slate-50 px-5 py-10 text-slate-900">
       <div className="w-full max-w-sm text-center">
         <div className="mx-auto flex h-28 w-28 items-center justify-center">
-          <img src="/mmatch-icon.svg" alt="MMatch" className="h-28 w-28 rounded-[1.7rem] shadow-xl" />
+          <img src="/mmatch-line-icon.webp" alt="MMatch" className="h-28 w-28 rounded-[1.7rem] shadow-xl" />
         </div>
         <p className="mt-6 text-sm font-semibold tracking-[0.24em] text-slate-500">MUSIC MATCHING</p>
         <h1 className="mt-2 text-3xl font-bold tracking-tight">MMatch</h1>
