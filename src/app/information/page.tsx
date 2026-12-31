@@ -115,7 +115,7 @@ export default function InformationPage() {
                 <div className="mt-3 border-t border-gray-100 pt-3">
                   <p className="text-sm leading-6 text-gray-700">MMatchは未認証ミニアプリでも、iPhone・Androidのホーム画面にショートカットを追加して利用できます。下の案内ページを開き、お使いの端末に合った手順で追加してください。</p>
                   <a href="/shortcut" className="mt-4 flex items-center gap-3 rounded-xl border border-blue-200 bg-blue-50 p-3 transition active:bg-blue-100">
-                    <img src="/mmatch-icon.svg" alt="MMatchアイコン" width="56" height="56" className="h-14 w-14 shrink-0 rounded-xl" />
+                    <img src="/mmatch-line-icon.webp" alt="MMatchアイコン" width="56" height="56" className="h-14 w-14 shrink-0 rounded-xl" />
                     <span className="min-w-0 flex-1">
                       <span className="block font-bold text-blue-900">ホーム画面への追加方法を見る</span>
                       <span className="mt-1 block text-xs text-blue-800">iPhone・Android対応／追加後はアイコンから起動</span>
@@ -177,7 +177,7 @@ export default function InformationPage() {
                 <div className="mt-2 border-t border-gray-100 pt-2">
                   <p className="text-sm leading-6 text-gray-700">ホーム画面への追加はSafari／Chromeで行います。LINEミニアプリを開く操作とは別です。iPhone・Androidそれぞれの手順を案内ページで確認できます。</p>
                   <a href="/shortcut" className="mt-3 flex items-center gap-3 rounded-xl border border-blue-200 bg-blue-50 p-3">
-                    <img src="/mmatch-icon.svg" alt="MMatchアイコン" width="48" height="48" className="h-12 w-12 rounded-lg" />
+                    <img src="/mmatch-line-icon.webp" alt="MMatchアイコン" width="48" height="48" className="h-12 w-12 rounded-lg" />
                     <span className="flex-1 text-sm font-bold text-blue-800">ホーム画面への追加方法を見る</span>
                     <span aria-hidden="true" className="text-lg text-blue-700">›</span>
                   </a>

@@ -14,10 +14,10 @@ export default function manifest(): MetadataRoute.Manifest {
     theme_color: "#17324D",
     icons: [
       {
-        src: "/mmatch-line-icon.webp",
-        sizes: "512x538",
-        type: "image/webp",
-        purpose: "any",
+        src: "/mmatch-icon.svg",
+        sizes: "512x512",
+        type: "image/svg+xml",
+        purpose: "any maskable",
       },
     ],
     categories: ["music", "social"],
