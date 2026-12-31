@@ -127,7 +127,7 @@ END IF;
                                                                                                                                                                                                                 UPDATE public.live_events SET status='open', updated_at=now() WHERE id=p_event_id;
                                                                                                                                                                                                                   END IF;
                                                                                                                                                                                                                     RETURN QUERY SELECT true,'cancelled';
-                                                                                                                                                                                                                    END $function$
+                                                                                                                                                                                                                    END $function$;
 
 
 CREATE OR REPLACE FUNCTION public.cancel_match_with_notification_outbox(p_match_id uuid, p_facility_id uuid, p_actor_user_id uuid, p_actor_role text)
@@ -277,7 +277,7 @@ END IF;
                                                                                                                                                                                         SELECT count(*) INTO v_count FROM public.live_event_participants WHERE live_event_id=p_event_id AND status='confirmed';
                                                                                                                                                                                           IF v_count >= v_event.capacity THEN UPDATE public.live_events SET status='closed', updated_at=now() WHERE id=p_event_id; END IF;
                                                                                                                                                                                             RETURN QUERY SELECT true, 'confirmed';
-                                                                                                                                                                                            END $function$
+                                                                                                                                                                                            END $function$;
 
 
 CREATE OR REPLACE FUNCTION public.join_same_day_qr(p_token_hash text, p_user_id uuid, p_performer_id uuid, p_band_id uuid DEFAULT NULL::uuid)
