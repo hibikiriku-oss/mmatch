@@ -298,23 +298,18 @@ export default function Home() {
       <main className="flex min-h-screen flex-col items-center justify-center bg-gray-50 px-4 py-8">
         <img
           src="/mmatch-splash-logo.jpg"
-          alt="MMatch"
-          className="h-auto w-full max-w-[240px] object-contain"
+          alt="Mmatch"
+          className="h-auto w-full max-w-xs object-contain"
           decoding="sync"
           fetchPriority="high"
           onError={(event) => {
             event.currentTarget.style.display = "none";
           }}
         />
-        <h1 className="mt-8 text-lg font-bold text-gray-800">
-          MMatchを起動しています
-        </h1>
-        <p className="mt-2 text-center text-sm leading-6 text-gray-600">
-          LINEとの接続とアカウント情報を確認しています。
-          <br />
-          そのまましばらくお待ちください。
+        <p className="mt-6 text-sm text-gray-500">
+          LINEとの接続を確認しています
         </p>
-        <p className="mt-3 text-xs text-gray-400" role="status" aria-live="polite">
+        <p className="mt-2 text-xs text-gray-400" role="status" aria-live="polite">
           {diagnosticStage}
         </p>
       </main>
