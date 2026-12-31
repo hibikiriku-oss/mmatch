@@ -300,7 +300,7 @@ export default function Home() {
           src="/mmatch-splash-logo.jpg"
           alt="Mmatch"
           className="h-auto w-full max-w-xs object-contain"
-          decoding="async"
+          decoding="sync"
           fetchPriority="high"
           onError={(event) => {
             event.currentTarget.style.display = "none";
