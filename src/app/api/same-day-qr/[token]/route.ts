@@ -81,6 +81,10 @@ export async function GET(request: NextRequest, context: { params: Promise<{ tok
           !["live","festival","session","rental"].includes(row.request_type) || row.performance_date < today) {
         return json({ error: "この募集は現在参加できません。" }, 410);
       }
+      const { data: feeSettings, error: feeError } = await supabase.from("coin_rate_settings")
+        .select("application_fee_coins").eq("id", 1).maybeSingle();
+      if (feeError) throw feeError;
+      const applicantFeeCoins = Number(feeSettings?.application_fee_coins ?? 10);
       let eligibleBands: Array<{ id: string; name: string }> = [];
       const bandAllowed = ["live","festival"].includes(row.request_type);
       if (bandAllowed) {
@@ -99,7 +103,7 @@ export async function GET(request: NextRequest, context: { params: Promise<{ tok
         title: row.title, category: row.request_type,
         details: { date: row.performance_date, startTime: row.start_time, endTime: row.end_time, area: row.area, address: row.venue_address },
         bandAllowed, eligibleBands,
-        applicantFee: "通常応募と同じ応募手数料がかかります。バンド参加はリーダーが1回支払います。",
+        applicantFee: `応募手数料：${applicantFeeCoins}コイン。バンド参加はリーダーが1回支払います。`,
       });
     }
 
@@ -178,9 +182,17 @@ export async function POST(request: NextRequest, context: { params: Promise<{ to
     }
 
     if (data.case_type === "live_event") {
-      await notifyLiveEventParticipantThresholds(supabase, resolved.qr.case_id);
+      try {
+        await notifyLiveEventParticipantThresholds(supabase, resolved.qr.case_id);
+      } catch (notificationError) {
+        console.error("同日QR参加後の参加人数通知エラー:", notificationError instanceof Error ? notificationError.name : "UNKNOWN");
+      }
     }
-    await drainLineNotificationOutbox(supabase, 20);
+    try {
+      await drainLineNotificationOutbox(supabase, 20);
+    } catch (notificationError) {
+      console.error("同日QR参加後の通知送信エラー:", notificationError instanceof Error ? notificationError.name : "UNKNOWN");
+    }
     return json({ success: true, message: "参加が確定しました。", result: data });
   } catch (error) {
     console.error("同日QR参加エラー:", error instanceof Error ? error.name : "UNKNOWN");

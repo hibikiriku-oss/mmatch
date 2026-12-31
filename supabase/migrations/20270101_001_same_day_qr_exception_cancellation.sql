@@ -876,6 +876,8 @@ DECLARE
   v_event public.live_events%ROWTYPE;
   v_offer public.lesson_offers%ROWTYPE;
   v_facility_id uuid;
+  v_facility_owner_user_id uuid;
+  v_actor_is_admin boolean := false;
   v_host_performer_id uuid;
   v_host_user_id uuid;
   v_participant public.live_event_participants%ROWTYPE;
@@ -889,6 +891,8 @@ BEGIN
      OR p_case_id IS NULL OR p_participant_management_id IS NULL OR p_actor_user_id IS NULL THEN
     RETURN jsonb_build_object('success',false,'errorMessage','キャンセル情報が正しくありません');
   END IF;
+  SELECT COALESCE(u.user_type='admin',false) INTO v_actor_is_admin
+  FROM public.users u WHERE u.id=p_actor_user_id AND u.account_status='active';
 
   SELECT * INTO v_pm FROM public.participant_management
   WHERE id=p_participant_management_id AND case_type=p_case_type AND case_id=p_case_id
@@ -903,12 +907,15 @@ BEGIN
   IF p_case_type='performance_request' THEN
     SELECT * INTO v_request FROM public.performance_requests WHERE id=p_case_id FOR UPDATE;
     IF NOT FOUND THEN RETURN jsonb_build_object('success',false,'errorMessage','募集が見つかりません'); END IF;
-    SELECT f.id INTO v_facility_id FROM public.facilities f
-    WHERE f.id=v_request.facility_id AND f.user_id=p_actor_user_id;
-    IF v_facility_id IS NULL THEN RETURN jsonb_build_object('success',false,'errorMessage','主催施設のみキャンセルできます'); END IF;
+    SELECT f.id,f.user_id INTO v_facility_id,v_facility_owner_user_id
+    FROM public.facilities f WHERE f.id=v_request.facility_id;
+    IF v_facility_id IS NULL OR
+       (v_facility_owner_user_id IS DISTINCT FROM p_actor_user_id AND NOT COALESCE(v_actor_is_admin,false)) THEN
+      RETURN jsonb_build_object('success',false,'errorMessage','主催施設または管理者のみキャンセルできます');
+    END IF;
 
     v_result := public.cancel_match_with_notification_outbox(
-      v_pm.source_record_id,v_facility_id,p_actor_user_id,'facility'
+      v_pm.source_record_id,v_facility_id,v_facility_owner_user_id,'facility'
     );
     IF COALESCE((v_result->>'success')::boolean,false) IS NOT TRUE THEN RETURN v_result; END IF;
 
@@ -917,7 +924,7 @@ BEGIN
       SET messages=jsonb_build_array(jsonb_build_object(
         'type','text','text',COALESCE(messages->0->>'text','')||E'\nキャンセル理由：'||v_reason
       ))
-      WHERE event_key LIKE 'match_cancelled:'||v_pm.source_record_id::text||':'||p_actor_user_id::text||':%';
+      WHERE event_key LIKE 'match_cancelled:'||v_pm.source_record_id::text||':'||v_facility_owner_user_id::text||':%';
     END IF;
 
   ELSIF p_case_type='lesson_offer' THEN
@@ -925,8 +932,8 @@ BEGIN
     IF NOT FOUND THEN RETURN jsonb_build_object('success',false,'errorMessage','レッスン募集が見つかりません'); END IF;
     SELECT p.id,p.user_id INTO v_host_performer_id,v_host_user_id
     FROM public.performers p WHERE p.id=v_offer.performer_id;
-    IF v_host_user_id IS DISTINCT FROM p_actor_user_id THEN
-      RETURN jsonb_build_object('success',false,'errorMessage','講師のみキャンセルできます');
+    IF v_host_user_id IS DISTINCT FROM p_actor_user_id AND NOT COALESCE(v_actor_is_admin,false) THEN
+      RETURN jsonb_build_object('success',false,'errorMessage','講師または管理者のみキャンセルできます');
     END IF;
 
     v_result := public.cancel_lesson_application_with_refund(v_pm.source_record_id,v_host_performer_id);
@@ -944,8 +951,8 @@ BEGIN
     IF NOT FOUND THEN RETURN jsonb_build_object('success',false,'errorMessage','ライブ募集が見つかりません'); END IF;
     SELECT p.id,p.user_id INTO v_host_performer_id,v_host_user_id
     FROM public.performers p WHERE p.id=v_event.host_performer_id;
-    IF v_host_user_id IS DISTINCT FROM p_actor_user_id THEN
-      RETURN jsonb_build_object('success',false,'errorMessage','主催者のみキャンセルできます');
+    IF v_host_user_id IS DISTINCT FROM p_actor_user_id AND NOT COALESCE(v_actor_is_admin,false) THEN
+      RETURN jsonb_build_object('success',false,'errorMessage','主催者または管理者のみキャンセルできます');
     END IF;
     SELECT * INTO v_participant FROM public.live_event_participants
     WHERE id=v_pm.source_record_id AND live_event_id=p_case_id AND status='confirmed'
