@@ -32,23 +32,13 @@ export default function ParticipantManagementPanel({ caseType, caseId }: Props) 
   const [loading, setLoading] = useState(true);
   const [savingId, setSavingId] = useState<string | null>(null);
   const [error, setError] = useState("");
-  const [idToken, setIdToken] = useState<string | null>(null);
   const isSession = caseType === "performance_request";
 
   const getToken = useCallback(async () => {
-    if (idToken) return idToken;
-    const liffId = process.env.NEXT_PUBLIC_LIFF_ID;
-    if (!liffId) throw new Error("LINEログインの設定がありません。");
-    await liff.init({ liffId, withLoginOnExternalBrowser: true });
-    if (!liff.isLoggedIn()) {
-      liff.login();
-      throw new Error("LINEログインへ移動しています。");
-    }
     const token = liff.getIDToken();
     if (!token) throw new Error("LINEの本人確認情報を取得できません。再ログインしてください。");
-    setIdToken(token);
     return token;
-  }, [idToken]);
+  }, []);
 
   const load = useCallback(async () => {
     const token = await getToken();

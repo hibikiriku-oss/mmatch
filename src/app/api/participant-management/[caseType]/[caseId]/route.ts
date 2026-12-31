@@ -106,6 +106,7 @@ export async function GET(
     const caseType = rawType as CaseType;
     const auth = await authenticate(request, caseType);
     if ("response" in auth) return auth.response;
+    if (!auth.userId) return json({ error: "ログインが必要です。" }, 401);
     const owner = await authorizeCase(caseType, caseId, auth.userId);
     if ("response" in owner) return owner.response;
     if (!(await recordProxyAudit(auth.proxyContext, request, "participant_management_view", caseId))) {
@@ -169,6 +170,7 @@ export async function PATCH(
     const caseType = rawType as CaseType;
     const auth = await authenticate(request, caseType);
     if ("response" in auth) return auth.response;
+    if (!auth.userId) return json({ error: "ログインが必要です。" }, 401);
     const owner = await authorizeCase(caseType, caseId, auth.userId);
     if ("response" in owner) return owner.response;
 
