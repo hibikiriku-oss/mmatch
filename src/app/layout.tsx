@@ -55,6 +55,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       lang="ja"
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
+      <head>
+        <link rel="preload" as="image" href="/mmatch-splash-logo.jpg" type="image/jpeg" fetchPriority="high" />
+        <link rel="preload" as="image" href="/mmatch-icon.svg" type="image/svg+xml" fetchPriority="high" />
+      </head>
       <body className="min-h-full flex flex-col">{children}</body>
     </html>
   );
