@@ -64,16 +64,15 @@ export default function ShortcutPageClient() {
     const isAndroid = /android/i.test(navigator.userAgent);
 
     if (isAndroid) {
-      // Android版LINEでは、通常URLに openInAppBrowser=0 を付けると
-      // Chromeカスタムタブで開ける。PWAへの引き継ぎを避ける。
-      liff.openWindow({
-        url: `${shortcutUrl}?openInAppBrowser=0`,
-        external: false,
-      });
+      // Android WebViewからChromeアプリを明示して起動する。
+      // 同一ドメインの通常URLでは、インストール済みPWAへ遷移する場合がある。
+      const chromeIntentUrl =
+        `intent://${window.location.host}/shortcut#Intent;scheme=https;package=com.android.chrome;end`;
+      window.location.href = chromeIntentUrl;
       return;
     }
 
-    // iPhone/iPadは従来どおり端末の外部ブラウザで開く。
+    // iPhone/iPadは端末の外部ブラウザで開く。
     liff.openWindow({ url: shortcutUrl, external: true });
   }
 
@@ -101,7 +100,7 @@ export default function ShortcutPageClient() {
               <span aria-hidden="true" className="ml-2">›</span>
             </button>
             <p className="mt-2 text-xs leading-5 text-slate-500">
-              タップすると、LINEの外部ブラウザ（端末の既定ブラウザ）でこの案内ページを開きます。
+              AndroidではChromeアプリを直接起動します。iPhone／iPadでは端末の外部ブラウザで開きます。
             </p>
           </>
         ) : (
