@@ -8,6 +8,7 @@ import { useParams, useRouter } from "next/navigation";
 import { LESSON_FEATURE_ENABLED } from "@/lib/feature-flags";
 import liff from "@line/liff";
 import OperationResultModal from "@/components/OperationResultModal";
+import ParticipantManagementPanel from "@/components/ParticipantManagementPanel";
 
 type Performer = {
   id: string;
@@ -912,6 +913,8 @@ export default function LessonDetailPage() {
               </button>
             )}
           </section>
+
+          <ParticipantManagementPanel caseType="lesson_offer" caseId={offer.id} />
 
           <section className="space-y-4 rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
             <div className="flex items-start justify-between gap-3">
