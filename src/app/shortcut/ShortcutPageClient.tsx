@@ -8,6 +8,7 @@ const MINI_APP_URL = "https://miniapp.line.me/2011785381-9aiN7yAT";
 export default function ShortcutPageClient() {
   const [inLine, setInLine] = useState(false);
   const [liffReady, setLiffReady] = useState(false);
+  const [startupCheckComplete, setStartupCheckComplete] = useState(false);
 
   useEffect(() => {
     // ホーム画面にインストールされたPWAから起動した場合は、
@@ -19,6 +20,7 @@ export default function ShortcutPageClient() {
       window.location.replace("/");
       return;
     }
+    setStartupCheckComplete(true);
 
     let active = true;
     const liffId = process.env.NEXT_PUBLIC_LIFF_ID;
@@ -45,6 +47,15 @@ export default function ShortcutPageClient() {
 
     return () => { active = false; };
   }, []);
+
+  if (!startupCheckComplete) {
+    return (
+      <main className="flex min-h-screen flex-col items-center justify-center bg-gray-50 px-4 py-8">
+        <img src="/mmatch-splash-logo.jpg" alt="MMatch" className="h-auto w-full max-w-xs object-contain" decoding="async" fetchPriority="high" />
+        <p className="mt-6 text-sm text-gray-500">MMatchを起動しています…</p>
+      </main>
+    );
+  }
 
   function openExternalBrowser() {
     if (inLine) {
