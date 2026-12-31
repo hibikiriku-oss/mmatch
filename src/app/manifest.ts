@@ -14,7 +14,7 @@ export default function manifest(): MetadataRoute.Manifest {
     theme_color: "#17324D",
     icons: [
       {
-        src: "/mmatch-pwa-icon.svg",
+        src: "/mmatch-icon.svg",
         sizes: "512x512",
         type: "image/svg+xml",
         purpose: "any",
