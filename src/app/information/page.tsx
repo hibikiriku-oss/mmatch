@@ -34,8 +34,6 @@ export default function InformationPage() {
   const [openQuestionSection, setOpenQuestionSection] = useState<"notification" | "home" | null>(null);
 
   useEffect(() => {
-    const iconPreload = new window.Image();
-    iconPreload.src = "/mmatch-line-icon.webp";
     let active = true;
     (async () => {
       try {
@@ -117,7 +115,7 @@ export default function InformationPage() {
                 <div className="mt-3 border-t border-gray-100 pt-3">
                   <p className="text-sm leading-6 text-gray-700">MMatchは未認証ミニアプリでも、iPhone・Androidのホーム画面にショートカットを追加して利用できます。下の案内ページを開き、お使いの端末に合った手順で追加してください。</p>
                   <a href="/shortcut" className="mt-4 flex items-center gap-3 rounded-xl border border-blue-200 bg-blue-50 p-3 transition active:bg-blue-100">
-                    <img src="/mmatch-line-icon.webp" alt="MMatchアイコン" width="56" height="56" loading="eager" decoding="async" fetchPriority="high" className="h-14 w-14 shrink-0 rounded-xl" />
+                    <img src="/mmatch-line-icon.webp" alt="MMatchアイコン" width="56" height="56" loading="eager" decoding="sync" fetchPriority="high" className="h-14 w-14 shrink-0 rounded-xl" />
                     <span className="min-w-0 flex-1">
                       <span className="block font-bold text-blue-900">ホーム画面への追加方法を見る</span>
                       <span className="mt-1 block text-xs text-blue-800">iPhone・Android対応／追加後はアイコンから起動</span>

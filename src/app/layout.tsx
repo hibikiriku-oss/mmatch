@@ -55,6 +55,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       lang="ja"
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
+      <head>
+        <link rel="preload" as="image" href="/mmatch-line-icon.webp" type="image/webp" fetchPriority="high" />
+      </head>
       <body className="min-h-full flex flex-col">{children}</body>
     </html>
   );
