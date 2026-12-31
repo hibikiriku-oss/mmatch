@@ -26,16 +26,10 @@ export default function manifest(): MetadataRoute.Manifest {
         purpose: "any",
       },
       {
-        src: "/mmatch-icon-android.png",
+        src: "/mmatch-icon-512.png",
         sizes: "512x512",
         type: "image/png",
         purpose: "maskable",
-      },
-      {
-        src: "/mmatch-icon.svg",
-        sizes: "512x512",
-        type: "image/svg+xml",
-        purpose: "any",
       },
     ],
     categories: ["music", "social"],
