@@ -58,9 +58,23 @@ export default function ShortcutPageClient() {
   }
 
   function openExternalBrowser() {
-    if (inLine) {
-      liff.openWindow({ url: `${window.location.origin}/`, external: true });
+    if (!inLine) return;
+
+    const shortcutUrl = `${window.location.origin}/shortcut`;
+    const isAndroid = /android/i.test(navigator.userAgent);
+
+    if (isAndroid) {
+      // Android版LINEでは、通常URLに openInAppBrowser=0 を付けると
+      // Chromeカスタムタブで開ける。PWAへの引き継ぎを避ける。
+      liff.openWindow({
+        url: `${shortcutUrl}?openInAppBrowser=0`,
+        external: false,
+      });
+      return;
     }
+
+    // iPhone/iPadは従来どおり端末の外部ブラウザで開く。
+    liff.openWindow({ url: shortcutUrl, external: true });
   }
 
   return (
