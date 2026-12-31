@@ -110,13 +110,20 @@ export default function Home() {
         const isLineAppBrowser = /Line\//i.test(navigator.userAgent);
         if (!liff.isInClient() && isLineAppBrowser) {
           setDiagnosticStage("LINEミニアプリへ移動しています");
-          window.location.replace(`https://miniapp.line.me/${liffId}`);
+          window.location.replace(`https://miniapp.line.me/${liffId}${window.location.search}`);
           return;
         }
 
         setDiagnosticStage("LINEの本人確認情報を確認しています");
         const idToken = getValidLiffIdToken();
         if (!idToken) return;
+
+        // 同日QRから起動した場合は、通常のホーム画面遷移より先に参加確認へ進む。
+        const qrToken = new URLSearchParams(window.location.search).get("qr");
+        if (qrToken && /^[0-9a-f]{48}$/i.test(qrToken)) {
+          window.location.replace(`/qr/${encodeURIComponent(qrToken)}`);
+          return;
+        }
 
         // 管理者は一般ユーザーの単一 user_type ではなく、専用ロール選択画面へ進む。
         setDiagnosticStage("管理者権限を確認しています");

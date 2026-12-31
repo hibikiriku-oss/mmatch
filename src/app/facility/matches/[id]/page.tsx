@@ -5,9 +5,11 @@ import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import liff from "@line/liff";
 import OperationResultModal from "@/components/OperationResultModal";
+import ParticipantManagementPanel from "@/components/ParticipantManagementPanel";
 
 type Match = {
   id: string;
+  case_id: string;
   matched_at: string;
   status: string;
   performance_status: "scheduled" | "completed" | "cancelled";
@@ -965,6 +967,7 @@ export default function FacilityMatchDetailPage() {
               </div>
             )}
           </section>
+          <ParticipantManagementPanel caseType="performance_request" caseId={match.case_id} />
         </div>
       </div>
       <OperationResultModal open={operationResult !== null} kind={operationResult?.kind ?? "success"} title={operationResult?.title ?? ""} message={operationResult?.message ?? ""} onClose={() => setOperationResult(null)} />
