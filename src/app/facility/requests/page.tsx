@@ -203,6 +203,7 @@ export default function FacilityRequestsPage() {
   const router = useRouter();
 
   const [requests, setRequests] = useState<PerformanceRequest[]>([]);
+  const [periodTab, setPeriodTab] = useState<"upcoming" | "past" | "cancelled">("upcoming");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [operationResult, setOperationResult] = useState<{ kind: "success" | "error"; title: string; message: string } | null>(null);
@@ -286,8 +287,14 @@ export default function FacilityRequestsPage() {
 
   const filteredRequests = useMemo(() => {
     const keyword = searchText.trim().toLowerCase();
+    const today = getJapanToday();
 
     const filtered = requests.filter((request) => {
+      const effectiveStatus = getEffectiveStatus(request);
+      const isCancelled = effectiveStatus === "cancelled";
+      if (periodTab === "cancelled" ? !isCancelled : isCancelled) return false;
+      if (periodTab === "upcoming" && request.performance_date < today) return false;
+      if (periodTab === "past" && request.performance_date >= today) return false;
       const searchableText = [
         request.title,
         request.area ?? "",
@@ -304,8 +311,6 @@ export default function FacilityRequestsPage() {
         requestTypeFilter === "all" ||
         (request.request_type === requestTypeFilter ||
           (requestTypeFilter === "live" && request.request_type === "festival"));
-
-      const effectiveStatus = getEffectiveStatus(request);
 
       const matchesStatus =
         statusFilter === "all" ||
@@ -351,6 +356,7 @@ export default function FacilityRequestsPage() {
     requestTypeFilter,
     statusFilter,
     sortOption,
+    periodTab,
   ]);
 
   const totalPages = Math.max(
@@ -457,10 +463,10 @@ export default function FacilityRequestsPage() {
         <div className="max-w-md mx-auto px-4 py-6">
           <header className="pb-6">
             <h1 className="text-2xl font-bold text-gray-900 mt-1">
-              📋 自分の依頼
+              📋 マイイベント
             </h1>
             <p className="text-sm text-gray-500 mt-2">
-              登録した演奏案件を確認できます
+              登録した案件の予定・履歴を確認できます
             </p>
           </header>
 
@@ -481,7 +487,7 @@ export default function FacilityRequestsPage() {
         <div className="max-w-md mx-auto px-4 py-6">
           <header className="pb-6">
             <h1 className="text-2xl font-bold text-gray-900 mt-1">
-              📋 自分の依頼
+              📋 マイイベント
             </h1>
           </header>
 
@@ -520,10 +526,10 @@ export default function FacilityRequestsPage() {
           <div className="flex items-end justify-between gap-3 mt-1">
             <div>
               <h1 className="text-2xl font-bold text-gray-900">
-                📋 自分の依頼
+                📋 マイイベント
               </h1>
               <p className="text-sm text-gray-500 mt-2">
-                登録した依頼内容を管理できます
+                登録した案件の予定・履歴を管理できます
               </p>
             </div>
 
@@ -534,6 +540,14 @@ export default function FacilityRequestsPage() {
             </div>
           </div>
         </header>
+
+        <div className="mt-5 grid grid-cols-3 gap-2" role="tablist" aria-label="案件の期間">
+          {([["upcoming", "これから"], ["past", "過去"], ["cancelled", "キャンセル"]] as const).map(([value, label]) => (
+            <button key={value} type="button" role="tab" aria-selected={periodTab === value} onClick={() => setPeriodTab(value)} className={`rounded-xl border px-2 py-3 text-sm font-bold ${periodTab === value ? "border-blue-700 bg-blue-700 text-white" : "border-gray-200 bg-white text-gray-700"}`}>
+              {label}
+            </button>
+          ))}
+        </div>
 
         <button
           onClick={() => router.push("/facility/request?returnTo=%2Ffacility%2Frequests")}
