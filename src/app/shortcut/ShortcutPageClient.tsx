@@ -8,7 +8,6 @@ const MINI_APP_URL = "https://miniapp.line.me/2011785381-9aiN7yAT";
 export default function ShortcutPageClient() {
   const [inLine, setInLine] = useState(false);
   const [liffReady, setLiffReady] = useState(false);
-  const [openError, setOpenError] = useState("");
 
   useEffect(() => {
     let active = true;
@@ -20,22 +19,17 @@ export default function ShortcutPageClient() {
     liff.init({ liffId })
       .then(() => {
         if (!active) return;
-        setInLine(liff.isInClient());
+        setInLine(liff.isInClient() || /Line\\//i.test(navigator.userAgent));
         setLiffReady(true);
       })
       .catch(() => {
-        if (active) setLiffReady(true);
+        if (active) { setInLine(/Line\\//i.test(navigator.userAgent)); setLiffReady(true); }
       });
     return () => { active = false; };
   }, []);
 
   function openExternalBrowser() {
-    setOpenError("");
-    if (inLine) {
-      liff.openWindow({ url: window.location.href, external: true });
-      return;
-    }
-    setOpenError("LINE内から開いていない場合は、この端末のSafariまたはChromeでページを開いてください。");
+    if (inLine) liff.openWindow({ url: window.location.href, external: true });
   }
 
   return (
@@ -50,19 +44,24 @@ export default function ShortcutPageClient() {
           ホーム画面に追加するには、まずLINE内ブラウザからSafariまたはChromeへ移動してください。
         </p>
 
-        <button
-          type="button"
-          onClick={openExternalBrowser}
-          disabled={!liffReady}
-          className="mt-6 flex min-h-14 w-full items-center justify-center rounded-2xl bg-blue-700 px-6 py-4 text-base font-bold text-white shadow-lg transition hover:bg-blue-800 disabled:opacity-60"
-        >
-          {liffReady ? "Safari／Chromeで開く" : "ブラウザを準備しています…"}
-          <span aria-hidden="true" className="ml-2">›</span>
-        </button>
-        {openError && <p role="alert" className="mt-3 text-xs leading-5 text-rose-700">{openError}</p>}
-        {inLine && (
-          <p className="mt-2 text-xs leading-5 text-slate-500">
-            タップすると、LINEの外部ブラウザ（端末の既定ブラウザ）でこの案内ページを開きます。
+        {inLine ? (
+          <>
+            <button
+              type="button"
+              onClick={openExternalBrowser}
+              disabled={!liffReady}
+              className="mt-6 flex min-h-14 w-full items-center justify-center rounded-2xl bg-blue-700 px-6 py-4 text-base font-bold text-white shadow-lg transition hover:bg-blue-800 disabled:opacity-60"
+            >
+              {liffReady ? "Safari／Chromeで開く" : "ブラウザを準備しています…"}
+              <span aria-hidden="true" className="ml-2">›</span>
+            </button>
+            <p className="mt-2 text-xs leading-5 text-slate-500">
+              タップすると、LINEの外部ブラウザ（端末の既定ブラウザ）でこの案内ページを開きます。
+            </p>
+          </>
+        ) : (
+          <p className="mt-6 rounded-xl bg-teal-50 px-4 py-3 text-sm leading-6 text-teal-900">
+            現在、Safari／Chromeで開いています。このまま下の手順に沿ってホーム画面に追加してください。
           </p>
         )}
 
