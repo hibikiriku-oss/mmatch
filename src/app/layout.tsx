@@ -18,7 +18,10 @@ export const metadata: Metadata = {
   description: "演奏者と施設をつなぐマッチングサービス MMatch",
   manifest: "/manifest.webmanifest",
   icons: {
-    icon: [{ url: "/mmatch-line-icon.webp", type: "image/webp" }],
+    icon: [
+      { url: "/mmatch-pwa-icon.svg", type: "image/svg+xml" },
+      { url: "/mmatch-line-icon.webp", type: "image/webp" },
+    ],
   },
   appleWebApp: {
     capable: true,
@@ -57,7 +60,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     >
       <head>
         <link rel="preload" as="image" href="/mmatch-splash-logo.jpg" type="image/jpeg" fetchPriority="high" />
-        <link rel="preload" as="image" href="/mmatch-line-icon.webp" type="image/webp" fetchPriority="high" />
+        <link rel="preload" as="image" href="/mmatch-pwa-icon.svg" type="image/svg+xml" fetchPriority="high" />
       </head>
       <body className="min-h-full flex flex-col">{children}</body>
     </html>

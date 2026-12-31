@@ -10,9 +10,15 @@ export default function manifest(): MetadataRoute.Manifest {
     scope: "/",
     display: "standalone",
     display_override: ["standalone", "minimal-ui"],
-    background_color: "#FFF8ED",
+    background_color: "#F9FAFB",
     theme_color: "#17324D",
     icons: [
+      {
+        src: "/mmatch-pwa-icon.svg",
+        sizes: "512x512",
+        type: "image/svg+xml",
+        purpose: "any",
+      },
       {
         src: "/mmatch-line-icon.webp",
         sizes: "512x512",
