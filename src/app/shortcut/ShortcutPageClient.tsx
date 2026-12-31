@@ -12,24 +12,34 @@ export default function ShortcutPageClient() {
   useEffect(() => {
     let active = true;
     const liffId = process.env.NEXT_PUBLIC_LIFF_ID;
+    const isLineBrowser = () => navigator.userAgent.toLowerCase().includes("line/");
+
     if (!liffId) {
+      setInLine(isLineBrowser());
       setLiffReady(true);
       return;
     }
+
     liff.init({ liffId })
       .then(() => {
         if (!active) return;
-        setInLine(liff.isInClient() || /Line\\//i.test(navigator.userAgent));
+        setInLine(liff.isInClient() || isLineBrowser());
         setLiffReady(true);
       })
       .catch(() => {
-        if (active) { setInLine(/Line\\//i.test(navigator.userAgent)); setLiffReady(true); }
+        if (active) {
+          setInLine(isLineBrowser());
+          setLiffReady(true);
+        }
       });
+
     return () => { active = false; };
   }, []);
 
   function openExternalBrowser() {
-    if (inLine) liff.openWindow({ url: window.location.href, external: true });
+    if (inLine) {
+      liff.openWindow({ url: window.location.href, external: true });
+    }
   }
 
   return (
