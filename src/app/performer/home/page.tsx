@@ -538,10 +538,10 @@ export default function PerformerHomePage() {
                 </span>
                 <span className="min-w-0 flex-1">
                   <span className="block font-bold text-gray-900">
-                    予定カレンダー
+                    マイカレンダー
                   </span>
                   <span className="mt-1 block text-sm text-gray-600">
-                    自分のライブ・参加ライブと、成立した演奏・レッスン・レンタルの予定を月ごとに確認
+                    自分のライブ・参加ライブと、成立した演奏・レッスン・レンタルの予定を月ごとに確認できます。
                   </span>
                 </span>
                 <span className="text-xl text-gray-400" aria-hidden="true">

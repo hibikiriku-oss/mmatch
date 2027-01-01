@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import liff from "@line/liff";
+import MatchReminderSettings from "@/components/MatchReminderSettings";
+import { downloadCalendarIcs } from "@/lib/calendar-ics";
 
 type CalendarEvent = {
   id: string;
@@ -33,8 +35,6 @@ const todayInJapan = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/To
 const monthKey = (date: Date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`;
 const formatDate = (value: string) => new Date(`${value}T00:00:00+09:00`).toLocaleDateString("ja-JP", { timeZone: "Asia/Tokyo", month: "long", day: "numeric", weekday: "short" });
 const timeText = (value: string) => value?.slice(0, 5) || "時間未設定";
-const escapeIcs = (value: string) => value.replace(/\\/g, "\\\\").replace(/\n/g, "\\n").replace(/,/g, "\\,").replace(/;/g, "\\;");
-const icsDate = (date: string, time: string) => `${date.replace(/-/g, "")}T${time.replace(/:/g, "").slice(0, 4)}00`;
 
 export default function PerformerCalendarPage() {
   const router = useRouter();
@@ -43,6 +43,7 @@ export default function PerformerCalendarPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [selectedDate, setSelectedDate] = useState(todayInJapan());
+  const [reminderToken, setReminderToken] = useState("");
 
   useEffect(() => {
     let alive = true;
@@ -55,6 +56,7 @@ export default function PerformerCalendarPage() {
         const idToken = liff.getIDToken();
         const accessToken = liff.getAccessToken();
         if (!idToken || !accessToken) throw new Error("LINEの本人確認情報を取得できません。再ログインしてください。");
+        if (alive) setReminderToken(idToken);
         const [liveResponse, matchResponse, lessonResponse] = await Promise.all([
           fetch("/api/live-events?scope=personal", { headers: { Authorization: `Bearer ${idToken}` }, cache: "no-store" }),
           fetch("/api/performer/matches", { headers: { Authorization: `Bearer ${accessToken}` }, cache: "no-store" }),
@@ -98,30 +100,30 @@ export default function PerformerCalendarPage() {
   const moveMonth = useCallback((amount: number) => setMonth(current => new Date(current.getFullYear(), current.getMonth() + amount, 1)), []);
 
   const exportIcs = () => {
-    const upcoming = events.filter(e => e.date >= todayInJapan());
-    if (!upcoming.length) { setError("書き出せる今後の予定がありません。"); return; }
-    const lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//MMatch//Calendar//JA", "CALSCALE:GREGORIAN", "METHOD:PUBLISH"];
-    for (const event of upcoming) {
-      const start = icsDate(event.date, event.start);
-      const endTime = event.end || (() => { const [hour, minute] = event.start.split(":").map(Number); const total = (hour * 60 + minute + 60) % (24 * 60); return `${String(Math.floor(total / 60)).padStart(2, "0")}:${String(total % 60).padStart(2, "0")}`; })();
-      const end = icsDate(event.date, endTime);
-      lines.push("BEGIN:VEVENT", `UID:${escapeIcs(event.id)}@hakotohito`, `DTSTAMP:${new Date().toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "")}`,
-        `DTSTART;TZID=Asia/Tokyo:${start}`, `DTEND;TZID=Asia/Tokyo:${end}`, `SUMMARY:${escapeIcs(event.title)}`,
-        `LOCATION:${escapeIcs(event.place)}`, `DESCRIPTION:${event.kind === "live" ? "ライブ募集" : "成立した演奏予定"}`, "END:VEVENT");
+    const upcoming = events.filter(event => event.date >= todayInJapan());
+    if (!upcoming.length) {
+      setError("書き出せる今後の予定がありません。");
+      return;
     }
-    lines.push("END:VCALENDAR");
-    const blob = new Blob(["\uFEFF" + lines.join("\r\n")], { type: "text/calendar;charset=utf-8" });
-    const url = URL.createObjectURL(blob); const anchor = document.createElement("a");
-    anchor.href = url; anchor.download = `mmatch-calendar-${monthKey(month)}.ics`;
-    document.body.appendChild(anchor); anchor.click(); anchor.remove();
-    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    downloadCalendarIcs(
+      upcoming.map(event => ({
+        id: event.id,
+        title: event.title,
+        date: event.date,
+        start: event.start,
+        end: event.end,
+        place: event.place,
+        description: event.kind === "live" ? "ライブ募集" : event.kind === "lesson" ? "レッスン" : event.kind === "rental" ? "レンタル" : "成立した演奏予定",
+      })),
+      `mmatch-calendar-${monthKey(month)}.ics`,
+    );
   };
 
   return <main className="mx-auto min-h-screen max-w-3xl px-4 py-6 text-gray-900">
     <button onClick={() => router.push("/performer/home")} className="mb-3 text-sm text-blue-700">← ホームに戻る</button>
     <header className="mb-5">
-      <h1 className="text-2xl font-bold whitespace-nowrap">📅 予定カレンダー</h1>
-      <p className="mt-2 text-sm leading-6 text-gray-600">自分のライブ・参加ライブと、マッチングが成立した演奏・レッスン・レンタルなどの予定を月ごとに確認できます</p>
+      <h1 className="text-2xl font-bold whitespace-nowrap">📅 マイカレンダー</h1>
+      <p className="mt-2 text-sm leading-6 text-gray-600">自分のライブ・参加ライブと、マッチングが成立した演奏・レッスン・レンタルなどの予定を月ごとに確認できます。</p>
     </header>
     <section className="mb-5">
       <h2 className="text-lg font-bold">{formatDate(selectedDate)}の予定</h2>
@@ -134,7 +136,10 @@ export default function PerformerCalendarPage() {
       <div className="mt-3 flex flex-wrap gap-4 border-t border-gray-100 pt-3 text-xs text-gray-600"><span><i className="mr-1 inline-block h-2 w-2 rounded-full bg-purple-500"/>ライブ</span><span><i className="mr-1 inline-block h-2 w-2 rounded-full bg-emerald-500"/>演奏予定</span><span><i className="mr-1 inline-block h-2 w-2 rounded-full bg-amber-500"/>レッスン</span><span><i className="mr-1 inline-block h-2 w-2 rounded-full bg-sky-500"/>レンタル</span></div>
     </div>
     {error && <p role="alert" className="mt-4 rounded-xl bg-red-50 p-3 text-sm text-red-700">{error}</p>}
-    <p className="mt-6 text-xs leading-5 text-gray-500">今後の予定をiCalendar（.ics）形式で書き出せます。Googleカレンダーなどへの自動同期・双方向同期には対応していません。</p>
-    <button onClick={exportIcs} disabled={loading} className="mt-4 w-full rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-sm font-semibold text-blue-800 disabled:opacity-40">外部カレンダー用に書き出す</button>
+    {reminderToken && <div className="mt-6"><MatchReminderSettings token={reminderToken} /></div>}
+    <section className="mt-8 border-t border-gray-100 pt-6">
+      <p className="text-xs leading-5 text-gray-500">今後の予定をiCalendar（.ics）形式で書き出せます。Googleカレンダーなどへの自動同期・双方向同期には対応していません。</p>
+      <button onClick={exportIcs} disabled={loading} className="mt-4 w-full rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-sm font-semibold text-blue-800 disabled:opacity-40">外部カレンダー用に書き出す</button>
+    </section>
   </main>;
 }
