@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import liff from "@line/liff";
+import MatchReminderSettings from "@/components/MatchReminderSettings";
 
 type CalendarEvent = {
   id: string;
@@ -48,6 +49,7 @@ export default function FacilityCalendarPage() {
   const [selectedDate, setSelectedDate] = useState(today());
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [reminderToken, setReminderToken] = useState("");
 
   useEffect(() => {
     let alive = true;
@@ -62,6 +64,7 @@ export default function FacilityCalendarPage() {
         }
         const idToken = liff.getIDToken();
         if (!idToken) throw new Error("LINEの本人確認情報を取得できません。再ログインしてください。");
+        if (alive) setReminderToken(idToken);
         const response = await fetch("/api/facility/matches", {
           headers: { Authorization: `Bearer ${idToken}` },
           cache: "no-store",
@@ -114,6 +117,7 @@ export default function FacilityCalendarPage() {
         <h1 className="text-2xl font-bold">📅 マイカレンダー</h1>
         <p className="mt-2 text-sm leading-6 text-gray-600">マッチングが成立した演奏案件の予定を月ごとに確認できます。</p>
       </header>
+      {reminderToken && <MatchReminderSettings token={reminderToken} />}
       {loading ? <p className="py-8 text-center text-gray-500">読み込み中…</p> : (
         <>
           <section className="mb-5">
