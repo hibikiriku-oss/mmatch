@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import liff from "@line/liff";
+import MatchReminderSettings from "@/components/MatchReminderSettings";
 
 type CalendarEvent = {
   id: string;
@@ -43,6 +44,7 @@ export default function PerformerCalendarPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [selectedDate, setSelectedDate] = useState(todayInJapan());
+  const [reminderToken, setReminderToken] = useState("");
 
   useEffect(() => {
     let alive = true;
@@ -55,6 +57,7 @@ export default function PerformerCalendarPage() {
         const idToken = liff.getIDToken();
         const accessToken = liff.getAccessToken();
         if (!idToken || !accessToken) throw new Error("LINEの本人確認情報を取得できません。再ログインしてください。");
+        if (alive) setReminderToken(idToken);
         const [liveResponse, matchResponse, lessonResponse] = await Promise.all([
           fetch("/api/live-events?scope=personal", { headers: { Authorization: `Bearer ${idToken}` }, cache: "no-store" }),
           fetch("/api/performer/matches", { headers: { Authorization: `Bearer ${accessToken}` }, cache: "no-store" }),
@@ -123,6 +126,7 @@ export default function PerformerCalendarPage() {
       <h1 className="text-2xl font-bold whitespace-nowrap">📅 マイカレンダー</h1>
       <p className="mt-2 text-sm leading-6 text-gray-600">自分のライブ・参加ライブと、マッチングが成立した演奏・レッスン・レンタルなどの予定を月ごとに確認できます</p>
     </header>
+    {reminderToken && <MatchReminderSettings token={reminderToken} />}
     <section className="mb-5">
       <h2 className="text-lg font-bold">{formatDate(selectedDate)}の予定</h2>
       {loading ? <p className="py-6 text-center text-gray-500">読み込み中…</p> : selectedEvents.length === 0 ? <p className="mt-3 rounded-xl bg-gray-50 p-4 text-sm text-gray-500">この日の予定はありません。</p> : <div className="mt-3 space-y-3">{selectedEvents.map(event => <article key={event.id} className="rounded-2xl border border-gray-200 p-4"><div className="flex items-center gap-2"><span className={`rounded-full px-2 py-1 text-xs font-semibold ${event.kind === "live" ? "bg-purple-50 text-purple-700" : event.kind === "lesson" ? "bg-amber-50 text-amber-700" : event.kind === "rental" ? "bg-sky-50 text-sky-700" : "bg-emerald-50 text-emerald-700"}`}>{event.kind === "live" ? "ライブ" : event.kind === "lesson" ? "レッスン" : event.kind === "rental" ? "レンタル" : "演奏予定"}</span><span className="text-sm text-gray-600">{timeText(event.start)}{event.end ? `〜${timeText(event.end)}` : "〜"}</span></div><h3 className="mt-2 font-bold">{event.title}</h3>{event.place && <p className="mt-1 text-sm text-gray-600">📍 {event.place}</p>}<button onClick={() => router.push(event.detailPath)} className="mt-3 text-sm font-semibold text-blue-700">詳細を確認 →</button></article>)}</div>}
