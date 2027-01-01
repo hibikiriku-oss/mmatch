@@ -59,10 +59,10 @@ const menuLinks: Record<AccountRole, MenuLink[]> = {
   ],
   facility: [
     {
-      icon: "📅",
-      title: "予定カレンダー",
-      description: "マッチングが成立した演奏予定を確認できます。",
-      href: "/facility/calendar",
+      icon: "📋",
+      title: "マイイベント",
+      description: "登録したイベント・演奏依頼と過去の案件を確認できます。",
+      href: "/facility/requests",
     },
     {
       icon: "⭐",
