@@ -58,14 +58,14 @@ async function authenticate(request: NextRequest, caseType: CaseType) {
 async function authorizeCase(caseType: CaseType, caseId: string, userId: string) {
   if (caseType === "performance_request") {
     const { data: row, error } = await supabase.from("performance_requests")
-      .select("id,facility_id,request_type,deleted_at").eq("id", caseId).maybeSingle();
+      .select("id,facility_id,request_type,performance_date,deleted_at").eq("id", caseId).maybeSingle();
     if (error) throw error;
     if (!row || row.deleted_at) return { response: json({ error: "案件が見つかりません。" }, 404) };
     const { data: facility, error: facilityError } = await supabase.from("facilities")
       .select("user_id").eq("id", row.facility_id).maybeSingle();
     if (facilityError) throw facilityError;
     if (facility?.user_id !== userId) return { response: json({ error: "この案件を管理する権限がありません。" }, 403) };
-    return { category: row.request_type as string };
+    return { category: row.request_type as string, performanceDate: row.performance_date as string | null };
   }
 
   if (caseType === "live_event") {
@@ -150,6 +150,7 @@ export async function GET(
       caseType,
       caseId,
       caseCategory: owner.category,
+      performanceDate: "performanceDate" in owner ? owner.performanceDate : null,
       participants: (rows ?? []).map((row: any) => ({
         ...row,
         members: (row.participant_performer_ids ?? [])
