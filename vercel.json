@@ -1,34 +1,22 @@
 {
   "crons": [
-    {
-      "path": "/api/cron/auto-complete",
-      "schedule": "0 0 * * *"
-    },
-    {
-      "path": "/api/cron/expire-applications",
-      "schedule": "0 1 * * *"
-    },
-    {
-      "path": "/api/cron/line-notification-outbox",
-      "schedule": "0 2 * * *"
-    },
-    {
-      "path": "/api/cron/auto-complete-lessons",
-      "schedule": "0 3 * * *"
-    },
-    {
-      "path": "/api/cron/media-option-renewals",
-      "schedule": "5 15 * * *"
-    },
-    {
-      "path": "/api/cron/finalize-performance-requests",
-      "schedule": "10 15 * * *"
-    }
+    { "path": "/api/cron/auto-complete", "schedule": "0 0 * * *" },
+    { "path": "/api/cron/expire-applications", "schedule": "0 1 * * *" },
+    { "path": "/api/cron/line-notification-outbox", "schedule": "0 2 * * *" },
+    { "path": "/api/cron/auto-complete-lessons", "schedule": "0 3 * * *" },
+    { "path": "/api/cron/media-option-renewals", "schedule": "5 15 * * *" },
+    { "path": "/api/cron/finalize-performance-requests", "schedule": "10 15 * * *" }
   ],
   "schedules": {
     "live-event-settlement": {
       "schedule": "*/15 * * * *",
       "path": "/api/cron/finalize-live-events",
+      "requestMethod": "GET",
+      "jitter": 15
+    },
+    "match-reminders": {
+      "schedule": "*/15 * * * *",
+      "path": "/api/cron/match-reminders",
       "requestMethod": "GET",
       "jitter": 15
     }
