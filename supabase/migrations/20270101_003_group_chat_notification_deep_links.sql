@@ -37,6 +37,7 @@ SET search_path TO 'pg_catalog', 'public', 'pg_temp'
 AS $function$
 DECLARE
   v_scope_type text;
+  v_scope_id uuid;
   v_item_title text;
   v_sender_name text;
   v_message_preview text;
@@ -46,12 +47,13 @@ DECLARE
   v_alt_text text;
 BEGIN
   SELECT r.scope_type,
+         CASE WHEN r.scope_type = 'live_event' THEN r.live_event_id ELSE r.lesson_offer_id END,
          CASE
            WHEN r.scope_type = 'live_event' THEN le.title
            WHEN r.scope_type = 'lesson_offer' THEN lo.title
            ELSE NULL
          END
-  INTO v_scope_type, v_item_title
+  INTO v_scope_type, v_scope_id, v_item_title
   FROM public.group_chat_rooms r
   LEFT JOIN public.live_events le ON le.id = r.live_event_id
   LEFT JOIN public.lesson_offers lo ON lo.id = r.lesson_offer_id
@@ -90,16 +92,8 @@ BEGIN
     v_url := 'https://miniapp.line.me/' || v_liff_id ||
       CASE
         WHEN v_scope_type = 'live_event'
-          THEN '/performer/live-events/' || (
-            SELECT r.live_event_id::text
-            FROM public.group_chat_rooms r
-            WHERE r.id = NEW.room_id
-          ) || '/chat'
-        ELSE '/performer/lesson/' || (
-            SELECT r.lesson_offer_id::text
-            FROM public.group_chat_rooms r
-            WHERE r.id = NEW.room_id
-          ) || '/chat'
+          THEN '/performer/live-events/' || v_scope_id::text || '/chat'
+        ELSE '/performer/lesson/' || v_scope_id::text || '/chat'
       END;
   ELSE
     v_url := NULL;
