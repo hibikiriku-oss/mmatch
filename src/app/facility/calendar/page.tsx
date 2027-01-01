@@ -139,7 +139,7 @@ export default function FacilityCalendarPage() {
       <button type="button" onClick={() => router.push("/facility/home")} className="mb-3 text-sm text-blue-700">← ホームに戻る</button>
       <header className="mb-5">
         <h1 className="text-2xl font-bold">📅 マイカレンダー</h1>
-        <p className="mt-2 text-sm leading-6 text-gray-600">施設が登録した案件と、マッチングが成立した案件を月ごとに確認できます。</p>
+        <p className="mt-2 text-sm leading-6 text-gray-600">募集を登録した案件と、マッチングが成立した案件を月ごとに確認できます。</p>
       </header>
       {loading ? <p className="py-8 text-center text-gray-500">読み込み中…</p> : (
         <>
@@ -181,7 +181,7 @@ export default function FacilityCalendarPage() {
         </>
       )}
       {error && <p role="alert" className="mt-4 rounded-xl bg-red-50 p-3 text-sm text-red-700">{error}</p>}
-      {reminderToken && <div className="mt-6"><MatchReminderSettings token={reminderToken} /></div>}
+      {reminderToken && <div className="mt-6"><MatchReminderSettings token={reminderToken} description="募集した案件とマッチングした案件の当日にLINEでお知らせします。" /></div>}
       <section className="mt-8 border-t border-gray-100 pt-6">
         <p className="text-xs leading-5 text-gray-500">今後の予定をiCalendar（.ics）形式で書き出せます。Googleカレンダーなどへの自動同期・双方向同期には対応していません。</p>
         <button type="button" onClick={exportIcs} disabled={loading} className="mt-4 w-full rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-sm font-semibold text-blue-800 disabled:opacity-40">外部カレンダー用に書き出す</button>
