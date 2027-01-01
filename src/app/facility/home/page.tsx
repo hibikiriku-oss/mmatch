@@ -343,24 +343,16 @@ export default function FacilityHomePage() {
           </p>
 
           <div className="grid grid-cols-2 gap-3">
-            {/* 自分の依頼 */}
+            {/* マイカレンダー */}
             <button
               type="button"
-              onClick={() =>
-                router.push("/facility/requests")
-              }
+              onClick={() => router.push("/facility/calendar")}
               className="bg-white border border-gray-200 rounded-2xl p-4 text-left shadow-sm active:scale-[0.99] transition"
             >
-              <div className="text-2xl">
-                📋
-              </div>
-
-              <div className="font-bold text-gray-900 mt-3">
-                マイイベント
-              </div>
-
+              <div className="text-2xl">📅</div>
+              <div className="font-bold text-gray-900 mt-3">マイカレンダー</div>
               <p className="text-xs text-gray-500 mt-1 leading-relaxed">
-                これからの予定・過去の案件を確認できます
+                マッチングが成立した案件の予定を確認できます
               </p>
             </button>
 
