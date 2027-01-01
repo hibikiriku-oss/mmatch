@@ -916,7 +916,7 @@ export default function LessonDetailPage() {
           <button type="button"
             onClick={() => router.push(`/participant-management/lesson_offer/${encodeURIComponent(offer.id)}?returnTo=${encodeURIComponent(`/performer/lesson/${offer.id}`)}`)}
             className="w-full rounded-xl border-2 border-blue-300 bg-blue-50 px-4 py-3.5 text-sm font-bold text-blue-800 shadow-sm">
-            👥 参加者リスト・当日参加QR
+            👥 参加者リスト・当日QRチケット
           </button>
 
           <section className="space-y-4 rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">

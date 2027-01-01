@@ -115,7 +115,7 @@ export default function PerformerLiveEventDetailPage() {
             <button type="button"
               onClick={() => router.push(`/participant-management/live_event/${encodeURIComponent(event.id)}?returnTo=${encodeURIComponent(`/performer/live-events/${event.id}`)}`)}
               className="w-full rounded-xl border-2 border-blue-300 bg-blue-50 px-4 py-3.5 text-sm font-bold text-blue-800 shadow-sm">
-              👥 参加者リスト・当日参加QR
+              👥 参加者リスト・当日QRチケット
             </button>
           )}
           {event.is_mine && ["open", "closed"].includes(event.status) && <button type="button" onClick={() => router.push(`/performer/live-events?mode=host&edit=${encodeURIComponent(event.id)}`)} className="w-full rounded-xl bg-blue-700 px-4 py-3 font-bold text-white">このライブを編集</button>}

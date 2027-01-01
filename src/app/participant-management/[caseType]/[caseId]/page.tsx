@@ -43,8 +43,8 @@ export default function ParticipantManagementPage() {
           ← 案件詳細に戻る
         </button>
         <header className="rounded-2xl border border-gray-200 bg-white p-5">
-          <h1 className="text-xl font-bold text-gray-900">参加者リスト・当日参加QR</h1>
-          <p className="mt-2 text-sm leading-6 text-gray-600">参加者の出欠・入金確認と、当日参加用QRコードをまとめて管理できます。</p>
+          <h1 className="text-xl font-bold text-gray-900">参加者リスト・当日QRチケット</h1>
+          <p className="mt-2 text-sm leading-6 text-gray-600">参加者の出欠・入金確認と、当日QRチケットをまとめて管理できます。</p>
         </header>
         <ParticipantManagementPanel caseType={caseType} caseId={caseId} />
       </div>

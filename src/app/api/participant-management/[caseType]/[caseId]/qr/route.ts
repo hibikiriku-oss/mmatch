@@ -99,14 +99,14 @@ export async function POST(request: NextRequest, context: { params: Promise<{ ca
       p_actor_user_id: auth.userId,
     });
     if (error) {
-      console.error("同日QR発行RPCエラー:", error.code ?? "UNKNOWN");
+      console.error("当日QRチケット発行RPCエラー:", error.code ?? "UNKNOWN");
       return json({ error: "この案件ではQRを発行できません。募集状態と管理権限を確認してください。" }, 400);
     }
     const joinUrl = new URL(`https://miniapp.line.me/${liffId}/qr/${token}`);
     return json({ success: true, tokenId, joinUrl: joinUrl.toString() });
   } catch (error) {
-    console.error("同日QR発行エラー:", error instanceof Error ? error.name : "UNKNOWN");
-    return json({ error: "同日参加QRを発行できませんでした。" }, 500);
+    console.error("当日QRチケット発行エラー:", error instanceof Error ? error.name : "UNKNOWN");
+    return json({ error: "当日QRチケットを発行できませんでした。" }, 500);
   }
 }
 
@@ -129,7 +129,7 @@ export async function DELETE(request: NextRequest, context: { params: Promise<{ 
     if (error) throw error;
     return json({ success: true, revoked: Boolean(data) });
   } catch (error) {
-    console.error("同日QR失効エラー:", error instanceof Error ? error.name : "UNKNOWN");
-    return json({ error: "同日参加QRを失効できませんでした。" }, 500);
+    console.error("当日QRチケット無効化エラー:", error instanceof Error ? error.name : "UNKNOWN");
+    return json({ error: "当日QRチケットを無効にできませんでした。" }, 500);
   }
 }

@@ -86,32 +86,10 @@ export default function ParticipantManagementPanel({ caseType, caseId }: Props) 
         { method: "POST", headers: { Authorization: `Bearer ${token}` }, cache: "no-store" },
       );
       const data = await response.json();
-      if (!response.ok) throw new Error(data.error || "同日参加QRを発行できませんでした。");
+      if (!response.ok) throw new Error(data.error || "当日QRチケットを発行できませんでした。");
       setQrUrl(data.joinUrl);
     } catch (e) {
       setError(e instanceof Error ? e.message : "同日参加QRを発行できませんでした。");
-    } finally {
-      setQrBusy(false);
-    }
-  }
-
-  async function revokeQr() {
-    if (qrBusy) return;
-    setQrBusy(true);
-    setError("");
-    setNotice("");
-    try {
-      const token = await getToken();
-      const response = await fetch(
-        `/api/participant-management/${caseType}/${encodeURIComponent(caseId)}/qr`,
-        { method: "DELETE", headers: { Authorization: `Bearer ${token}` }, cache: "no-store" },
-      );
-      const data = await response.json();
-      if (!response.ok) throw new Error(data.error || "同日参加QRを失効できませんでした。");
-      setQrUrl("");
-      setNotice(data.revoked ? "同日参加QRを無効にしました。" : "有効なQRはありません。");
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "同日参加QRを失効できませんでした。");
     } finally {
       setQrBusy(false);
     }
@@ -189,31 +167,23 @@ export default function ParticipantManagementPanel({ caseType, caseId }: Props) 
         <div className="mt-4 rounded-xl border border-teal-200 bg-teal-50 p-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h3 className="font-bold text-teal-900">同日参加QR</h3>
+              <h3 className="font-bold text-teal-900">当日QRチケット</h3>
               <p className="mt-1 text-xs text-teal-800">読み取った演奏者は主催者の承認なしで参加確定します。</p>
             </div>
-            <button type="button" onClick={() => void issueQr()} disabled={qrBusy}
-              className="rounded-lg bg-teal-700 px-3 py-2 text-sm font-bold text-white disabled:opacity-50">
-              {qrBusy ? "処理中…" : qrUrl ? "QRを再発行" : "QRを発行"}
-            </button>
+            {!qrUrl && (
+              <button type="button" onClick={() => void issueQr()} disabled={qrBusy}
+                className="rounded-lg bg-teal-700 px-3 py-2 text-sm font-bold text-white disabled:opacity-50">
+                {qrBusy ? "発行中…" : "当日QRチケットを発行"}
+              </button>
+            )}
           </div>
-          {!qrUrl && (
-            <button type="button" onClick={() => void revokeQr()} disabled={qrBusy}
-              className="mt-3 rounded-lg border border-red-300 bg-white px-3 py-2 text-sm font-semibold text-red-700 disabled:opacity-50">
-              発行済みQRを無効にする
-            </button>
-          )}
           {qrUrl && (
             <div className="mt-4 flex flex-col items-center rounded-lg bg-white p-3">
               <QRCode value={qrUrl} size={240} />
               <p className="mt-2 break-all text-center text-xs text-gray-500">{qrUrl}</p>
-              <button type="button" onClick={() => void revokeQr()} disabled={qrBusy}
-                className="mt-3 rounded-lg border border-red-300 px-3 py-2 text-sm font-semibold text-red-700 disabled:opacity-50">
-                QRを無効にする
-              </button>
             </div>
           )}
-          <p className="mt-3 text-xs leading-5 text-teal-900">再発行すると以前のQRは無効になります。QR参加者は本人からキャンセル・再参加できません。</p>
+          <p className="mt-3 text-xs leading-5 text-teal-900">QRを表示したまま参加者に読み取ってもらってください。ページを再読み込みした場合は、新しい当日QRチケットを発行してください。QR参加者は本人からキャンセル・再参加できません。</p>
         </div>
       )}
       {loading ? (
@@ -236,7 +206,7 @@ export default function ParticipantManagementPanel({ caseType, caseId }: Props) 
                   <p className="mt-1 text-xs text-gray-500">
                     {participant.participation_type === "band" ? "バンド参加・1組単位で管理" : "個人参加"}
                     {" · "}
-                    {participant.source_type === "same_day_qr" ? "同日QR参加" : "通常参加"}
+                    {participant.source_type === "same_day_qr" ? "当日QRチケット経由" : "通常参加"}
                   </p>
                 </div>
               </div>
@@ -264,7 +234,7 @@ export default function ParticipantManagementPanel({ caseType, caseId }: Props) 
               )}
               {participant.source_type === "same_day_qr" && (
                 <div className="mt-4 rounded-lg border border-amber-200 bg-amber-50 p-3">
-                  <p className="text-xs font-semibold text-amber-900">同日QR参加の例外キャンセル</p>
+                  <p className="text-xs font-semibold text-amber-900">当日QRチケット参加の例外キャンセル</p>
                   <textarea
                     value={cancelReasons[participant.id] || ""}
                     onChange={(event) => setCancelReasons((current) => ({ ...current, [participant.id]: event.target.value.slice(0, 500) }))}

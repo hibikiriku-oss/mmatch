@@ -504,7 +504,7 @@ async function handleCancelEvent() {
                 <button type="button"
                   onClick={() => router.push(`/participant-management/performance_request/${encodeURIComponent(request.id)}?returnTo=${encodeURIComponent(`/facility/requests/${request.id}`)}`)}
                   className="mt-4 w-full rounded-xl border-2 border-blue-300 bg-white px-3 py-3 text-sm font-bold text-blue-800 shadow-sm hover:bg-blue-50">
-                  👥 参加者リスト・当日参加QR
+                  👥 参加者リスト・当日QRチケット
                 </button>
               </div>
             )}
@@ -514,7 +514,7 @@ async function handleCancelEvent() {
                 <button type="button"
                   onClick={() => router.push(`/participant-management/performance_request/${encodeURIComponent(request.id)}?returnTo=${encodeURIComponent(`/facility/requests/${request.id}`)}`)}
                   className="mt-3 w-full rounded-xl border-2 border-blue-300 bg-white px-3 py-3 text-sm font-bold text-blue-800 shadow-sm hover:bg-blue-50">
-                  👥 参加者リスト・当日参加QR
+                  👥 参加者リスト・当日QRチケット
                 </button>
               </div>
             )}
