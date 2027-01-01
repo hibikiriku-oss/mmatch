@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import liff from "@line/liff";
 import MatchReminderSettings from "@/components/MatchReminderSettings";
+import { downloadCalendarIcs } from "@/lib/calendar-ics";
 
 type CalendarEvent = {
   id: string;
@@ -34,8 +35,6 @@ const todayInJapan = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/To
 const monthKey = (date: Date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`;
 const formatDate = (value: string) => new Date(`${value}T00:00:00+09:00`).toLocaleDateString("ja-JP", { timeZone: "Asia/Tokyo", month: "long", day: "numeric", weekday: "short" });
 const timeText = (value: string) => value?.slice(0, 5) || "時間未設定";
-const escapeIcs = (value: string) => value.replace(/\\/g, "\\\\").replace(/\n/g, "\\n").replace(/,/g, "\\,").replace(/;/g, "\\;");
-const icsDate = (date: string, time: string) => `${date.replace(/-/g, "")}T${time.replace(/:/g, "").slice(0, 4)}00`;
 
 export default function PerformerCalendarPage() {
   const router = useRouter();
@@ -101,23 +100,23 @@ export default function PerformerCalendarPage() {
   const moveMonth = useCallback((amount: number) => setMonth(current => new Date(current.getFullYear(), current.getMonth() + amount, 1)), []);
 
   const exportIcs = () => {
-    const upcoming = events.filter(e => e.date >= todayInJapan());
-    if (!upcoming.length) { setError("書き出せる今後の予定がありません。"); return; }
-    const lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//MMatch//Calendar//JA", "CALSCALE:GREGORIAN", "METHOD:PUBLISH"];
-    for (const event of upcoming) {
-      const start = icsDate(event.date, event.start);
-      const endTime = event.end || (() => { const [hour, minute] = event.start.split(":").map(Number); const total = (hour * 60 + minute + 60) % (24 * 60); return `${String(Math.floor(total / 60)).padStart(2, "0")}:${String(total % 60).padStart(2, "0")}`; })();
-      const end = icsDate(event.date, endTime);
-      lines.push("BEGIN:VEVENT", `UID:${escapeIcs(event.id)}@hakotohito`, `DTSTAMP:${new Date().toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "")}`,
-        `DTSTART;TZID=Asia/Tokyo:${start}`, `DTEND;TZID=Asia/Tokyo:${end}`, `SUMMARY:${escapeIcs(event.title)}`,
-        `LOCATION:${escapeIcs(event.place)}`, `DESCRIPTION:${event.kind === "live" ? "ライブ募集" : "成立した演奏予定"}`, "END:VEVENT");
+    const upcoming = events.filter(event => event.date >= todayInJapan());
+    if (!upcoming.length) {
+      setError("書き出せる今後の予定がありません。");
+      return;
     }
-    lines.push("END:VCALENDAR");
-    const blob = new Blob(["\uFEFF" + lines.join("\r\n")], { type: "text/calendar;charset=utf-8" });
-    const url = URL.createObjectURL(blob); const anchor = document.createElement("a");
-    anchor.href = url; anchor.download = `mmatch-calendar-${monthKey(month)}.ics`;
-    document.body.appendChild(anchor); anchor.click(); anchor.remove();
-    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    downloadCalendarIcs(
+      upcoming.map(event => ({
+        id: event.id,
+        title: event.title,
+        date: event.date,
+        start: event.start,
+        end: event.end,
+        place: event.place,
+        description: event.kind === "live" ? "ライブ募集" : event.kind === "lesson" ? "レッスン" : event.kind === "rental" ? "レンタル" : "成立した演奏予定",
+      })),
+      `mmatch-calendar-${monthKey(month)}.ics`,
+    );
   };
 
   return <main className="mx-auto min-h-screen max-w-3xl px-4 py-6 text-gray-900">
@@ -126,7 +125,6 @@ export default function PerformerCalendarPage() {
       <h1 className="text-2xl font-bold whitespace-nowrap">📅 マイカレンダー</h1>
       <p className="mt-2 text-sm leading-6 text-gray-600">自分のライブ・参加ライブと、マッチングが成立した演奏・レッスン・レンタルなどの予定を月ごとに確認できます</p>
     </header>
-    {reminderToken && <MatchReminderSettings token={reminderToken} />}
     <section className="mb-5">
       <h2 className="text-lg font-bold">{formatDate(selectedDate)}の予定</h2>
       {loading ? <p className="py-6 text-center text-gray-500">読み込み中…</p> : selectedEvents.length === 0 ? <p className="mt-3 rounded-xl bg-gray-50 p-4 text-sm text-gray-500">この日の予定はありません。</p> : <div className="mt-3 space-y-3">{selectedEvents.map(event => <article key={event.id} className="rounded-2xl border border-gray-200 p-4"><div className="flex items-center gap-2"><span className={`rounded-full px-2 py-1 text-xs font-semibold ${event.kind === "live" ? "bg-purple-50 text-purple-700" : event.kind === "lesson" ? "bg-amber-50 text-amber-700" : event.kind === "rental" ? "bg-sky-50 text-sky-700" : "bg-emerald-50 text-emerald-700"}`}>{event.kind === "live" ? "ライブ" : event.kind === "lesson" ? "レッスン" : event.kind === "rental" ? "レンタル" : "演奏予定"}</span><span className="text-sm text-gray-600">{timeText(event.start)}{event.end ? `〜${timeText(event.end)}` : "〜"}</span></div><h3 className="mt-2 font-bold">{event.title}</h3>{event.place && <p className="mt-1 text-sm text-gray-600">📍 {event.place}</p>}<button onClick={() => router.push(event.detailPath)} className="mt-3 text-sm font-semibold text-blue-700">詳細を確認 →</button></article>)}</div>}
@@ -140,5 +138,6 @@ export default function PerformerCalendarPage() {
     {error && <p role="alert" className="mt-4 rounded-xl bg-red-50 p-3 text-sm text-red-700">{error}</p>}
     <p className="mt-6 text-xs leading-5 text-gray-500">今後の予定をiCalendar（.ics）形式で書き出せます。Googleカレンダーなどへの自動同期・双方向同期には対応していません。</p>
     <button onClick={exportIcs} disabled={loading} className="mt-4 w-full rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-sm font-semibold text-blue-800 disabled:opacity-40">外部カレンダー用に書き出す</button>
+    {reminderToken && <div className="mt-6"><MatchReminderSettings token={reminderToken} /></div>}
   </main>;
 }
