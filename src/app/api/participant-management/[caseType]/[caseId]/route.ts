@@ -58,37 +58,37 @@ async function authenticate(request: NextRequest, caseType: CaseType) {
 async function authorizeCase(caseType: CaseType, caseId: string, userId: string) {
   if (caseType === "performance_request") {
     const { data: row, error } = await supabase.from("performance_requests")
-      .select("id,facility_id,request_type,deleted_at").eq("id", caseId).maybeSingle();
+      .select("id,facility_id,request_type,performance_date,deleted_at").eq("id", caseId).maybeSingle();
     if (error) throw error;
     if (!row || row.deleted_at) return { response: json({ error: "案件が見つかりません。" }, 404) };
     const { data: facility, error: facilityError } = await supabase.from("facilities")
       .select("user_id").eq("id", row.facility_id).maybeSingle();
     if (facilityError) throw facilityError;
     if (facility?.user_id !== userId) return { response: json({ error: "この案件を管理する権限がありません。" }, 403) };
-    return { category: row.request_type as string };
+    return { category: row.request_type as string, performanceDate: row.performance_date as string | null };
   }
 
   if (caseType === "live_event") {
     const { data: row, error } = await supabase.from("live_events")
-      .select("id,host_performer_id,status").eq("id", caseId).maybeSingle();
+      .select("id,host_performer_id,status,event_date").eq("id", caseId).maybeSingle();
     if (error) throw error;
     if (!row) return { response: json({ error: "ライブ募集が見つかりません。" }, 404) };
     const { data: host, error: hostError } = await supabase.from("performers")
       .select("user_id").eq("id", row.host_performer_id).maybeSingle();
     if (hostError) throw hostError;
     if (host?.user_id !== userId) return { response: json({ error: "このライブを管理する権限がありません。" }, 403) };
-    return { category: "performer_live_event" };
+    return { category: "performer_live_event", performanceDate: row.event_date as string | null };
   }
 
   const { data: row, error } = await supabase.from("lesson_offers")
-    .select("id,performer_id,status").eq("id", caseId).maybeSingle();
+    .select("id,performer_id,status,lesson_date").eq("id", caseId).maybeSingle();
   if (error) throw error;
   if (!row) return { response: json({ error: "レッスン募集が見つかりません。" }, 404) };
   const { data: teacher, error: teacherError } = await supabase.from("performers")
     .select("user_id").eq("id", row.performer_id).maybeSingle();
   if (teacherError) throw teacherError;
   if (teacher?.user_id !== userId) return { response: json({ error: "このレッスンを管理する権限がありません。" }, 403) };
-  return { category: "lesson" };
+  return { category: "lesson", performanceDate: row.lesson_date as string | null };
 }
 
 async function recordProxyAudit(proxyContext: Awaited<ReturnType<typeof getProxyOperationContext>>, request: NextRequest, action: string, caseId: string, participantId?: string) {
@@ -150,6 +150,7 @@ export async function GET(
       caseType,
       caseId,
       caseCategory: owner.category,
+      performanceDate: "performanceDate" in owner ? owner.performanceDate : null,
       participants: (rows ?? []).map((row: any) => ({
         ...row,
         members: (row.participant_performer_ids ?? [])
