@@ -21,7 +21,7 @@ export function downloadCalendarIcs(events: CalendarExportItem[], filename: stri
     "CALSCALE:GREGORIAN",
     "METHOD:PUBLISH",
   ];
-  const stamp = new Date().toISOString().replace(/[-:]/g, "").replace(/\\.\\d{3}/, "");
+  const stamp = new Date().toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
 
   for (const event of events) {
     const [hour, minute] = event.start.split(":").map(Number);
@@ -41,7 +41,7 @@ export function downloadCalendarIcs(events: CalendarExportItem[], filename: stri
   }
 
   lines.push("END:VCALENDAR");
-  const blob = new Blob(["\\uFEFF" + lines.join("\\r\\n")], {
+  const blob = new Blob(["\uFEFF" + lines.join("\r\n")], {
     type: "text/calendar;charset=utf-8",
   });
   const url = URL.createObjectURL(blob);
