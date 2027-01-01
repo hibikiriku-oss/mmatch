@@ -352,7 +352,7 @@ export default function FacilityHomePage() {
               <div className="text-2xl">📅</div>
               <div className="font-bold text-gray-900 mt-3">マイカレンダー</div>
               <p className="text-xs text-gray-500 mt-1 leading-relaxed">
-                マッチングが成立した案件の予定を確認できます
+                登録した案件やマッチングが成立した案件の予定を確認できます
               </p>
             </button>
 
