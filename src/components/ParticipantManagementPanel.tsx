@@ -89,7 +89,7 @@ export default function ParticipantManagementPanel({ caseType, caseId }: Props) 
       if (!response.ok) throw new Error(data.error || "当日QRチケットを発行できませんでした。");
       setQrUrl(data.joinUrl);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "同日参加QRを発行できませんでした。");
+      setError(e instanceof Error ? e.message : "当日QRチケットを発行できませんでした。");
     } finally {
       setQrBusy(false);
     }
