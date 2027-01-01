@@ -325,6 +325,7 @@ export async function GET(
     return privateJson({
       match: {
         ...publicMatchFields,
+        case_id: match.request_id,
         performance_requests: publicPerformanceRequest,
         performers: publicPerformer,
       },

@@ -8,6 +8,7 @@ import OperationResultModal from "@/components/OperationResultModal";
 
 type Match = {
   id: string;
+  case_id: string;
   matched_at: string;
   status: string;
   performance_status: "scheduled" | "completed" | "cancelled";
@@ -581,6 +582,12 @@ export default function FacilityMatchDetailPage() {
             </section>
           )}
 
+          <button type="button"
+            onClick={() => router.push(`/participant-management/performance_request/${encodeURIComponent(match.case_id)}?returnTo=${encodeURIComponent(`/facility/matches/${matchId}`)}`)}
+            className="mt-6 w-full rounded-xl border-2 border-blue-300 bg-blue-50 px-4 py-3.5 text-sm font-bold text-blue-800 shadow-sm">
+            👥 参加者リスト・当日QRチケット
+          </button>
+
           <section className="mt-8 bg-gray-50 rounded-2xl p-5 border">
             <h2 className="text-lg font-bold">🎵 演奏状況</h2>
 
@@ -965,6 +972,7 @@ export default function FacilityMatchDetailPage() {
               </div>
             )}
           </section>
+
         </div>
       </div>
       <OperationResultModal open={operationResult !== null} kind={operationResult?.kind ?? "success"} title={operationResult?.title ?? ""} message={operationResult?.message ?? ""} onClose={() => setOperationResult(null)} />

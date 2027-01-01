@@ -501,6 +501,21 @@ async function handleCancelEvent() {
                 <p className="mt-1 text-xs leading-5 text-blue-800">
                   個人応募・バンド応募ともに、マッチング成立1件を1組として数えます。募集期限終了時に最低開催組数に達していない場合は中止されます。
                 </p>
+                <button type="button"
+                  onClick={() => router.push(`/participant-management/performance_request/${encodeURIComponent(request.id)}?returnTo=${encodeURIComponent(`/facility/requests/${request.id}`)}`)}
+                  className="mt-4 w-full rounded-xl border-2 border-blue-300 bg-white px-3 py-3 text-sm font-bold text-blue-800 shadow-sm hover:bg-blue-50">
+                  👥 参加者リスト・当日QRチケット
+                </button>
+              </div>
+            )}
+            {request.request_type === "rental" && (
+              <div className="rounded-xl border border-blue-100 bg-blue-50 p-4">
+                <p className="text-sm font-bold text-blue-900">参加者管理</p>
+                <button type="button"
+                  onClick={() => router.push(`/participant-management/performance_request/${encodeURIComponent(request.id)}?returnTo=${encodeURIComponent(`/facility/requests/${request.id}`)}`)}
+                  className="mt-3 w-full rounded-xl border-2 border-blue-300 bg-white px-3 py-3 text-sm font-bold text-blue-800 shadow-sm hover:bg-blue-50">
+                  👥 参加者リスト・当日QRチケット
+                </button>
               </div>
             )}
 
@@ -724,7 +739,9 @@ async function handleCancelEvent() {
           </section>
         )}
 
-{/* イベント全体のキャンセル */}
+
+
+        {/* イベント全体のキャンセル */}
 {["live", "festival", "session", "rental"].includes(
   request.request_type
 ) &&

@@ -356,11 +356,11 @@ export default function FacilityHomePage() {
               </div>
 
               <div className="font-bold text-gray-900 mt-3">
-                自分の依頼
+                マイイベント
               </div>
 
               <p className="text-xs text-gray-500 mt-1 leading-relaxed">
-                登録した依頼内容を管理できます
+                これからの予定・過去の案件を確認できます
               </p>
             </button>
 
