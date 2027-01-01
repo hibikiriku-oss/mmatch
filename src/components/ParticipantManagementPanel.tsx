@@ -31,6 +31,7 @@ type Props = { caseType: CaseType; caseId: string };
 export default function ParticipantManagementPanel({ caseType, caseId }: Props) {
   const [participants, setParticipants] = useState<Participant[]>([]);
   const [caseCategory, setCaseCategory] = useState("");
+  const [performanceDate, setPerformanceDate] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [savingId, setSavingId] = useState<string | null>(null);
   const [error, setError] = useState("");
@@ -41,6 +42,8 @@ export default function ParticipantManagementPanel({ caseType, caseId }: Props) 
   const [cancelReasons, setCancelReasons] = useState<Record<string, string>>({});
   const isSession = caseType === "performance_request" && caseCategory === "session";
   const qrAllowed = caseType !== "performance_request" || ["live", "festival", "session", "rental"].includes(caseCategory);
+  const todayInJapan = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Tokyo", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+  const qrExpired = caseType === "performance_request" && Boolean(performanceDate) && performanceDate! < todayInJapan;
 
   const getToken = useCallback(async () => {
     const token = liff.getIDToken();
@@ -58,6 +61,7 @@ export default function ParticipantManagementPanel({ caseType, caseId }: Props) 
     if (!response.ok) throw new Error(data.error || "参加者管理情報を取得できませんでした。");
     setParticipants(data.participants ?? []);
     setCaseCategory(data.caseCategory ?? "");
+    setPerformanceDate(data.performanceDate ?? null);
   }, [caseId, caseType, getToken]);
 
   useEffect(() => {
@@ -170,14 +174,16 @@ export default function ParticipantManagementPanel({ caseType, caseId }: Props) 
               <h3 className="font-bold text-teal-900">当日QRチケット</h3>
               <p className="mt-1 text-xs text-teal-800">読み取った演奏者は主催者の承認なしで参加確定します。</p>
             </div>
-            {!qrUrl && (
+            {!qrExpired && !qrUrl && (
               <button type="button" onClick={() => void issueQr()} disabled={qrBusy}
                 className="rounded-lg bg-teal-700 px-3 py-2 text-sm font-bold text-white disabled:opacity-50">
                 {qrBusy ? "発行中…" : "当日QRチケットを発行"}
               </button>
             )}
           </div>
-          {qrUrl && (
+          {qrExpired ? (
+            <p className="mt-3 rounded-lg bg-white/80 p-3 text-sm leading-6 text-gray-700">開催日を過ぎているため、当日QRチケットは発行できません。参加者リストと出欠・入金確認は引き続きご利用いただけます。</p>
+          ) : qrUrl && (
             <div className="mt-4 flex flex-col items-center rounded-lg bg-white p-3">
               <QRCode value={qrUrl} size={240} />
               <p className="mt-2 break-all text-center text-xs text-gray-500">{qrUrl}</p>
