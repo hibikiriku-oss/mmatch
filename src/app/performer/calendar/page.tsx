@@ -136,8 +136,10 @@ export default function PerformerCalendarPage() {
       <div className="mt-3 flex flex-wrap gap-4 border-t border-gray-100 pt-3 text-xs text-gray-600"><span><i className="mr-1 inline-block h-2 w-2 rounded-full bg-purple-500"/>ライブ</span><span><i className="mr-1 inline-block h-2 w-2 rounded-full bg-emerald-500"/>演奏予定</span><span><i className="mr-1 inline-block h-2 w-2 rounded-full bg-amber-500"/>レッスン</span><span><i className="mr-1 inline-block h-2 w-2 rounded-full bg-sky-500"/>レンタル</span></div>
     </div>
     {error && <p role="alert" className="mt-4 rounded-xl bg-red-50 p-3 text-sm text-red-700">{error}</p>}
-    <p className="mt-6 text-xs leading-5 text-gray-500">今後の予定をiCalendar（.ics）形式で書き出せます。Googleカレンダーなどへの自動同期・双方向同期には対応していません。</p>
-    <button onClick={exportIcs} disabled={loading} className="mt-4 w-full rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-sm font-semibold text-blue-800 disabled:opacity-40">外部カレンダー用に書き出す</button>
     {reminderToken && <div className="mt-6"><MatchReminderSettings token={reminderToken} /></div>}
+    <section className="mt-8 border-t border-gray-100 pt-6">
+      <p className="text-xs leading-5 text-gray-500">今後の予定をiCalendar（.ics）形式で書き出せます。Googleカレンダーなどへの自動同期・双方向同期には対応していません。</p>
+      <button onClick={exportIcs} disabled={loading} className="mt-4 w-full rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-sm font-semibold text-blue-800 disabled:opacity-40">外部カレンダー用に書き出す</button>
+    </section>
   </main>;
 }
