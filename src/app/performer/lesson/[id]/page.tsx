@@ -8,7 +8,6 @@ import { useParams, useRouter } from "next/navigation";
 import { LESSON_FEATURE_ENABLED } from "@/lib/feature-flags";
 import liff from "@line/liff";
 import OperationResultModal from "@/components/OperationResultModal";
-import ParticipantManagementPanel from "@/components/ParticipantManagementPanel";
 
 type Performer = {
   id: string;
@@ -914,7 +913,11 @@ export default function LessonDetailPage() {
             )}
           </section>
 
-          <ParticipantManagementPanel caseType="lesson_offer" caseId={offer.id} />
+          <button type="button"
+            onClick={() => router.push(`/participant-management/lesson_offer/${encodeURIComponent(offer.id)}?returnTo=${encodeURIComponent(`/performer/lesson/${offer.id}`)}`)}
+            className="w-full rounded-xl border-2 border-blue-300 bg-blue-50 px-4 py-3.5 text-sm font-bold text-blue-800 shadow-sm">
+            👥 参加者リスト・当日参加QR
+          </button>
 
           <section className="space-y-4 rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
             <div className="flex items-start justify-between gap-3">

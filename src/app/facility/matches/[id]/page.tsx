@@ -5,7 +5,6 @@ import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import liff from "@line/liff";
 import OperationResultModal from "@/components/OperationResultModal";
-import ParticipantManagementPanel from "@/components/ParticipantManagementPanel";
 
 type Match = {
   id: string;
@@ -583,6 +582,12 @@ export default function FacilityMatchDetailPage() {
             </section>
           )}
 
+          <button type="button"
+            onClick={() => router.push(`/participant-management/performance_request/${encodeURIComponent(match.case_id)}?returnTo=${encodeURIComponent(`/facility/matches/${matchId}`)}`)}
+            className="mt-6 w-full rounded-xl border-2 border-blue-300 bg-blue-50 px-4 py-3.5 text-sm font-bold text-blue-800 shadow-sm">
+            👥 参加者リスト・当日参加QR
+          </button>
+
           <section className="mt-8 bg-gray-50 rounded-2xl p-5 border">
             <h2 className="text-lg font-bold">🎵 演奏状況</h2>
 
@@ -967,7 +972,7 @@ export default function FacilityMatchDetailPage() {
               </div>
             )}
           </section>
-          <ParticipantManagementPanel caseType="performance_request" caseId={match.case_id} />
+
         </div>
       </div>
       <OperationResultModal open={operationResult !== null} kind={operationResult?.kind ?? "success"} title={operationResult?.title ?? ""} message={operationResult?.message ?? ""} onClose={() => setOperationResult(null)} />

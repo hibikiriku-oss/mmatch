@@ -536,10 +536,8 @@ facility.avatar_type !== undefined ? (
           </div>
         )}
 
-        <div className="mt-4 border-t border-gray-100 pt-3 text-right">
-          <span className="text-sm font-bold text-gray-500">
-            詳細を見る →
-          </span>
+        <div className="mt-4 w-full rounded-xl border-2 border-blue-300 bg-blue-50 px-4 py-3.5 text-center text-sm font-bold text-blue-800 shadow-sm">
+          マッチング詳細を見る →
         </div>
       </button>
     );

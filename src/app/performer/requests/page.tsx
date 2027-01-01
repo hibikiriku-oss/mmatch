@@ -1036,10 +1036,8 @@ export default function PerformerRequestsPage() {
                         </div>
                       )}
 
-                    <div className="mt-4 flex items-center justify-end border-t border-gray-100 pt-3">
-                      <span className="text-sm font-semibold text-gray-500">
-                        詳細を見る →
-                      </span>
+                    <div className="mt-4 w-full rounded-xl border-2 border-blue-300 bg-blue-50 px-4 py-3.5 text-center text-sm font-bold text-blue-800 shadow-sm">
+                      案件詳細を見る →
                     </div>
                   </button>
                 );

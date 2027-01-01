@@ -402,10 +402,8 @@ export default function FacilityMatchesPage() {
           </div>
         )}
 
-        <div className="mt-5 pt-4 border-t text-center">
-          <span className="text-sm font-bold text-gray-600">
-            マッチング詳細を見る →
-          </span>
+        <div className="mt-5 w-full rounded-xl border-2 border-blue-300 bg-blue-50 px-4 py-3.5 text-center text-sm font-bold text-blue-800 shadow-sm">
+          マッチング詳細を見る →
         </div>
       </button>
     );

@@ -551,7 +551,7 @@ export default function FacilityRequestsPage() {
 
         <button
           onClick={() => router.push("/facility/request?returnTo=%2Ffacility%2Frequests")}
-          className="w-full bg-black text-white rounded-2xl p-4 font-bold shadow-sm active:scale-[0.99] transition"
+          className="w-full mt-4 bg-black text-white rounded-2xl p-4 font-bold shadow-sm active:scale-[0.99] transition"
         >
           <div className="flex items-center justify-between">
             <span>🎵 新しいオファーを登録</span>
@@ -835,13 +835,8 @@ export default function FacilityRequestsPage() {
                           </div>
                         )}
 
-                      <div className="mt-4 pt-3 border-t border-gray-100 flex items-center justify-between">
-                        <span className="text-xs text-gray-400">
-                          案件の詳細・応募者を確認
-                        </span>
-                        <span className="text-sm font-bold text-gray-700">
-                          詳細を見る →
-                        </span>
+                      <div className="mt-4 w-full rounded-xl border-2 border-blue-300 bg-blue-50 px-4 py-3.5 text-center text-sm font-bold text-blue-800 shadow-sm">
+                        案件詳細を見る →
                       </div>
                     </button>
 

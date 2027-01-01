@@ -3,7 +3,6 @@
 import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import PublicMediaGallery from "@/components/PublicMediaGallery";
-import ParticipantManagementPanel from "@/components/ParticipantManagementPanel";
 import liff from "@line/liff";
 
 type LiveEventDetail = {
@@ -112,7 +111,13 @@ export default function PerformerLiveEventDetailPage() {
           <PublicMediaGallery scopeType="live_event" scopeId={event.id} title="ライブ募集画像" />
           <PublicMediaGallery scopeType="performer_profile" scopeId={event.host_performer_id} title="主催者プロフィール画像" />
           <section><h2 className="font-bold">観客</h2>{event.participants.length ? <ul className="mt-2 space-y-1 text-sm">{event.participants.map((participant, index) => <li key={index}>{participant.name}</li>)}</ul> : <p className="mt-2 text-sm text-gray-500">観客はまだいません</p>}</section>
-          {event.is_mine && <ParticipantManagementPanel caseType="live_event" caseId={event.id} />}
+          {event.is_mine && (
+            <button type="button"
+              onClick={() => router.push(`/participant-management/live_event/${encodeURIComponent(event.id)}?returnTo=${encodeURIComponent(`/performer/live-events/${event.id}`)}`)}
+              className="w-full rounded-xl border-2 border-blue-300 bg-blue-50 px-4 py-3.5 text-sm font-bold text-blue-800 shadow-sm">
+              👥 参加者リスト・当日参加QR
+            </button>
+          )}
           {event.is_mine && ["open", "closed"].includes(event.status) && <button type="button" onClick={() => router.push(`/performer/live-events?mode=host&edit=${encodeURIComponent(event.id)}`)} className="w-full rounded-xl bg-blue-700 px-4 py-3 font-bold text-white">このライブを編集</button>}
         </article>
       )}
