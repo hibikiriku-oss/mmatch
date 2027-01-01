@@ -43,7 +43,7 @@ export default function ParticipantManagementPanel({ caseType, caseId }: Props) 
   const isSession = caseType === "performance_request" && caseCategory === "session";
   const qrAllowed = caseType !== "performance_request" || ["live", "festival", "session", "rental"].includes(caseCategory);
   const todayInJapan = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Tokyo", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
-  const qrExpired = caseType === "performance_request" && Boolean(performanceDate) && performanceDate! < todayInJapan;
+  const qrExpired = Boolean(performanceDate) && performanceDate! < todayInJapan;
 
   const getToken = useCallback(async () => {
     const token = liff.getIDToken();
