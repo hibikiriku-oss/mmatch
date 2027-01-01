@@ -120,7 +120,7 @@ export default function PerformerCalendarPage() {
   return <main className="mx-auto min-h-screen max-w-3xl px-4 py-6 text-gray-900">
     <button onClick={() => router.push("/performer/home")} className="mb-3 text-sm text-blue-700">← ホームに戻る</button>
     <header className="mb-5">
-      <h1 className="text-2xl font-bold whitespace-nowrap">📅 予定カレンダー</h1>
+      <h1 className="text-2xl font-bold whitespace-nowrap">📅 マイカレンダー</h1>
       <p className="mt-2 text-sm leading-6 text-gray-600">自分のライブ・参加ライブと、マッチングが成立した演奏・レッスン・レンタルなどの予定を月ごとに確認できます</p>
     </header>
     <section className="mb-5">
