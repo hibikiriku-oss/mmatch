@@ -2,9 +2,9 @@
 
 import { useEffect, useState } from "react";
 
-type Props = { token: string };
+type Props = { token: string; description?: string };
 
-export default function MatchReminderSettings({ token }: Props) {
+export default function MatchReminderSettings({ token, description = "マッチングした案件・レッスン当日にLINEでお知らせします。" }: Props) {
   const [enabled, setEnabled] = useState(true);
   const [reminderTime, setReminderTime] = useState("09:00");
   const [loading, setLoading] = useState(true);
@@ -55,7 +55,7 @@ export default function MatchReminderSettings({ token }: Props) {
   return (
     <section className="mb-5 rounded-2xl border border-gray-200 bg-white p-4">
       <h2 className="font-bold">当日のリマインド通知</h2>
-      <p className="mt-1 text-sm text-gray-600">マッチングした案件・レッスン当日にLINEでお知らせします。</p>
+      <p className="mt-1 text-sm text-gray-600">{description}</p>
       {loading ? <p className="mt-3 text-sm text-gray-500">通知設定を読み込み中…</p> : (
         <>
           <label className="mt-4 flex items-center gap-3 text-sm">
