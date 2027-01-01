@@ -111,7 +111,7 @@ export default function FacilityCalendarPage() {
     <main className="mx-auto min-h-screen max-w-3xl px-4 py-6 text-gray-900">
       <button type="button" onClick={() => router.push("/facility/home")} className="mb-3 text-sm text-blue-700">← ホームに戻る</button>
       <header className="mb-5">
-        <h1 className="text-2xl font-bold">📅 予定カレンダー</h1>
+        <h1 className="text-2xl font-bold">📅 マイカレンダー</h1>
         <p className="mt-2 text-sm leading-6 text-gray-600">マッチングが成立した演奏案件の予定を月ごとに確認できます。</p>
       </header>
       {loading ? <p className="py-8 text-center text-gray-500">読み込み中…</p> : (
