@@ -4,13 +4,14 @@ import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import liff from "@line/liff";
 import MatchReminderSettings from "@/components/MatchReminderSettings";
+import { downloadCalendarIcs } from "@/lib/calendar-ics";
 
 type CalendarEvent = {
   id: string;
   title: string;
   date: string;
   start: string;
-  end: string;
+  end: string | null;
   place: string;
   status: "scheduled" | "completed" | "cancelled";
   category: string;
@@ -30,6 +31,8 @@ type MatchRow = {
     request_type?: string;
   } | null;
 };
+
+const monthKey = (date: Date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`;
 
 const today = () =>
   new Intl.DateTimeFormat("en-CA", {
@@ -110,6 +113,26 @@ export default function FacilityCalendarPage() {
   }, [month]);
   const selectedEvents = eventsByDate[selectedDate] || [];
 
+  const exportIcs = () => {
+    const upcoming = events.filter(event => event.date >= today());
+    if (!upcoming.length) {
+      setError("書き出せる今後の予定がありません。");
+      return;
+    }
+    downloadCalendarIcs(
+      upcoming.map(event => ({
+        id: event.id,
+        title: event.title,
+        date: event.date,
+        start: event.start,
+        end: event.end,
+        place: event.place,
+        description: event.category + "（マッチング成立）",
+      })),
+      `mmatch-facility-calendar-${monthKey(month)}.ics`,
+    );
+  };
+
   return (
     <main className="mx-auto min-h-screen max-w-3xl px-4 py-6 text-gray-900">
       <button type="button" onClick={() => router.push("/facility/home")} className="mb-3 text-sm text-blue-700">← ホームに戻る</button>
@@ -117,7 +140,6 @@ export default function FacilityCalendarPage() {
         <h1 className="text-2xl font-bold">📅 マイカレンダー</h1>
         <p className="mt-2 text-sm leading-6 text-gray-600">マッチングが成立した演奏案件の予定を月ごとに確認できます。</p>
       </header>
-      {reminderToken && <MatchReminderSettings token={reminderToken} />}
       {loading ? <p className="py-8 text-center text-gray-500">読み込み中…</p> : (
         <>
           <section className="mb-5">
@@ -128,7 +150,7 @@ export default function FacilityCalendarPage() {
                   <button key={event.id} type="button" onClick={() => router.push(`/facility/matches/${event.id}`)} className="w-full rounded-2xl border border-gray-200 bg-white p-4 text-left">
                     <span className="text-xs font-semibold text-emerald-700">{event.category}・マッチング成立</span>
                     <h3 className="mt-1 font-bold">{event.title}</h3>
-                    <p className="mt-1 text-sm text-gray-600">{event.start.slice(0, 5)} ～ {event.end.slice(0, 5)}</p>
+                    <p className="mt-1 text-sm text-gray-600">{event.start.slice(0, 5)} ～ {event.end?.slice(0, 5) ?? "時間未設定"}</p>
                     {event.place && <p className="mt-1 text-sm text-gray-600">📍 {event.place}</p>}
                     <p className="mt-2 text-xs text-blue-700">詳細を確認 →</p>
                   </button>
@@ -158,6 +180,9 @@ export default function FacilityCalendarPage() {
         </>
       )}
       {error && <p role="alert" className="mt-4 rounded-xl bg-red-50 p-3 text-sm text-red-700">{error}</p>}
+      <p className="mt-6 text-xs leading-5 text-gray-500">今後の予定をiCalendar（.ics）形式で書き出せます。Googleカレンダーなどへの自動同期・双方向同期には対応していません。</p>
+      <button type="button" onClick={exportIcs} disabled={loading} className="mt-4 w-full rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-sm font-semibold text-blue-800 disabled:opacity-40">外部カレンダー用に書き出す</button>
+      {reminderToken && <div className="mt-6"><MatchReminderSettings token={reminderToken} /></div>}
     </main>
   );
 }
