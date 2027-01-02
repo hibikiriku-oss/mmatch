@@ -263,6 +263,7 @@ export default function Home() {
           displayName: profile.displayName,
           pictureUrl: profile.pictureUrl,
           userType,
+          referrerMemberId: new URLSearchParams(window.location.search).get("ref") || "",
         }),
       });
 
