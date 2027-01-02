@@ -64,14 +64,27 @@ BEGIN
     IF NOT FOUND OR v_referrer.id = NEW.id OR v_referrer.line_user_id = NEW.line_user_id THEN
       RAISE EXCEPTION '紹介コードが無効です';
     END IF;
-
-    INSERT INTO public.user_referrals(
-      referrer_user_id, referred_user_id, referrer_member_id
-    ) VALUES (
-      v_referrer.id, NEW.id, v_referrer.member_id
-    );
   END IF;
 
+  RETURN NEW;
+END;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.record_user_referral()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog, public, pg_temp
+AS $function$
+BEGIN
+  IF NEW.referred_by_user_id IS NOT NULL THEN
+    INSERT INTO public.user_referrals(
+      referrer_user_id, referred_user_id, referrer_member_id
+    )
+    SELECT u.id, NEW.id, u.member_id
+    FROM public.users u
+    WHERE u.id = NEW.referred_by_user_id;
+  END IF;
   RETURN NEW;
 END;
 $function$;
@@ -80,6 +93,11 @@ DROP TRIGGER IF EXISTS trg_capture_user_referral ON public.users;
 CREATE TRIGGER trg_capture_user_referral
 BEFORE INSERT OR UPDATE OF referred_by_user_id ON public.users
 FOR EACH ROW EXECUTE FUNCTION public.capture_user_referral();
+
+DROP TRIGGER IF EXISTS trg_record_user_referral ON public.users;
+CREATE TRIGGER trg_record_user_referral
+AFTER INSERT ON public.users
+FOR EACH ROW EXECUTE FUNCTION public.record_user_referral();
 
 CREATE OR REPLACE FUNCTION public.approve_user_with_referral_rewards(
   p_user_id uuid,
