@@ -53,25 +53,35 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "管理者情報を取得できませんでした" }, { status: 403, headers });
   }
 
-  const { data: approved, error } = await supabase
-    .from("users")
-    .update({
-      account_status: "active",
-      approved_at: new Date().toISOString(),
-      approved_by_user_id: adminUser.id,
-    })
-    .eq("id", userId)
-    .eq("account_status", "pending_approval")
-    .select("id, display_name, user_type, line_user_id, account_status, approved_at")
-    .maybeSingle();
+  const { data: approvalRows, error } = await supabase.rpc(
+    "approve_user_with_referral_rewards",
+    { p_user_id: userId, p_admin_user_id: adminUser.id }
+  );
+  const approval = Array.isArray(approvalRows) ? approvalRows[0] : null;
 
   if (error) {
     console.error("ユーザー承認エラー:", { code: error.code });
     return NextResponse.json({ error: "ユーザー承認に失敗しました" }, { status: 500, headers });
   }
-  if (!approved) {
-    return NextResponse.json({ error: "承認待ちユーザーが見つからないか、既に処理されています" }, { status: 409, headers });
+  if (!approval?.success || !approval.user_id) {
+    return NextResponse.json(
+      { error: approval?.error_message || "承認待ちユーザーが見つからないか、既に処理されています" },
+      { status: 409, headers }
+    );
   }
+
+  const approved = {
+    id: approval.user_id as string,
+    display_name: approval.display_name as string | null,
+    user_type: approval.user_type as string,
+    line_user_id: approval.line_user_id as string,
+    account_status: approval.account_status as string,
+    approved_at: approval.approved_at as string,
+    referralRewards: {
+      referrer: Number(approval.referrer_reward ?? 0),
+      newUser: Number(approval.new_user_reward ?? 0),
+    },
+  };
 
   const roleLabel = approved.user_type === "performer" ? "演奏者" : "施設";
   const displayName = approved.display_name?.trim() || "ご登録者";
@@ -97,5 +107,5 @@ export async function POST(request: NextRequest) {
     user_type: approved.user_type,
     account_status: approved.account_status,
     approved_at: approved.approved_at,
-  } }, { headers });
+  }, referralRewards: approved.referralRewards }, { headers });
 }

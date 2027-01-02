@@ -219,7 +219,7 @@ export async function POST(request: NextRequest) {
 
     const body = await request.json();
 
-    const { idToken, displayName, pictureUrl, userType } = body;
+    const { idToken, displayName, pictureUrl, userType, referrerMemberId } = body;
 
     if (
       typeof idToken !== "string" ||
@@ -297,8 +297,33 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // 新規登録。退会済みアカウントの履歴は引き継がない。
-    // 初期コイン付与の可否はDBトリガーが登録履歴で判定する。
+    let referrerUserId: string | null = null;
+    if (typeof referrerMemberId === "string" && referrerMemberId.trim()) {
+      const referralCode = referrerMemberId.trim().toUpperCase();
+      if (!/^[A-Z0-9]{8,32}$/.test(referralCode)) {
+        return NextResponse.json(
+          { error: "招待QRコードの情報が正しくありません。招待リンクから開き直してください。" },
+          { status: 400, headers: noStoreHeaders }
+        );
+      }
+
+      const { data: referrer, error: referrerError } = await supabase
+        .from("users")
+        .select("id, line_user_id")
+        .eq("member_id", referralCode)
+        .eq("account_status", "active")
+        .maybeSingle();
+
+      if (referrerError || !referrer || referrer.line_user_id === verified.userId) {
+        return NextResponse.json(
+          { error: "招待コードが無効です。紹介者が利用可能なアカウントか確認してください。" },
+          { status: 400, headers: noStoreHeaders }
+        );
+      }
+      referrerUserId = referrer.id;
+    }
+
+    // 新規登録。紹介者は登録時に固定し、承認後の特典付与はDB RPCで一括処理する。
     const { data: insertedUser, error: insertError } = await supabase
       .from("users")
       .insert({
@@ -318,6 +343,7 @@ export async function POST(request: NextRequest) {
         user_type: userType,
         account_status: "pending_approval",
         coin_balance: 0,
+        referred_by_user_id: referrerUserId,
       })
       .select(USER_FIELDS)
       .single();

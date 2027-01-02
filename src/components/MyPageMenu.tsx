@@ -4,6 +4,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import liff from "@line/liff";
+import QRCode from "@/components/QRCode";
 
 type AccountRole = "performer" | "facility";
 
@@ -252,7 +253,20 @@ export default function MyPageMenu({ role }: Props) {
           <section className="mt-6 rounded-2xl border border-gray-200 bg-white p-4">
             <p className="text-xs font-semibold text-gray-500">あなたのメンバーID</p>
             <p className="mt-1 break-all text-xl font-bold tracking-wider text-gray-900">{memberId}</p>
-            <p className="mt-1 text-xs text-gray-500">お問い合わせや今後の招待・優待などで使用する識別番号です。</p>
+            <p className="mt-1 text-xs text-gray-500">お問い合わせや招待・優待などで使用する識別番号です。</p>
+            {process.env.NEXT_PUBLIC_LIFF_ID && (
+              <div className="mt-5 border-t border-gray-100 pt-4 text-center">
+                <p className="font-bold text-gray-900">友達をMMatchに招待</p>
+                <p className="mt-1 text-left text-xs leading-5 text-gray-500">このQRコードから新規登録すると、あなたの紹介として登録されます。</p>
+                <div className="mt-3 flex justify-center">
+                  <QRCode
+                    value={`https://miniapp.line.me/${process.env.NEXT_PUBLIC_LIFF_ID}?ref=${encodeURIComponent(memberId)}`}
+                    size={220}
+                    label="MMatchメンバー招待QRコード"
+                  />
+                </div>
+              </div>
+            )}
           </section>
         )}
 

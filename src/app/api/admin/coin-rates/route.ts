@@ -18,6 +18,8 @@ const FIXED_RATE_FIELDS = [
   "match_fee_coins",
   "free_lesson_match_fee_coins",
   "coin_purchase_yen_per_coin",
+  "referral_inviter_reward_coins",
+  "referral_new_user_reward_coins",
 ] as const;
 
 const RATING_MULTIPLIER_FIELDS = ["rating_match_fee_multiplier"] as const;
@@ -98,6 +100,8 @@ export async function GET(request: NextRequest) {
           "lesson_match_fee_percent",
           "coin_purchase_yen_per_coin",
           "rating_match_fee_multiplier",
+          "referral_inviter_reward_coins",
+          "referral_new_user_reward_coins",
           "updated_at",
           "updated_by_line_user_id",
         ].join(", ")
@@ -160,15 +164,17 @@ export async function PUT(request: NextRequest) {
     for (const field of FIXED_RATE_FIELDS) {
       const value = input[field];
 
+      const isReferralReward = field === "referral_inviter_reward_coins" || field === "referral_new_user_reward_coins";
+      const minimum = isReferralReward ? 0 : 1;
       const maximum = field === "coin_purchase_yen_per_coin" ? 100_000 : 1_000_000;
       if (
         typeof value !== "number" ||
         !Number.isSafeInteger(value) ||
-        value < 1 ||
+        value < minimum ||
         value > maximum
       ) {
         return jsonError(
-          `${field} は1〜${maximum.toLocaleString("ja-JP")}の整数で指定してください。`,
+          `${field} は${minimum}〜${maximum.toLocaleString("ja-JP")}の整数で指定してください。`,
           400
         );
       }
@@ -229,6 +235,8 @@ export async function PUT(request: NextRequest) {
           "lesson_match_fee_percent",
           "coin_purchase_yen_per_coin",
           "rating_match_fee_multiplier",
+          "referral_inviter_reward_coins",
+          "referral_new_user_reward_coins",
           "updated_at",
           "updated_by_line_user_id",
         ].join(", ")

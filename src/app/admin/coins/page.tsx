@@ -1275,6 +1275,8 @@ type CoinRateDraft = {
   rating_match_fee_multiplier: string;
   lesson_match_fee_percent: string;
   coin_purchase_yen_per_coin: string;
+  referral_inviter_reward_coins: string;
+  referral_new_user_reward_coins: string;
 };
 
 type CoinRateKey = keyof CoinRateDraft;
@@ -1381,6 +1383,26 @@ const COIN_RATE_FIELDS: CoinRateField[] = [
     step: 1,
     integer: true,
   },
+  {
+    key: "referral_inviter_reward_coins",
+    label: "紹介者への付与コイン",
+    description: "招待QR経由で登録したユーザーの承認時に紹介者へ付与します。紹介者が退会済みの場合は付与しません。",
+    unit: "コイン",
+    min: 0,
+    max: 1000000,
+    step: 1,
+    integer: true,
+  },
+  {
+    key: "referral_new_user_reward_coins",
+    label: "新規登録者への付与コイン",
+    description: "招待QR経由で登録したユーザーの承認時に新規登録者へ付与します。",
+    unit: "コイン",
+    min: 0,
+    max: 1000000,
+    step: 1,
+    integer: true,
+  },
 ];
 
 const DEFAULT_COIN_RATE_DRAFT: CoinRateDraft = {
@@ -1393,6 +1415,8 @@ const DEFAULT_COIN_RATE_DRAFT: CoinRateDraft = {
   rating_match_fee_multiplier: "1",
   lesson_match_fee_percent: "10",
   coin_purchase_yen_per_coin: "10",
+  referral_inviter_reward_coins: "0",
+  referral_new_user_reward_coins: "0",
 };
 
 type CoinRateRecord = CoinRateDraft & {
@@ -1467,6 +1491,8 @@ function CoinRateSettingsPanel({ token: _token }: { token: string }) {
         coin_purchase_yen_per_coin: String(
           saved.coin_purchase_yen_per_coin ?? 10
         ),
+        referral_inviter_reward_coins: String(saved.referral_inviter_reward_coins ?? 0),
+        referral_new_user_reward_coins: String(saved.referral_new_user_reward_coins ?? 0),
       });
 
       setUpdatedAt(saved.updated_at || "");
@@ -1544,7 +1570,9 @@ function CoinRateSettingsPanel({ token: _token }: { token: string }) {
         `演奏完了時の手数料率（成立時徴収済みは対象外）：${numericRates.completion_fee_percent}%\n` +
         `無料レッスン：${numericRates.free_lesson_match_fee_coins} コイン / 人\n` +
         `レッスン講師手数料：${numericRates.lesson_match_fee_percent}%\n` +
-        `コイン購入レート：1コイン ${numericRates.coin_purchase_yen_per_coin}円\n\n` +
+        `コイン購入レート：1コイン ${numericRates.coin_purchase_yen_per_coin}円\n` +
+        `紹介者への付与：${numericRates.referral_inviter_reward_coins} コイン\n` +
+        `新規登録者への付与：${numericRates.referral_new_user_reward_coins} コイン\n\n` +
         "この内容で保存しますか？"
     );
 
@@ -1604,6 +1632,8 @@ function CoinRateSettingsPanel({ token: _token }: { token: string }) {
         coin_purchase_yen_per_coin: String(
           saved.coin_purchase_yen_per_coin ?? 10
         ),
+        referral_inviter_reward_coins: String(saved.referral_inviter_reward_coins ?? 0),
+        referral_new_user_reward_coins: String(saved.referral_new_user_reward_coins ?? 0),
       });
 
       setUpdatedAt(saved.updated_at || "");
