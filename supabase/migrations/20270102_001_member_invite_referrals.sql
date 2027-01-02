@@ -15,7 +15,7 @@ ALTER TABLE public.coin_rate_settings
 ALTER TABLE public.users
   ADD COLUMN IF NOT EXISTS referred_by_user_id uuid;
 
-DO $
+DO $referral_fk$
 BEGIN
   IF NOT EXISTS (
     SELECT 1 FROM pg_constraint
@@ -27,7 +27,7 @@ BEGIN
       FOREIGN KEY (referred_by_user_id) REFERENCES public.users(id) ON DELETE RESTRICT;
   END IF;
 END;
-$;
+$referral_fk$;
 
 CREATE TABLE IF NOT EXISTS public.user_referrals (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
