@@ -41,6 +41,14 @@ CREATE TABLE IF NOT EXISTS public.user_referrals (
 CREATE INDEX IF NOT EXISTS user_referrals_referrer_created_idx
   ON public.user_referrals(referrer_user_id, created_at DESC);
 
+-- Referral records are server-managed only; never expose them through client roles.
+ALTER TABLE public.user_referrals ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.referral_coin_grants ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON TABLE public.user_referrals, public.referral_coin_grants
+  FROM PUBLIC, anon, authenticated;
+GRANT ALL ON TABLE public.user_referrals, public.referral_coin_grants TO service_role;
+
+
 CREATE TABLE IF NOT EXISTS public.referral_coin_grants (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   referral_id uuid NOT NULL REFERENCES public.user_referrals(id) ON DELETE RESTRICT,
