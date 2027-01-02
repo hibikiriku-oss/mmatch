@@ -257,7 +257,7 @@ export default function MyPageMenu({ role }: Props) {
             {process.env.NEXT_PUBLIC_LIFF_ID && (
               <div className="mt-5 border-t border-gray-100 pt-4 text-center">
                 <p className="font-bold text-gray-900">友達をMMatchに招待</p>
-                <p className="mt-1 text-xs leading-5 text-gray-500">このQRコードから新規登録すると、あなたの紹介として登録されます。紹介特典は管理者の登録承認後に付与されます。</p>
+                <p className="mt-1 text-xs leading-5 text-gray-500">このQRコードから新規登録すると、あなたの紹介として登録されます。</p>
                 <div className="mt-3 flex justify-center">
                   <QRCode
                     value={`https://miniapp.line.me/${process.env.NEXT_PUBLIC_LIFF_ID}?ref=${encodeURIComponent(memberId)}`}
