@@ -15,6 +15,20 @@ ALTER TABLE public.coin_rate_settings
 ALTER TABLE public.users
   ADD COLUMN IF NOT EXISTS referred_by_user_id uuid;
 
+DO $
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conname = 'users_referred_by_user_id_fkey'
+      AND conrelid = 'public.users'::regclass
+  ) THEN
+    ALTER TABLE public.users
+      ADD CONSTRAINT users_referred_by_user_id_fkey
+      FOREIGN KEY (referred_by_user_id) REFERENCES public.users(id) ON DELETE RESTRICT;
+  END IF;
+END;
+$;
+
 CREATE TABLE IF NOT EXISTS public.user_referrals (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   referrer_user_id uuid NOT NULL REFERENCES public.users(id) ON DELETE RESTRICT,
@@ -241,3 +255,4 @@ REVOKE ALL ON FUNCTION public.approve_user_with_referral_rewards(uuid, uuid) FRO
 GRANT EXECUTE ON FUNCTION public.approve_user_with_referral_rewards(uuid, uuid) TO service_role;
 
 REVOKE ALL ON FUNCTION public.capture_user_referral() FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.record_user_referral() FROM PUBLIC, anon, authenticated;
